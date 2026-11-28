@@ -388,3 +388,59 @@ test("baseRestoreFor", () => {
   assert.equal(P.baseRestoreFor(dst, P.findSession(dst, "src-a4")), null);
   assert.equal(P.baseRestoreFor(src, P.findSession(src, "a1")), null);
 });
+
+// ---- Task 4: luật dữ liệu buổi mượn / trạng thái gốc ----
+import { parseMilestones, borrowProblems, baseProblems } from "../practice-rules.mjs";
+
+const resolvedBorrow = () => {
+  const list = P.resolveBorrows(makeBorrowPrograms());
+  return { list, byId: new Map(list.map((x) => [x.id, x])), dst: list[1] };
+};
+const msOf = (sids) => () => sids;
+const GOOD_MS = ["a1", "a3"];
+
+test("parseMilestones bỏ dòng trống và #", () => {
+  assert.deepEqual(parseMilestones("# c\n\ns05 st0-done\n"), [{ sid: "s05", name: "st0-done" }]);
+});
+
+test("borrowProblems: fixture hợp lệ không lỗi", () => {
+  const { byId, dst } = resolvedBorrow();
+  assert.deepEqual(borrowProblems(dst, byId, msOf(GOOD_MS)), []);
+});
+
+test("borrowProblems: ca âm từng luật", () => {
+  let { byId, dst } = resolvedBorrow();
+  const mut = (f) => { const r = resolvedBorrow(); f(r.dst, r.byId.get("src")); return borrowProblems(r.dst, r.byId, msOf(GOOD_MS)); };
+  assert.ok(mut((d) => { d.sessions[0].id = "sai"; d.stages[0].sessions[0] = "sai"; }).some((m) => m.includes("id phải là")));
+  assert.ok(mut((_, s) => { s.sessions[0].kind = "mock"; }).some((m) => m.includes("mock")));
+  assert.ok(mut((d) => { d.stages[0].sessions.reverse(); }).some((m) => m.includes("thứ tự")));
+  assert.ok(mut((d) => { delete d.sessions[0].why; }).some((m) => m.includes("why")));
+  assert.ok(mut((d) => { d.sessions[0].borrow.program = "nope"; }).some((m) => m.includes("nguồn")));
+  assert.ok(mut((d) => { delete d.sessions[0].domain; }).some((m) => m.includes("domain")));
+  assert.ok(mut((d) => { d.sessions[0].competencies = null; }).some((m) => m.includes("competencies")));
+});
+
+test("borrowProblems: an toàn restore", () => {
+  const { byId, dst } = resolvedBorrow();
+  const only3 = borrowProblems(dst, byId, msOf(["a3"]));
+  assert.ok(only3.some((m) => m.includes("a2")), only3.join("|"));
+  const none = borrowProblems(dst, byId, msOf([]));
+  assert.ok(none.some((m) => m.includes("a3")), none.join("|"));
+});
+
+test("borrowProblems: chương trình không mượn không lỗi", () => {
+  const { byId } = resolvedBorrow();
+  assert.deepEqual(borrowProblems(byId.get("src"), byId, msOf([])), []);
+});
+
+test("baseProblems", () => {
+  const { byId, dst } = resolvedBorrow();
+  const env = 'LAB_BASE="src a4"';
+  const mso = (m) => (id) => (id === "dst" ? m : [{ sid: "a1", name: "m1" }, { sid: "a3", name: "m3" }]);
+  assert.deepEqual(baseProblems(dst, byId, mso([{ sid: "d1", name: "dst-x" }]), env), []);
+  assert.ok(baseProblems(dst, byId, mso([{ sid: "d1", name: "m3" }]), env).length > 0);
+  assert.ok(baseProblems(dst, byId, mso([]), "").some((m) => m.includes("LAB_BASE")));
+  const bent = { ...dst, env: { ...dst.env, vms: [{ name: "x" }] } };
+  assert.ok(baseProblems(bent, byId, mso([]), env).some((m) => m.includes("vms")));
+  assert.deepEqual(baseProblems(byId.get("src"), byId, mso([]), null), []);
+});

@@ -1,6 +1,6 @@
 // Quy tắc dữ liệu của chương trình Thực hành, tách khỏi check-data.mjs để test được.
 // Mọi hàm thuần: nhận dữ liệu (và hàm existsFn nếu cần), trả mảng thông báo lỗi tiếng Việt.
-import { hasExam, isPublished } from "../js/lib/practice.js";
+import { findSession, hasExam, isPublished, orderedSessions, restoreHint } from "../js/lib/practice.js";
 
 const nonEmptyStr = (v) => typeof v === "string" && v.trim().length > 0;
 const strList = (v, n) => Array.isArray(v) && v.length >= n && v.every(nonEmptyStr);
@@ -77,5 +77,91 @@ export function sessionLabProblems(p, id, existsFn) {
   } else {
     for (const f of ["verify.sh", "apply.sh"]) if (!has(f)) bad.push(`thiếu ${rel(f)}`);
   }
+  return bad;
+}
+
+// Tệp milestones: mỗi dòng "<id buổi> <tên snapshot>"; bỏ dòng trống và dòng bắt đầu bằng #.
+export function parseMilestones(text) {
+  const out = [];
+  for (const raw of String(text ?? "").split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const [sid, name] = line.split(/\s+/);
+    out.push({ sid, name });
+  }
+  return out;
+}
+
+// Luật buổi mượn (PR13). p và programsById là chương trình đã qua resolveBorrows.
+// milestoneSidsOf(programId) -> id các buổi có mốc trong labs/<id>/milestones.
+export function borrowProblems(p, programsById, milestoneSidsOf) {
+  const bad = [];
+  const sources = new Set();
+  const lastIdx = new Map(); // nguồn → vị trí (theo nguồn) của buổi mượn trước đó
+  for (const s of orderedSessions(p)) {
+    if (!s.borrow) continue;
+    const at = `${p.id}/${s.id}`;
+    const { program: sp, session: ss } = s.borrow;
+    const src = programsById.get(sp);
+    if (!src || sp === p.id) { bad.push(`${at}: nguồn mượn "${sp}" không có hoặc trùng chính chương trình`); continue; }
+    sources.add(sp);
+    const from = findSession(src, ss);
+    if (!from) bad.push(`${at}: buổi nguồn ${sp}/${ss} không tồn tại`);
+    else if (from.kind === "mock") bad.push(`${at}: buổi nguồn ${sp}/${ss} là mock, không mượn được`);
+    else if (from.borrow) bad.push(`${at}: buổi nguồn ${sp}/${ss} cũng là buổi mượn`);
+    if (s.id !== `${sp}-${ss}`) bad.push(`${at}: id phải là "${sp}-${ss}"`);
+    if (!nonEmptyStr(s.why)) bad.push(`${at}: thiếu why (lý do mượn)`);
+    if (!("domain" in s)) bad.push(`${at}: thiếu khoá domain`);
+    if (!Array.isArray(s.competencies)) bad.push(`${at}: competencies phải là mảng`);
+    if (from) {
+      const i = orderedSessions(src).findIndex((x) => x.id === ss);
+      if (lastIdx.has(sp) && i <= lastIdx.get(sp)) bad.push(`${at}: buổi mượn không đi đúng thứ tự tăng của nguồn ${sp}`);
+      lastIdx.set(sp, i);
+    }
+    const hint = restoreHint(p, s, src);
+    if (hint) {
+      const order = orderedSessions(src).map((x) => x.id);
+      const at2 = order.indexOf(hint.session);
+      if (!milestoneSidsOf(sp).some((m) => order.indexOf(m) >= 0 && order.indexOf(m) <= at2)) {
+        bad.push(`${at}: gợi ý restore ${hint.program} ${hint.session} nhưng nguồn không có mốc nào ở hoặc trước ${hint.session}`);
+      }
+    }
+  }
+  // An toàn restore (b): đường quay về nguồn qua mọi buổi nguồn không được mượn, kể cả mock.
+  for (const sp of sources) {
+    const src = programsById.get(sp);
+    const order = orderedSessions(src);
+    const idx = (sid) => order.findIndex((x) => x.id === sid);
+    const msIdx = milestoneSidsOf(sp).map(idx).filter((k) => k >= 0);
+    const borrowed = new Set(orderedSessions(p).filter((s) => s.borrow && s.borrow.program === sp).map((s) => s.borrow.session));
+    order.forEach((x, i) => {
+      if (i === 0 || borrowed.has(x.id)) return;
+      if (!msIdx.some((k) => k <= i - 1)) {
+        bad.push(`${p.id}: quay về ${sp}/${x.id} cần mốc ở hoặc trước ${order[i - 1].id} nhưng nguồn không có`);
+      }
+    });
+  }
+  return bad;
+}
+
+// Luật trạng thái gốc (PR14), chỉ cho chương trình có env.base.
+export function baseProblems(p, programsById, milestonesOf, envText) {
+  const bad = [];
+  const base = p.env && p.env.base;
+  if (!base) return bad;
+  const src = programsById.get(base.program);
+  if (!src) return [`${p.id}: env.base trỏ chương trình "${base.program}" không có`];
+  const from = findSession(src, base.session);
+  if (!from) bad.push(`${p.id}: env.base trỏ buổi ${base.program}/${base.session} không có`);
+  else if (!isPublished(from)) bad.push(`${p.id}: env.base trỏ buổi ${base.program}/${base.session} chưa phát hành`);
+  const names = (q) => ((q.env && q.env.vms) || []).map((v) => v.name).join(" ");
+  if (names(p) !== names(src)) bad.push(`${p.id}: env.vms phải giống ${src.id} (${names(src)})`);
+  const srcNames = new Set(milestonesOf(src.id).map((m) => m.name));
+  for (const m of milestonesOf(p.id)) {
+    if (!m.name.startsWith(`${p.id}-`)) bad.push(`${p.id}: mốc "${m.name}" phải bắt đầu bằng "${p.id}-"`);
+    if (srcNames.has(m.name)) bad.push(`${p.id}: mốc "${m.name}" trùng tên mốc của ${src.id}`);
+  }
+  const want = `LAB_BASE="${base.program} ${base.session}"`;
+  if (!String(envText ?? "").split("\n").some((l) => l.trim() === want)) bad.push(`labs/${p.id}/env.sh: thiếu dòng ${want}`);
   return bad;
 }

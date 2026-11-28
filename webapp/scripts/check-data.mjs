@@ -10,7 +10,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { programShapeProblems, sessionContentProblems, sessionLabProblems } from "./practice-rules.mjs";
+import { baseProblems, borrowProblems, parseMilestones, programShapeProblems, sessionContentProblems, sessionLabProblems } from "./practice-rules.mjs";
 
 // scripts/ nằm trong webapp/ — mọi đường dẫn tính từ gốc webapp.
 const WEBAPP = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -1304,7 +1304,7 @@ const PRACTICE_REF_IDS = {
 const LABS = join(WEBAPP, "..", "labs");
 const SKILL_KINDS = ["command", "yaml", "code", "procedure", "concept", "docs", "path"];
 // Mảng kỹ năng (id, label, tiền tố id) do từng chương trình khai ở program.skillAreas — PR5.
-const SESSION_KINDS = ["lesson", "mock"];
+const SESSION_KINDS = ["lesson", "mock", "borrow"];
 const sessionKind = (s) => s.kind ?? "lesson";
 const nonEmptyStr = (v) => typeof v === "string" && v.trim().length > 0;
 const strList = (v, n) => Array.isArray(v) && v.length >= n && v.every(nonEmptyStr);
@@ -1489,6 +1489,7 @@ await check("PR7 — buổi khung có đủ trường bắt buộc", () => {
       const at = `${p.id}/${s.id ?? "?"}`;
       const kind = sessionKind(s);
       if (!SESSION_KINDS.includes(kind)) { bad.push(`${at}: kind "${kind}" lạ`); continue; }
+      if (kind === "borrow") continue; // buổi mượn: PR13 kiểm
       for (const k of ["id", "stage", "title", "stateIn", "stateOut"]) {
         if (!nonEmptyStr(s[k])) bad.push(`${at}: thiếu ${k}`);
       }
@@ -1522,6 +1523,7 @@ await check("PR8 — buổi đã phát hành có đủ nội dung; link #/docs, 
     bad.push(...programShapeProblems(p));
     for (const s of p.sessions ?? []) {
       const at = `${p.id}/${s.id}`;
+      if (s.kind === "borrow") continue; // buổi mượn: nội dung ở chương trình nguồn, PR13 kiểm
       bad.push(...sessionContentProblems(p, s));
       // Link nội bộ: quét toàn bộ buổi (refs, markdown, lời giải…), buổi khung cũng vậy.
       const text = JSON.stringify(s);
@@ -1599,7 +1601,8 @@ await check("PR11 — thư mục lab khớp dữ liệu (ORDER, script buổi đ
   for (const p of PROGRAMS) {
     const dir = join(LABS, p.id);
     const orderFile = join(dir, "sessions", "ORDER");
-    const want = orderedSessions(p).map((s) => s.id);
+    const own = orderedSessions(p).filter((s) => s.kind !== "borrow");
+    const want = own.map((s) => s.id);
     if (!existsSync(orderFile)) {
       bad.push(`thiếu labs/${p.id}/sessions/ORDER`);
     } else {
@@ -1612,7 +1615,7 @@ await check("PR11 — thư mục lab khớp dữ liệu (ORDER, script buổi đ
           `(ORDER "${got[i] ?? "∅"}", dữ liệu "${want[i] ?? "∅"}"; ${got.length} vs ${want.length} dòng)`);
       }
     }
-    const published = new Set((p.sessions ?? []).filter(isPublished).map((s) => s.id));
+    const published = new Set(own.filter(isPublished).map((s) => s.id));
     for (const id of published) {
       bad.push(...sessionLabProblems(p, id, (rel) => existsSync(join(LABS, "..", rel))));
     }
@@ -1650,15 +1653,12 @@ await check("PR11 — thư mục lab khớp dữ liệu (ORDER, script buổi đ
     // milestones: mỗi dòng "<id buổi> <tên snapshot>", buổi phải là buổi đã phát hành (có script) trong ORDER.
     const msFile = join(dir, "milestones");
     if (existsSync(msFile)) {
-      readFileSync(msFile, "utf8").split("\n").forEach((raw, i) => {
-        const line = raw.trim();
-        if (!line || line.startsWith("#")) return;
-        const [sid, name] = line.split(/\s+/);
-        const at = `labs/${p.id}/milestones:${i + 1}`;
+      for (const { sid, name } of parseMilestones(readFileSync(msFile, "utf8"))) {
+        const at = `labs/${p.id}/milestones: ${sid}`;
         if (!want.includes(sid)) bad.push(`${at}: buổi "${sid}" không có trong thứ tự chặng`);
         else if (!published.has(sid)) bad.push(`${at}: buổi "${sid}" chưa phát hành, mốc không bao giờ được chụp`);
         if (!/^[a-z0-9-]+$/.test(name ?? "")) bad.push(`${at}: tên snapshot "${name ?? ""}" không hợp lệ`);
-      });
+      }
     }
     // lab_break <id> trong script, và "./labs/lab break <p> <id>" trong dữ liệu buổi, phải có breaks/<id>/run.sh.
     const breakRefs = new Map(); // id → nơi nhắc tới
@@ -1678,6 +1678,30 @@ await check("PR11 — thư mục lab khớp dữ liệu (ORDER, script buổi đ
     for (const [id, where] of breakRefs) {
       if (!existsSync(join(dir, "breaks", id, "run.sh"))) bad.push(`${where}: lỗi "${id}" không có labs/${p.id}/breaks/${id}/run.sh`);
     }
+  }
+  expect(!bad.length, bad.join("; "));
+});
+
+const milestonesOf = (id) => {
+  const f = join(LABS, id, "milestones");
+  return existsSync(f) ? parseMilestones(readFileSync(f, "utf8")) : [];
+};
+const PROGRAMS_BY_ID = new Map(PROGRAMS.map((p) => [p.id, p]));
+
+await check("PR13 — buổi mượn: nguồn, id, thứ tự, an toàn restore theo mốc nguồn", () => {
+  const bad = [];
+  for (const p of PROGRAMS) {
+    bad.push(...borrowProblems(p, PROGRAMS_BY_ID, (id) => milestonesOf(id).map((m) => m.sid)));
+  }
+  expect(!bad.length, bad.join("; "));
+});
+
+await check("PR14 — trạng thái gốc (env.base): nguồn, VM, mốc, LAB_BASE", () => {
+  const bad = [];
+  for (const p of PROGRAMS) {
+    if (!p.env?.base) continue;
+    const envFile = join(LABS, p.id, "env.sh");
+    bad.push(...baseProblems(p, PROGRAMS_BY_ID, milestonesOf, existsSync(envFile) ? readFileSync(envFile, "utf8") : null));
   }
   expect(!bad.length, bad.join("; "));
 });
