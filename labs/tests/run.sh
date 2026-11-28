@@ -1093,6 +1093,22 @@ sess_case; run_lab "" up bsy
 [ "$RC" -ne 0 ]; a=$?; log_empty; b=$?; has "$ERR" 'LAB_VMS'; c=$?
 check "up bsy (LAB_VMS khác nguồn): từ chối, log rỗng" $((a+b+c))
 
+sess_case; LAB_NO_REBUILD=1; export LAB_NO_REBUILD; run_lab "" restore tst a3 --yes; unset LAB_NO_REBUILD
+[ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" '^delete\|^launch'; b=$?; trace_is ""; c=$?
+check "LAB_NO_REBUILD=1, không snapshot: restore từ chối xoá/dựng lại" $((a+b+c))
+sess_case; MP_SNAPS="$SNAPS_A1"; MP_FAIL=info; MP_FAIL_RC=1; export MP_SNAPS MP_FAIL MP_FAIL_RC; run_lab "" selftest bse --yes
+[ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" "$NOMUT"; b=$?; trace_is ""; c=$?
+check "selftest bse khi dò mốc gốc lỗi: từ chối, không mp thay đổi, trace rỗng" $((a+b+c))
+sess_case; run_lab "" snapshot bse m-a1 --yes
+[ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" '^stop\|^snapshot\|^delete'; b=$?
+check "snapshot bse m-a1 (tên mốc của gốc): từ chối, không mp thay đổi" $((a+b))
+sess_case; run_lab "" snapshot bse bse-x --yes
+[ "$RC" -eq 0 ]; a=$?; has "$MP_LOG" '^snapshot tst-a --name bse-x$'; b=$?
+check "snapshot bse bse-x: cho phép (tên bắt đầu bằng bse-)" $((a+b))
+sess_case; MP_SNAPS="$SNAPS_A1"; STRAY_COUNT="$WORK/stray"; rm -f "$STRAY_COUNT"; export MP_SNAPS STRAY_COUNT; run_lab "" restore bsz b2 --yes; unset STRAY_COUNT
+[ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" "$NOMUT"; b=$?; trace_is ""; c=$?
+check "gốc in thêm rác ra stdout: base_milestone không phải tên hợp lệ, từ chối" $((a+b+c))
+
 echo "---"
 echo "$((CASES-FAILS))/$CASES ca đạt"
 [ "$FAILS" -eq 0 ]

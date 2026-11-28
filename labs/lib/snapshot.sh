@@ -39,6 +39,12 @@ snap_exists() {
   die "không dò được snapshot $1.$2 (multipass trả mã $rc), dừng lại, không đổi gì"
 }
 
+# no_rebuild_guard: die khi tiến trình này là con của restore_base (LAB_NO_REBUILD=1) mà sắp xoá/dựng lại VM
+no_rebuild_guard() {
+  [ -z "${LAB_NO_REBUILD:-}" ] \
+    || die "đang khôi phục trạng thái gốc: không có mốc dùng được và lab không xoá/dựng lại VM của '$LAB_PROGRAM' ở đường này, dừng, không đổi gì"
+}
+
 # milestone_all_names: tên mọi snapshot mốc khai trong milestones (theo thứ tự tệp)
 milestone_all_names() {
   local f="$LAB_ROOT/$LAB_PROGRAM/milestones" sid name rest
@@ -98,6 +104,12 @@ snapshot_take() {
   local name="$1" v hint
   hint="VM có thể đang dừng, chạy: $LAB_CMD up $LAB_PROGRAM"
   snap_name_ok "$name" || die "tên snapshot '$name' không hợp lệ (chỉ chữ thường, số, dấu gạch)"
+  if [ -n "${LAB_BASE_PROGRAM:-}" ]; then
+    case "$name" in
+      "$LAB_PROGRAM"-?*) ;;
+      *) die "chương trình '$LAB_PROGRAM' dùng chung VM với '$LAB_BASE_PROGRAM': tên snapshot phải bắt đầu bằng '$LAB_PROGRAM-' để không ghi đè mốc của '$LAB_BASE_PROGRAM'" ;;
+    esac
+  fi
   require_disk_for_snapshot "$name"
   for v in $LAB_VMS; do
     [ -n "$(vm_state "$v")" ] || die "VM $v chưa tạo, chạy: $LAB_CMD up $LAB_PROGRAM"
@@ -177,10 +189,11 @@ base_milestone() {
 restore_base() {
   local ms="" rc=0
   ms="$(base_milestone)" || rc=$?
-  [ "$rc" -eq 0 ] && [ -n "$ms" ] \
+  [ "$rc" -eq 0 ] && [ -n "$ms" ] && snap_name_ok "$ms" \
     || die "trạng thái gốc cần mốc của '$LAB_BASE_PROGRAM' ở hoặc trước '$LAB_BASE_SESSION' trên mọi VM; chưa có — lab không xoá VM thay bạn. Đưa $LAB_BASE_PROGRAM tới buổi đó rồi chụp mốc phía $LAB_BASE_PROGRAM ($LAB_CMD snapshot $LAB_BASE_PROGRAM <tên>)"
   rc=0
-  /bin/bash "$LAB_SELF" restore "$LAB_BASE_PROGRAM" "$LAB_BASE_SESSION" --yes || rc=$?
+  # LAB_NO_REBUILD chỉ đặt cho tiến trình con: con không bao giờ được xoá/dựng lại VM của chương trình gốc.
+  LAB_NO_REBUILD=1 /bin/bash "$LAB_SELF" restore "$LAB_BASE_PROGRAM" "$LAB_BASE_SESSION" --yes || rc=$?
   [ "$rc" -eq 0 ] || die "không đưa được VM về trạng thái gốc '$LAB_BASE_PROGRAM $LAB_BASE_SESSION' (mã $rc)"
 }
 
@@ -205,6 +218,7 @@ cmd_restore() {
     echo "Sẽ đưa VM về trạng thái gốc '$LAB_BASE_PROGRAM $LAB_BASE_SESSION' (dùng chung VM với $LAB_BASE_PROGRAM, trạng thái lab $LAB_BASE_PROGRAM hiện tại bị ghi đè), rồi áp lại tới '$target':"
     for v in $LAB_VMS; do echo "  $v"; done
   else
+    no_rebuild_guard
     list="$(existing_vms)" || exit 1
     echo "Không có mốc dùng được. Sẽ xoá hẳn và dựng lại VM, rồi áp lại từ đầu tới '$target':"
     for v in $LAB_VMS; do echo "  $v"; done
@@ -272,6 +286,7 @@ cmd_selftest() {
     fi
     restore_base
   else
+    no_rebuild_guard
     list="$(existing_vms)" || exit 1
     echo "Selftest dựng VM sạch. Sẽ xoá hẳn rồi tạo lại:"
     for v in $LAB_VMS; do echo "  $v"; done
