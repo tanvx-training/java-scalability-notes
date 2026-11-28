@@ -43,6 +43,7 @@ load_program() {
   # (mỗi lần chạy lab chỉ nạp một chương trình).
   unset LAB_PREFIX LAB_VMS LAB_CP LAB_IMAGE LAB_IMAGES LAB_CTR_NAMESPACE
   unset LAB_DRIVER LAB_APP_DIR LAB_REQUIRE LAB_PORTS LAB_COMPOSE_FILE LAB_COMPOSE_PROJECT
+  unset LAB_BASE LAB_BASE_PROGRAM LAB_BASE_SESSION
   unset -f lab_vm_spec lab_build_images 2>/dev/null || true
   # shellcheck disable=SC1090
   . "$LAB_ROOT/$prog/env.sh"
@@ -51,7 +52,9 @@ load_program() {
   LAB_DRIVER="${LAB_DRIVER:-multipass}"
   case "$LAB_DRIVER" in
     multipass) ;;
-    local) load_local_program "$prog"; return 0 ;;
+    local)
+      [ -z "${LAB_BASE:-}" ] || die "chương trình '$prog': LAB_BASE chỉ dùng được với driver multipass"
+      load_local_program "$prog"; return 0 ;;
     *) die "chương trình '$prog': driver '$LAB_DRIVER' không hỗ trợ (chỉ multipass hoặc local)" ;;
   esac
   [ -n "${LAB_PREFIX:-}" ] || die "chương trình '$prog': LAB_PREFIX rỗng, từ chối"
@@ -65,6 +68,34 @@ load_program() {
       *) die "chương trình '$prog': VM '$v' không bắt đầu bằng '$LAB_PREFIX', từ chối" ;;
     esac
   done
+  [ -z "${LAB_BASE:-}" ] || load_base "$prog"
+  return 0
+}
+
+# load_base <tên>: tách LAB_BASE="<chương trình> <buổi>" thành LAB_BASE_PROGRAM / LAB_BASE_SESSION và kiểm.
+# Từ chối khi: sai dạng, trùng chính nó, thiếu chương trình nguồn, buổi không có trong ORDER của nguồn,
+# nguồn cũng có gốc, hoặc LAB_VMS khác của nguồn. Nạp nguồn trong subshell; lỗi trong subshell là từ chối.
+load_base() {
+  local prog="$1" bp bs extra src_vms rc=0
+  [ -z "${LAB_LOADING_BASE:-}" ] || die "chương trình gốc '$prog' không được có LAB_BASE riêng, từ chối"
+  read -r bp bs extra <<EOF_BASE
+$LAB_BASE
+EOF_BASE
+  [ -n "$bp" ] && [ -n "$bs" ] && [ -z "$extra" ] \
+    || die "chương trình '$prog': LAB_BASE '$LAB_BASE' sai dạng (cần '<chương trình> <buổi>')"
+  case "$bp" in ''|*[!a-z0-9_-]*) die "chương trình '$prog': LAB_BASE '$LAB_BASE' sai dạng" ;; esac
+  case "$bs" in ''|*[!a-z0-9_-]*) die "chương trình '$prog': LAB_BASE '$LAB_BASE' sai dạng" ;; esac
+  [ "$bp" != "$prog" ] || die "chương trình '$prog': LAB_BASE trỏ về chính nó, từ chối"
+  [ -f "${LAB_ROOT:?}/$bp/env.sh" ] || die "chương trình '$prog': không có chương trình gốc '$bp' (LAB_BASE)"
+  src_vms="$( ( LAB_LOADING_BASE=1; load_program "$bp" \
+      && { order_list | grep -Fxq -- "$bs" || die "buổi '$bs' không có trong ORDER của '$bp'"; } \
+      && echo "$LAB_VMS" ) )" || rc=$?
+  [ "$rc" -eq 0 ] && [ -n "$src_vms" ] \
+    || die "chương trình '$prog': không nạp/kiểm được chương trình gốc '$bp' buổi '$bs', từ chối"
+  [ "$src_vms" = "$LAB_VMS" ] \
+    || die "chương trình '$prog': LAB_VMS ('$LAB_VMS') khác LAB_VMS của chương trình gốc '$bp' ('$src_vms'), từ chối"
+  LAB_BASE_PROGRAM="$bp"
+  LAB_BASE_SESSION="$bs"
 }
 
 # load_local_program <tên>: kiểm các khai báo riêng của driver local (đã nạp env.sh)

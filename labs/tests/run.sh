@@ -1052,6 +1052,47 @@ LOCPATH="$FIXDATE:$LOCBIN:/usr/bin:/bin"; run_loc "" destroy loc --yes
 [ "$(find "$LOCROOT/loc/backups" -type f -name '*.tar.gz' | wc -l | tr -d ' ')" = 1 ]; d=$?
 check "destroy loc khi đường dẫn gói trùng một symlink treo: không ghi theo symlink, gói sang tên khác" $((a+b+c+d))
 
+# ---- Chương trình có trạng thái gốc (LAB_BASE) ----
+NOMUT='^delete\|^restore\|^stop\|^launch'
+sess_case; MP_SNAPS="$SNAPS_A1"; export MP_SNAPS; run_lab "" restore bse b2 --yes
+[ "$RC" -eq 0 ]; a=$?; trace_is "a1/apply a2/apply a2/verify b1/apply b2/apply b2/verify"; b=$?
+has "$MP_LOG" '^restore tst-a.m-a1 --destructive$'; c=$?; ! has "$MP_LOG" '^delete'; d=$?
+check "restore bse b2 --yes: đưa về gốc tst a2 qua mốc của tst, áp lại tới b2, không delete" $((a+b+c+d))
+sess_case; run_lab "" restore bse b2 --yes
+[ "$RC" -ne 0 ]; a=$?; has "$ERR" 'lab không xoá VM'; b=$?; ! has "$MP_LOG" "$NOMUT"; c=$?; trace_is ""; d=$?
+check "restore bse không có mốc gốc: dừng, không xoá/dựng lại VM, trace rỗng" $((a+b+c+d))
+sess_case; MP_SNAPS="tst-a.m-a1"; export MP_SNAPS; run_lab "" restore bse b2 --yes
+[ "$RC" -ne 0 ]; a=$?; has "$ERR" 'lab không xoá VM'; b=$?; ! has "$MP_LOG" "$NOMUT"; c=$?; trace_is ""; d=$?
+check "restore bse mốc gốc chỉ có trên một VM: dừng, không đổi gì" $((a+b+c+d))
+sess_case; MP_SNAPS="$SNAPS_A1"; MP_FAIL=info; MP_FAIL_RC=1; export MP_SNAPS MP_FAIL MP_FAIL_RC; run_lab "" restore bse b2 --yes
+[ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" "$NOMUT"; b=$?; trace_is ""; c=$?
+check "restore bse khi dò snapshot lỗi: từ chối, không mp thay đổi nào" $((a+b+c))
+sess_case; MP_SNAPS="tst-a.bse-b1 tst-b.bse-b1"; export MP_SNAPS; run_lab "" restore bse b2 --yes
+[ "$RC" -eq 0 ]; a=$?; has "$MP_LOG" '^restore tst-a.bse-b1 --destructive$'; b=$?
+trace_is "b1/apply b2/apply b2/verify"; c=$?
+check "restore bse b2 có mốc riêng bse-b1: dùng mốc riêng, không đụng gốc" $((a+b+c))
+sess_case; MP_SNAPS="$SNAPS_A1"; export MP_SNAPS; run_lab "n
+" restore bse b2
+[ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" '^stop\|^restore\|^delete'; b=$?; has "$OUT" 'tst a2'; c=$?
+check "restore bse b2, trả lời n: không đổi gì, nêu gốc 'tst a2'" $((a+b+c))
+sess_case; MP_SNAPS="$SNAPS_A1"; export MP_SNAPS; run_lab "" selftest bse --yes
+[ "$RC" -eq 0 ]; a=$?; ! has "$MP_LOG" '^delete\|^launch'; b=$?
+trace_is "a1/apply a2/apply a2/verify b1/apply b1/verify b2/apply b2/verify"; c=$?
+has "$MP_LOG" '^snapshot tst-a --name bse-b1$'; d=$?
+check "selftest bse --yes: khôi phục gốc thay vì xoá VM, rồi chạy các buổi, chụp bse-b1" $((a+b+c+d))
+sess_case; run_lab "" selftest bse --yes
+[ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" "$NOMUT"; b=$?; trace_is ""; c=$?
+check "selftest bse không có mốc gốc: dừng, không xoá VM" $((a+b+c))
+sess_case; run_lab "" destroy bse --yes
+[ "$RC" -ne 0 ]; a=$?; has "$ERR" 'tst'; b=$?; ! has "$MP_LOG" '^delete'; c=$?; log_empty; d=$?
+check "destroy bse: từ chối, nêu chương trình gốc, không mp nào" $((a+b+c+d))
+sess_case; run_lab "" up bsx
+[ "$RC" -ne 0 ]; a=$?; log_empty; b=$?
+check "up bsx (gốc không tồn tại): từ chối, log rỗng" $((a+b))
+sess_case; run_lab "" up bsy
+[ "$RC" -ne 0 ]; a=$?; log_empty; b=$?; has "$ERR" 'LAB_VMS'; c=$?
+check "up bsy (LAB_VMS khác nguồn): từ chối, log rỗng" $((a+b+c))
+
 echo "---"
 echo "$((CASES-FAILS))/$CASES ca đạt"
 [ "$FAILS" -eq 0 ]

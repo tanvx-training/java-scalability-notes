@@ -152,6 +152,38 @@ apply_chain() {
   done
 }
 
+# base_milestone: in tên mốc của chương trình gốc, ở hoặc trước LAB_BASE_SESSION, có mặt trên MỌI VM; rỗng nếu không có.
+# Chạy trong subshell nạp chương trình gốc: lỗi dò (die) làm subshell thoát mã khác 0 và in rỗng.
+# Người gọi PHẢI kiểm cả mã thoát lẫn kết quả rỗng; không bao giờ coi lỗi là "đã có mốc".
+base_milestone() {
+  [ -n "${LAB_BASE_PROGRAM:-}" ] && [ -n "${LAB_BASE_SESSION:-}" ] || return 1
+  (
+    LAB_LOADING_BASE=1
+    load_program "$LAB_BASE_PROGRAM" || exit 1
+    rev="$(sessions_through "$LAB_BASE_SESSION" | awk '{a[NR]=$0} END{for(i=NR;i>=1;i--) print a[i]}')" || exit 1
+    [ -n "$rev" ] || exit 1
+    for sid in $rev; do
+      for name in $(milestone_names "$sid"); do
+        snap_name_ok "$name" || continue
+        if snapshot_everywhere "$name"; then echo "$name"; exit 0; fi
+      done
+    done
+    exit 0
+  )
+}
+
+# restore_base: đưa các VM về trạng thái gốc bằng cách restore chương trình gốc (qua mốc của nó), không xoá VM.
+# Fail-closed: không có mốc (hoặc không dò được) thì die TRƯỚC mọi lệnh mp thay đổi.
+restore_base() {
+  local ms="" rc=0
+  ms="$(base_milestone)" || rc=$?
+  [ "$rc" -eq 0 ] && [ -n "$ms" ] \
+    || die "trạng thái gốc cần mốc của '$LAB_BASE_PROGRAM' ở hoặc trước '$LAB_BASE_SESSION' trên mọi VM; chưa có — lab không xoá VM thay bạn. Đưa $LAB_BASE_PROGRAM tới buổi đó rồi chụp mốc phía $LAB_BASE_PROGRAM ($LAB_CMD snapshot $LAB_BASE_PROGRAM <tên>)"
+  rc=0
+  /bin/bash "$LAB_SELF" restore "$LAB_BASE_PROGRAM" "$LAB_BASE_SESSION" --yes || rc=$?
+  [ "$rc" -eq 0 ] || die "không đưa được VM về trạng thái gốc '$LAB_BASE_PROGRAM $LAB_BASE_SESSION' (mã $rc)"
+}
+
 cmd_restore() {
   [ $# -eq 1 ] || die "cách dùng: $LAB_CMD restore $LAB_PROGRAM <buổi>"
   local target="$1" sid name ms_sid="" ms_name="" rev list v gone rc=0
@@ -168,6 +200,9 @@ cmd_restore() {
 
   if [ -n "$ms_name" ]; then
     echo "Sẽ khôi phục các VM về mốc '$ms_name' (sau buổi '$ms_sid'), rồi áp lại tới '$target':"
+    for v in $LAB_VMS; do echo "  $v"; done
+  elif [ -n "${LAB_BASE_PROGRAM:-}" ]; then
+    echo "Sẽ đưa VM về trạng thái gốc '$LAB_BASE_PROGRAM $LAB_BASE_SESSION' (dùng chung VM với $LAB_BASE_PROGRAM, trạng thái lab $LAB_BASE_PROGRAM hiện tại bị ghi đè), rồi áp lại tới '$target':"
     for v in $LAB_VMS; do echo "  $v"; done
   else
     list="$(existing_vms)" || exit 1
@@ -197,6 +232,12 @@ cmd_restore() {
       mp restore "$v.$ms_name" --destructive >/dev/null || die "không khôi phục được $v.$ms_name"
     done
     start_all
+  elif [ -n "${LAB_BASE_PROGRAM:-}" ]; then
+    restore_base
+    apply_chain $(sessions_through "$target")
+    info "kiểm '$target'"
+    run_session_file "$target" verify.sh n || rc=$?
+    return "$rc"
   else
     [ -z "$list" ] || mp delete --purge $list >/dev/null || die "không xoá được VM"
     cmd_up
@@ -223,6 +264,13 @@ cmd_selftest() {
   if [ -n "$from" ]; then
     id_ok "$from" && order_list | grep -Fxq -- "$from" || die "không có buổi '$from' trong chương trình '$LAB_PROGRAM'"
     require_running
+  elif [ -n "${LAB_BASE_PROGRAM:-}" ]; then
+    echo "Selftest đưa VM về trạng thái gốc '$LAB_BASE_PROGRAM $LAB_BASE_SESSION' (dùng chung VM với $LAB_BASE_PROGRAM, trạng thái lab $LAB_BASE_PROGRAM hiện tại bị ghi đè), không xoá VM:"
+    for v in $LAB_VMS; do echo "  $v"; done
+    if [ "$YES" -ne 1 ]; then
+      confirm "Tiếp tục?" || die "đã huỷ, không đổi gì"
+    fi
+    restore_base
   else
     list="$(existing_vms)" || exit 1
     echo "Selftest dựng VM sạch. Sẽ xoá hẳn rồi tạo lại:"
