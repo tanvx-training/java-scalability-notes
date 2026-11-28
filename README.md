@@ -83,7 +83,7 @@ Thư mục [`sources/java/images/`](./sources/java/images/) — 21 hình đượ
 .
 ├── sources/            # MỌI nguồn học — 1 thư mục = 1 lĩnh vực, tên = id trong webapp/js/data/fields.js
 │   ├── README.md       # quy ước đặt tên, cách thêm nguồn mới
-│   ├── kubernetes/     # certs/ · kubernetes-in-action/ · cka-study-guide/ · kubernetes-up-and-running/
+│   ├── kubernetes/     # certs/ · kubernetes-in-action/ · ckad-study-guide/ · cka-study-guide/ · kubernetes-up-and-running/
 │   ├── java/           # 10 bài Java & Spring Boot Scalability + images/
 │   ├── sysprog/ · modern-java/ · effective-java/ · wgjd/ · under-hood/ · jcip/ · ocnj/ · jpa/ · ddia/ · kafka/
 │   └── modern-concurrency/ · spring-start/ · spring-security/ · senior-java/
@@ -102,7 +102,7 @@ PDF sách gốc nằm trong `pdf/` của từng thư mục nguồn và **không*
 
 ## 📚 DevPrep — nền tảng học đa lĩnh vực
 
-Ngoài mảng Java, repo còn chứa bộ tài liệu luyện thi **CKAD/CKA/CKS**, bản dịch **System Programming Coursebook**, bản dịch **Kubernetes in Action**, bản dịch **CKA Study Guide**, bản dịch **Kubernetes: Up and Running**, bản dịch **Modern Java in Action**, bản dịch **Effective Java**, bản dịch **The Well-Grounded Java Developer**, series **Java Under the Hood**, bản dịch **Java Concurrency in Practice**, bản dịch **Optimizing Cloud Native Java**, bản dịch **Java Persistence with Spring Data and Hibernate**, bản dịch **Designing Data-Intensive Applications**, bản dịch **PostgreSQL 14 Internals**, bản dịch **Kafka: The Definitive Guide**, bản dịch **Modern Concurrency in Java**, bản dịch **Spring Start Here**, bản dịch **Spring Security in Action**, **Lộ trình Senior Java** (chương trình tự học 24 tháng), **pet project FlashSale** (dự án thực chiến 24 tuần) và web app **DevPrep** để học/ôn tập/thi thử cả mười bảy lĩnh vực:
+Ngoài mảng Java, repo còn chứa bộ tài liệu luyện thi **CKAD/CKA/CKS**, bản dịch **System Programming Coursebook**, bản dịch **Kubernetes in Action**, bản dịch **CKAD Study Guide**, bản dịch **CKA Study Guide**, bản dịch **Kubernetes: Up and Running**, bản dịch **Modern Java in Action**, bản dịch **Effective Java**, bản dịch **The Well-Grounded Java Developer**, series **Java Under the Hood**, bản dịch **Java Concurrency in Practice**, bản dịch **Optimizing Cloud Native Java**, bản dịch **Java Persistence with Spring Data and Hibernate**, bản dịch **Designing Data-Intensive Applications**, bản dịch **PostgreSQL 14 Internals**, bản dịch **Kafka: The Definitive Guide**, bản dịch **Modern Concurrency in Java**, bản dịch **Spring Start Here**, bản dịch **Spring Security in Action**, **Lộ trình Senior Java** (chương trình tự học 24 tháng), **pet project FlashSale** (dự án thực chiến 24 tuần) và web app **DevPrep** để học/ôn tập/thi thử cả mười bảy lĩnh vực:
 
 | Thành phần | Mô tả |
 |---|---|
@@ -112,6 +112,7 @@ Ngoài mảng Java, repo còn chứa bộ tài liệu luyện thi **CKAD/CKA/CKS
 | [`sources/kubernetes/certs/`](./sources/kubernetes/certs/) (CKA-*, CKS-*) | Study guide + cheat sheet cho CKA (quản trị cluster) và CKS (bảo mật) |
 | [`sources/sysprog/`](./sources/sysprog/) | Bản dịch tiếng Việt System Programming Coursebook (UIUC CS 241), 18 chương, CC BY 4.0 |
 | [`sources/kubernetes/kubernetes-in-action/`](./sources/kubernetes/kubernetes-in-action/) | Bản dịch tiếng Việt *Kubernetes in Action*, ấn bản 2 (Marko Lukša, Manning) — sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0. 18 chương, 204 hình. Đọc trong app ở lĩnh vực Kubernetes. |
+| [`sources/kubernetes/ckad-study-guide/`](./sources/kubernetes/ckad-study-guide/) | Bản dịch tiếng Việt *Certified Kubernetes Application Developer (CKAD) Study Guide*, ấn bản 2 (Benjamin Muschko, O'Reilly) — sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0. 23 chương + 2 phụ lục (đáp án, hướng dẫn ôn thi), 59 hình. Đọc trong app ở lĩnh vực Kubernetes, kèm lộ trình nước rút ôn thi 6 tuần. |
 | [`sources/kubernetes/cka-study-guide/`](./sources/kubernetes/cka-study-guide/) | Bản dịch tiếng Việt *Certified Kubernetes Administrator (CKA) Study Guide*, ấn bản 2 (Benjamin Muschko, O'Reilly) — sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0. 22 chương + 1 phụ lục đáp án, 50 hình. Đọc trong app ở lĩnh vực Kubernetes, kèm lộ trình nước rút ôn thi 6 tuần. |
 | [`sources/kubernetes/kubernetes-up-and-running/`](./sources/kubernetes/kubernetes-up-and-running/) | Bản dịch tiếng Việt *Kubernetes: Up and Running*, ấn bản 3 (Brendan Burns, Joe Beda, Kelsey Hightower, Lachlan Evenson — O'Reilly) — sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0. 22 chương + 1 phụ lục, 18 hình. Đọc trong app ở lĩnh vực Kubernetes, kèm lộ trình đọc 9 tuần. |
 | [`sources/spring-start/`](./sources/spring-start/) | Bản dịch tiếng Việt *Spring Start Here* (Laurențiu Spilcă, Manning 2021) — sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0. 15 chương + 1 hướng dẫn học, 179 hình. Đọc trong app ở lĩnh vực Spring Start Here, kèm lộ trình đọc 8 tuần. |
