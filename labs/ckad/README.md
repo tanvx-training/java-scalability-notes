@@ -3,7 +3,7 @@
 Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp này chỉ ghi những gì riêng của chương trình CKAD.
 
 - **Dùng chung VM với CKA.** `ckad` không có VM riêng: nó dùng ba VM `cka-cp`, `cka-w1`, `cka-w2` và image của `cka` (`env.sh` nạp `labs/cka/env.sh`). Trạng thái gốc là cluster CKA sau buổi s42 (`LAB_BASE="cka s42"`, mốc `st8-upgraded`).
-- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`, `d02` đã phát hành; d03–d17 còn là buổi khung, chưa có thư mục.
+- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`–`d04` đã phát hành; d05–d17 còn là buổi khung, chưa có thư mục.
 - **Mốc phải mang tiền tố `ckad-`.** Khi thêm `milestones`, mọi tên snapshot bắt đầu bằng `ckad-` để không đè lên mốc của CKA (`st0-done` … `st9-done`).
 - **Namespace `ckad`.** Mọi buổi CKAD làm trong namespace `ckad` (tạo ở `d01/apply.sh`, nhãn `app.kubernetes.io/part-of=ckad`), không đụng namespace hay release `shop`, NetworkPolicy, PV `postgres`, etcd. Dữ kiện "gốc còn khoẻ" (`BASE_NODES`, `BASE_SHOP`, `BASE_CRDS`) nằm ở `sessions/d01/files/base-facts.sh`; `d01/check.sh` và verify của d01–d04 gọi lại tệp này.
 - **podman chỉ có trên `cka-cp`.** `d01/setup.sh` và `d01/apply.sh` cài nó bằng apt (`files/podman.sh`, chờ khoá dpkg bằng `labs/cka/sessions/s42/files/aptlock.sh`): podman 4.9.3 của Ubuntu 24.04, đo 56–61 giây lần đầu. Mốc `st8-upgraded` của CKA không có podman, nên sau mỗi `restore` chuỗi `apply.sh` cài lại.
@@ -14,7 +14,7 @@ Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp n
 |---|---|---|---|
 | d01 | `eclipse-temurin:21.0.13_9-jdk-alpine-3.24` | Docker Hub (`docker.io/library`), đẩy 2026-11-05 | 182 MB nén, 370 MB trong podman |
 | d01 | `eclipse-temurin:21.0.13_9-jre-alpine-3.24` | Docker Hub (`docker.io/library`), đẩy 2026-11-05 | 74 MB nén, 210 MB trong podman |
-| d01 (drill 1), d02 (init `wait-catalog`, sidecar `log-shipper`, hai drill) | `busybox:1.37` | Docker Hub (`docker.io/library`), đẩy 2026-10-28, có arm64 | 1.9 MB nén (arm64v8) |
+| d01 (drill 1), d02 (init `wait-catalog`, sidecar `log-shipper`, hai drill), d03 (mọi Job, CronJob, hai drill), d04 (`cache-hog`, hai drill) | `busybox:1.37` | Docker Hub (`docker.io/library`), đẩy 2026-10-28, có arm64 | 1.9 MB nén (arm64v8) |
 | d01 | `localhost/shop/hello:1.0` (một stage, JDK) | build bằng podman trên `cka-cp` | 370 MB |
 | d01 | `localhost/shop/hello:1.1` (multi-stage, JRE, `USER 10001`) | build trên `cka-cp`, `ctr import` vào `cka-w1`, `cka-w2` | 210 MB; tar oci-archive 73 MB; 76 MB trong containerd |
 
@@ -49,3 +49,35 @@ Pod `hello` sau d02 có ba container, mọi container có requests/limits:
 | sau `down` + `up`, verify d02 7/7 | 1402 / 1553 | 1125 / 829 | 1368 / 586 |
 
 Đĩa sau d02: `cka-cp` 8.3G/19G, `cka-w1` 6.6G/14G, `cka-w2` 6.1G/14G.
+
+### d03 — Job Indexed, TTL, activeDeadlineSeconds, CronJob
+
+Không có image mới (`busybox:1.37`). Mọi container của Job và CronJob: requests 10m/16Mi, limits 50m/32Mi. Sau d03 namespace `ckad` có Job `report-indexed` (3 Pod Completed, giữ lại để đọc log; log vẫn đọc được sau `down` + `up`), Job `slow` (Failed, Pod đã bị xoá khi hết hạn), CronJob `ckad-cleanup` (suspend) và Job `cleanup-manual` (1 Pod Completed). Job `export-once` bị TTL dọn 61–62 giây sau khi Complete; `apply.sh` chờ việc đó nên chạy khoảng 75–145 giây.
+
+- Bằng chứng `~/drills/d03/export-once.yaml` được đối chiếu với Event của Job (sống một giờ) và với journal containerd của node (`RunPodSandbox for name:"export-once-xxxxx" … namespace:"ckad"`, journal lưu ở `/var/log/journal` nên còn sau khi VM khởi động lại; đọc bằng `sudo journalctl` qua ssh giữa các node).
+- CronJob có `successfulJobsHistoryLimit: 1` xoá Job tay cũ ngay khi có một Job tay mới thành công, kể cả khi đang suspend (đo trên lab); verify khi đó chấm `~/drills/d03/cleanup-manual.yaml`.
+
+`free -m` (used/available, MiB), 2026-11-29, một chuỗi: `restore ckad d02` → `begin ckad d03` → `apply.sh` (bốn lần, kèm các phép thử qua mặt):
+
+| Thời điểm | cka-cp | cka-w1 | cka-w2 |
+|---|---|---|---|
+| trước d03 (sau `restore ckad d02`, verify d02 7/7) | 1506 / 1450 | 1195 / 760 | 1227 / 727 |
+| sau d03 (verify d03 7/7) | 1436 / 1519 | 1208 / 747 | 1256 / 698 |
+
+### d04 — emptyDir Memory, generic ephemeral volume, projected volume, Downward API
+
+Không có image mới. Pod `hello-info` (`localhost/shop/hello:1.1`): requests 50m/128Mi, limits 100m/192Mi, `JAVA_TOOL_OPTIONS=-Xmx64m`; `kubectl top` đo 2–8m CPU, 21–22Mi. `memory.current` của container 35 MB, 52 MB khi `/cache` (tmpfs 16Mi) đầy: emptyDir Memory tính vào memory của container. Projected volume `/etc/shop` cũng là tmpfs (size 192Mi = memory limit, gần như trống). PVC ephemeral `hello-info-scratch` 64Mi theo `local-path` (thư mục trên ext4 của node, xoá cùng Pod). Pod nháp `cache-hog` (busybox, 10m/16Mi, limits 50m/32Mi) ghi 32Mi lên đĩa của node rồi bị evict sau 10–56 giây; tệp ghi mất cùng Pod.
+
+- `emptyDir` `medium: Memory` có `sizeLimit` không bao giờ bị evict: tmpfs được mount với `size` bằng `sizeLimit` (`size=16384k`), ghi quá chỉ gặp `No space left on device` (đo: Pod vẫn Running hơn 3 phút). Vì thế tình huống hỏng của d04 dùng `emptyDir` trên đĩa.
+- Bằng chứng `~/drills/d04/cache-hog.yaml` được đối chiếu với journal containerd/kubelet của node trong `spec.nodeName` (sandbox của đúng uid, rồi `Eviction manager: pod is evicted successfully` cho `ckad/cache-hog`).
+- Trong lần chạy này scheduler xếp mọi Pod của `ckad` (d01–d04) lên cka-w2; cka-w2 còn 630–700 MiB available.
+
+`free -m` (used/available, MiB), 2026-11-29, nối tiếp chuỗi của d03: `begin ckad d04` → `apply.sh` (bốn lần, kèm các phép thử qua mặt) → `down` + `up`:
+
+| Thời điểm | cka-cp | cka-w1 | cka-w2 |
+|---|---|---|---|
+| trước d04 (verify d03 7/7) | 1485 / 1470 | 1212 / 742 | 1277 / 678 |
+| sau d04 (verify d04 7/7) | 1607 / 1348 | 1257 / 698 | 1323 / 631 |
+| sau `down` + `up`, verify d01–d04 đều đạt | 1539 / 1416 | 1153 / 801 | 1300 / 654 |
+
+Đĩa sau d04: `cka-cp` 8.3G/19G, `cka-w1` 6.7G/14G, `cka-w2` 6.1G/14G.

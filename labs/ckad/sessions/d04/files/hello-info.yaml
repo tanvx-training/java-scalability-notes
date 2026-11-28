@@ -1,0 +1,109 @@
+# d04 — Pod hello-info (lời giải chuẩn, chép sang ~/ckad/d04/hello-info.yaml): app hello của d01 biết tên, IP và memory limit
+# của chính nó qua Downward API (env), đọc cấu hình, secret, nhãn và token ServiceAccount từ một projected volume /etc/shop,
+# có cache trong RAM (emptyDir Memory, 16Mi) và vùng nháp trên đĩa (generic ephemeral volume, PVC 64Mi theo StorageClass mặc
+# định, xoá cùng Pod). Image chỉ có trong containerd của cka-w1, cka-w2 (imagePullPolicy: Never); cka-cp có taint
+# control-plane nên Pod không lên đó. Không dùng nhãn app=hello (của Deployment hello d01/d02).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hello-config
+  namespace: ckad
+data:
+  greeting: xin chào từ hello-info
+  shop.properties: |
+    catalog.url=http://catalog.shop.svc.cluster.local:8080
+    cache.dir=/cache
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hello-secret
+  namespace: ckad
+type: Opaque
+stringData:
+  api-key: ckad-d04-demo-key
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hello-info
+  namespace: ckad
+  labels:
+    app: hello-info
+    tier: demo
+spec:
+  containers:
+  - name: hello
+    image: localhost/shop/hello:1.1
+    imagePullPolicy: Never
+    ports:
+    - containerPort: 8080
+    env:
+    - name: JAVA_TOOL_OPTIONS
+      value: -Xmx64m
+    - name: POD_NAME
+      valueFrom:
+        fieldRef:
+          fieldPath: metadata.name
+    - name: POD_IP
+      valueFrom:
+        fieldRef:
+          fieldPath: status.podIP
+    - name: MEM_LIMIT_MI
+      valueFrom:
+        resourceFieldRef:
+          containerName: hello
+          resource: limits.memory
+          divisor: 1Mi
+    volumeMounts:
+    - name: shop-info
+      mountPath: /etc/shop
+      readOnly: true
+    - name: cache
+      mountPath: /cache
+    - name: scratch
+      mountPath: /scratch
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 100m
+        memory: 192Mi
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: 8080
+      periodSeconds: 5
+  volumes:
+  - name: shop-info
+    projected:
+      sources:
+      - configMap:
+          name: hello-config
+      - secret:
+          name: hello-secret
+      - downwardAPI:
+          items:
+          - path: labels
+            fieldRef:
+              fieldPath: metadata.labels
+      - serviceAccountToken:
+          audience: shop
+          expirationSeconds: 3600
+          path: token
+  - name: cache
+    emptyDir:
+      medium: Memory
+      sizeLimit: 16Mi
+  - name: scratch
+    ephemeral:
+      volumeClaimTemplate:
+        metadata:
+          labels:
+            app: hello-info
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 64Mi

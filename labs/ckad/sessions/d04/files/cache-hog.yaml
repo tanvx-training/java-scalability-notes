@@ -1,0 +1,31 @@
+# d04 — tình huống hỏng (lời giải chuẩn, chép sang ~/ckad/d04/cache-hog.yaml): Pod nháp ghi 32Mi vào emptyDir sizeLimit 16Mi.
+# emptyDir trên đĩa (không medium): kubelet đo dung lượng và evict Pod khi vượt sizeLimit. Cùng phép ghi trên emptyDir
+# medium: Memory (như /cache của hello-info) chỉ gặp "No space left on device": tmpfs đã có size đúng bằng sizeLimit, không
+# bao giờ vượt nên không bị evict. Lưu `kubectl -n ckad get pod cache-hog -o yaml` vào ~/drills/d04/cache-hog.yaml rồi xoá Pod.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cache-hog
+  namespace: ckad
+  labels:
+    app: cache-hog
+spec:
+  restartPolicy: Never
+  containers:
+  - name: hog
+    image: busybox:1.37
+    command: ["sh", "-c", "dd if=/dev/zero of=/cache/fill bs=1M count=32; ls -l /cache; sleep 3600"]
+    volumeMounts:
+    - name: cache
+      mountPath: /cache
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        cpu: 50m
+        memory: 32Mi
+  volumes:
+  - name: cache
+    emptyDir:
+      sizeLimit: 16Mi

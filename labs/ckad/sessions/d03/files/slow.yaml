@@ -1,0 +1,24 @@
+# d03 — tình huống hỏng (lời giải chuẩn, chép sang ~/ckad/d03/slow.yaml): việc cần 60 giây nhưng Job chỉ cho 20 giây.
+# activeDeadlineSeconds tính cho cả Job (mọi lần thử), hết hạn thì Job Failed và Pod đang chạy bị xoá.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: slow
+  namespace: ckad
+spec:
+  activeDeadlineSeconds: 20
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: slow
+        image: busybox:1.37
+        command: ["sh", "-c", "echo bắt đầu; sleep 60; echo xong"]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 50m
+            memory: 32Mi

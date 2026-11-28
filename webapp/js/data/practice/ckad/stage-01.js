@@ -1,5 +1,4 @@
-// Chặng d1 — Build và thiết kế ứng dụng. d01, d02 đầy đủ (lab ở labs/ckad/sessions/d01/, d02/); d03–d04 còn là buổi khung.
-import { skeleton } from "./skeleton.js";
+// Chặng d1 — Build và thiết kế ứng dụng. d01–d04 đầy đủ (lab ở labs/ckad/sessions/d01/ … d04/).
 
 export const sessions = [
   // ───────────────────────────── d01 ─────────────────────────────
@@ -556,30 +555,588 @@ Verify đọc thứ tự và \`restartPolicy\` của \`initContainers\` (sidecar
       { q: "`emptyDir` `applog` sống bao lâu? Dòng log cũ còn không sau `kubectl rollout restart deploy/hello`, và sau khi container `hello` bị OOMKill rồi khởi động lại?", a: "`emptyDir` sống theo Pod: tạo khi Pod được xếp lên node, mất khi Pod bị xoá. `rollout restart` tạo Pod mới nên log cũ mất. Container restart trong cùng Pod (OOMKill) giữ `emptyDir`, log cũ còn." },
     ],
   },
-  skeleton({
-    id: "d03", stage: "st-d1", domain: "design", competencies: ["de-workload"], requires: "d02",
-    title: "Chọn đúng workload; Job nâng cao và CronJob",
+  // ───────────────────────────── d03 ─────────────────────────────
+  {
+    id: "d03",
+    stage: "st-d1",
+    title: "Chọn đúng workload; Job Indexed, TTL, activeDeadlineSeconds và CronJob",
+    durationMin: 80,
+    domain: "design",
+    competencies: ["de-workload"],
+    requires: ["d02"],
+    status: "published",
+    pieces: [],
     goals: [
       "Chọn đúng giữa Deployment, StatefulSet, DaemonSet, Job và CronJob cho một mô tả bài toán.",
-      "Cấu hình Job với completions, parallelism, Indexed, backoffLimit, activeDeadlineSeconds và ttlSecondsAfterFinished.",
-      "Đặt concurrencyPolicy, suspend và history cho CronJob rồi chạy thử một lần bằng `create job --from`.",
+      "Viết Job Indexed (`completionMode: Indexed`, `completions`, `parallelism`) và đọc log theo từng chỉ số `JOB_COMPLETION_INDEX`.",
+      "Dùng `ttlSecondsAfterFinished` để Job tự dọn và lưu bằng chứng trước khi nó bị xoá; phân biệt `activeDeadlineSeconds` với `backoffLimit` qua một Job chạm hạn.",
+      "Đặt `concurrencyPolicy`, `suspend` và history cho CronJob rồi chạy thử một lần bằng `create job --from`.",
     ],
-    skills: [["k-pick-workload", "e"], ["k-job-completions", "v"], ["k-job-indexed", "d"], ["k-job-deadline-ttl", "v"], ["k-cronjob-policy", "v"]],
-    docs: [["CKAD Study Guide, chương 6 (Jobs và CronJobs)", "06"]],
-    stateIn: "Đầu ra d02.",
-    stateOut: "Một Job và một CronJob của shop (dọn dữ liệu) chạy đúng cấu hình.",
-  }),
-  skeleton({
-    id: "d04", stage: "st-d1", domain: "design", competencies: ["de-volumes"], requires: "d03",
-    title: "Volume tạm và projected, Downward API",
+    skills: [
+      { skill: "k-pick-workload", level: "Giải thích được" },
+      { skill: "k-job-completions", level: "Viết được không tra" },
+      { skill: "k-job-indexed", level: "Làm được có tra docs" },
+      { skill: "k-job-deadline-ttl", level: "Viết được không tra" },
+      { skill: "k-cronjob-policy", level: "Viết được không tra" },
+    ],
+    uses: [],
+    foundation: null,
+    mindset: `**Chọn workload theo hai câu hỏi: tiến trình có chạy mãi không, và mỗi bản sao có danh tính riêng không.**
+
+| Workload | Tiến trình | Bản sao | Nhìn từ Java/Spring |
+|---|---|---|---|
+| Deployment | chạy mãi, chết thì thay | giống hệt nhau, tên Pod ngẫu nhiên, thay được cho nhau | một Spring Boot REST service chạy N instance sau load balancer |
+| StatefulSet | chạy mãi | tên ổn định (\`pg-0\`, \`pg-1\`), mỗi Pod một PVC riêng đi theo nó, lên và xuống theo thứ tự | một cụm Postgres/Kafka có replication: node nào là leader, dữ liệu nằm ở đâu đều quan trọng |
+| DaemonSet | chạy mãi | đúng một Pod trên mỗi node (hay mỗi node khớp selector); node mới có Pod mới | agent của node: thu log, metrics, CNI — không phải phần của app |
+| Job | chạy **tới khi xong** rồi thoát \`0\` | số lần hoàn thành (\`completions\`) và số Pod song song (\`parallelism\`) | một Spring Batch job chạy một lần: xuất báo cáo, migrate dữ liệu |
+| CronJob | tạo một Job **theo lịch** | mỗi lần chạy là một Job mới | \`@Scheduled(cron = …)\`, nhưng chạy ở mức cluster: không cần một instance app nào sống để giữ lịch |
+
+Mẹo đọc đề: "mỗi node" → DaemonSet; "tên ổn định", "ổ đĩa riêng theo từng bản sao", "thứ tự" → StatefulSet; "chạy xong rồi dừng", "một lần" → Job; "mỗi đêm", "mỗi 10 phút" → CronJob; còn lại (phục vụ request, scale ngang) → Deployment.
+
+**Job: \`completions\`, \`parallelism\` và hai chế độ hoàn thành.** \`completions\` là số Pod phải thoát \`0\`; \`parallelism\` là số Pod chạy cùng lúc. Mặc định cả hai là 1. Pod của Job phải có \`restartPolicy: Never\` (Pod lỗi được thay bằng Pod mới) hoặc \`OnFailure\` (kubelet chạy lại container trong cùng Pod); \`Always\` bị apiserver từ chối.
+- **NonIndexed** (mặc định): mọi Pod như nhau, Job xong khi đủ \`completions\` Pod thành công. Hợp với hàng đợi việc: mỗi Pod tự lấy việc từ một queue.
+- **Indexed** (\`completionMode: Indexed\`): mỗi Pod nhận một chỉ số \`0 … completions-1\` qua biến \`JOB_COMPLETION_INDEX\` (cũng có ở annotation và nhãn \`batch.kubernetes.io/job-completion-index\`, và trong hostname \`<job>-<chỉ số>\`); Job xong khi **mỗi chỉ số** có một Pod thành công. \`status.completedIndexes\` ghi các chỉ số đã xong (\`0-2\`).
+
+Indexed Job giống chia việc theo partition của Spring Batch: một \`Partitioner\` chia dữ liệu thành N phần và mỗi worker step nhận khoá partition của nó. Ở đây Kubernetes chỉ phát số \`0 … N-1\`; app tự ánh xạ chỉ số ra phần dữ liệu (\`WHERE id % 3 = $JOB_COMPLETION_INDEX\`, tệp thứ i, tháng thứ i). Không cần queue, không cần điều phối: Pod chỉ số 1 lỗi thì Job tạo lại Pod chỉ số 1, không đụng phần đã xong.
+
+**\`backoffLimit\` và \`activeDeadlineSeconds\` chặn hai thứ khác nhau.**
+- \`backoffLimit\` (mặc định 6) đếm số **lần thử thất bại** (Pod hay container thoát khác 0), giữa các lần có back-off tăng dần. Hết lượt thì Job \`Failed\` với reason \`BackoffLimitExceeded\`. Nó không chặn một Pod chạy mãi không lỗi.
+- \`activeDeadlineSeconds\` chặn **thời gian** của cả Job, tính từ \`startTime\`, bất kể còn bao nhiêu lượt thử. Hết hạn thì Job controller xoá các Pod đang chạy và Job \`Failed\`. Nó thắng \`backoffLimit\`.
+
+Một app Java treo vì chờ một kết nối DB không bao giờ trả lời thì không bao giờ thoát lỗi: \`backoffLimit\` không cứu được, chỉ \`activeDeadlineSeconds\` dừng nó. Đó là tình huống hỏng của buổi: Job \`slow\` cần 60 giây nhưng chỉ được 20. Đọc condition của Job (\`k describe job slow\`, hay \`-o jsonpath\` vào \`status.conditions\`): condition \`Failed\` có \`reason\` và \`message\` cho biết vì sao. Trên cluster 1.37 của lab còn có condition \`FailureTarget\`, xuất hiện ngay lúc controller quyết định Job hỏng; \`Failed\` chỉ đặt khi mọi Pod đã thật sự dừng, nên giữa hai condition có thể là cả \`terminationGracePeriodSeconds\` (30 giây) nếu tiến trình trong container không xử lý SIGTERM.
+
+**\`ttlSecondsAfterFinished\`: dọn rác sau khi xong.** Job và Pod đã xong không tự mất: chúng giữ lại để bạn đọc log và trạng thái, và chất đống nếu không ai dọn. \`ttlSecondsAfterFinished: 60\` cho TTL controller xoá Job (kèm Pod của nó) 60 giây sau khi Job \`Complete\` hay \`Failed\`. Giống bảng \`BATCH_JOB_EXECUTION\` của Spring Batch: không có job dọn thì lịch sử lớn mãi; có TTL thì lịch sử biến mất đúng hẹn, kèm log. Thứ gì cần giữ (kết quả, log) phải đưa ra ngoài trước khi TTL chạy: ở buổi này, bạn lưu \`k get job export-once -o yaml\` vào \`~/drills/d03/\` ngay khi Job xong.
+
+**CronJob: năm trường đáng nhớ.**
+- \`schedule\`: cú pháp cron năm trường (phút giờ ngày tháng thứ), giờ theo múi giờ của \`kube-controller-manager\` (trên lab là UTC, dù VM để giờ +07) trừ khi đặt \`timeZone\`. \`*/10 * * * *\` là phút 0, 10, 20…
+- \`concurrencyPolicy\`: lần chạy trước chưa xong khi tới giờ thì \`Allow\` (mặc định) chạy song song, \`Forbid\` bỏ lần mới, \`Replace\` xoá Job cũ rồi chạy Job mới.
+- \`suspend: true\`: không tạo Job mới theo lịch (Job đang chạy không bị dừng). Dùng khi bảo trì hay khi chưa muốn chạy thật.
+- \`successfulJobsHistoryLimit\` (mặc định 3) và \`failedJobsHistoryLimit\` (mặc định 1): CronJob giữ bao nhiêu Job đã xong của nó, cũ hơn thì xoá.
+- \`startingDeadlineSeconds\`: lỡ giờ (controller ngừng, CronJob đang suspend) quá bao lâu thì bỏ lần đó.
+
+Muốn chạy thử ngay mà không đợi lịch hay bỏ \`suspend\`: \`k create job <tên> --from=cronjob/<cronjob>\`. Job mới chép \`jobTemplate\` của CronJob, mang annotation \`cronjob.kubernetes.io/instantiate: manual\` và ownerReference tới CronJob: xoá CronJob là xoá luôn Job đó.`,
+    refs: [
+      { label: "CKAD Study Guide, chương 6 (Jobs và CronJobs)", href: "#/docs/ckadbook-06" },
+      { label: "Bài lộ trình CKAD: Jobs — completions, parallelism, backoffLimit, activeDeadlineSeconds", href: "#/roadmap/ckad/w3-6" },
+      { label: "Bài lộ trình CKAD: CronJobs — cron syntax, concurrencyPolicy, history", href: "#/roadmap/ckad/w3-7" },
+      { label: "Lab CKAD: Job với completions, parallelism và backoffLimit", href: "#/labs/lab03" },
+      { label: "Lab CKAD: CronJob backup với concurrencyPolicy", href: "#/labs/lab04" },
+      { label: "kubernetes.io: Workload Management (chọn loại workload)", href: "https://kubernetes.io/docs/concepts/workloads/controllers/" },
+      { label: "kubernetes.io: Jobs (completion mode, backoffLimit, activeDeadlineSeconds, điều kiện FailureTarget)", href: "https://kubernetes.io/docs/concepts/workloads/controllers/job/" },
+      { label: "kubernetes.io: Indexed Job for Parallel Processing with Static Work Assignment", href: "https://kubernetes.io/docs/tasks/job/indexed-parallel-processing-static/" },
+      { label: "kubernetes.io: Automatic Cleanup for Finished Jobs (ttlSecondsAfterFinished)", href: "https://kubernetes.io/docs/concepts/workloads/controllers/ttlafterfinished/" },
+      { label: "kubernetes.io: CronJob (schedule, concurrencyPolicy, suspend, history)", href: "https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/" },
+    ],
+    stateIn: "Đầu ra d02 (`./labs/lab verify ckad d02` đạt 7/7): namespace `ckad` có Deployment `hello` (init container, sidecar native) của d01, d02. Lab chưa ở đó thì chạy trên Mac `./labs/lab restore ckad d02` (đưa VM về trạng thái gốc `cka s42` rồi áp lại d01, d02, khoảng 5–9 phút). Rồi `./labs/lab begin ckad d03`: verify d02 kiểm đầu vào, `setup.sh` tạo `~/ckad/d03` và xoá `~/drills/d03/answers.env` của lần trước. Buổi này chỉ dùng image `busybox:1.37` (đã có từ d02).",
+    stateOut: "Namespace `ckad` có thêm Job Indexed `report-indexed` (Complete 3/3), Job `slow` Failed vì hết `activeDeadlineSeconds`, CronJob `ckad-cleanup` (suspend, Replace, history 1/1) và Job `cleanup-manual` tạo từ nó; Job `export-once` đã bị TTL dọn, bằng chứng ở `~/drills/d03/export-once.yaml`; `~/drills/d03/answers.env` có `DEADLINE_REASON` và `PICK_1..3`. Deployment `hello` không đổi.",
+    tasks: [
+      { id: "t1", text: "Trên Mac: `./labs/lab begin ckad d03` (verify d02 phải đạt 7/7). Chọn workload (Deployment, StatefulSet, DaemonSet, Job hay CronJob) cho ba bài toán và ghi `PICK_1=…`, `PICK_2=…`, `PICK_3=…` vào `~/drills/d03/answers.env` trên cka-cp. (1) Agent thu log phải chạy đúng một bản trên mỗi node của cluster và đọc `/var/log` của chính node đó; thêm node mới thì agent tự có mặt trên node mới. (2) Cụm PostgreSQL ba bản sao có replication: mỗi bản sao cần tên mạng ổn định (`pg-0`, `pg-1`, `pg-2`) và ổ đĩa riêng vẫn gắn đúng bản sao đó khi Pod được tạo lại; các bản sao khởi động lần lượt. (3) Chuyển 2 triệu bản ghi đơn hàng sang schema mới: chạy đúng một lần cho tới khi xong, lỗi thì thử lại tối đa 3 lần, không có lịch chạy lại." },
+      { id: "t2", text: "Job Indexed `report-indexed` trong `ckad`: sinh khung bằng `k -n ckad create job report-indexed --image=busybox:1.37 $do -- sh -c 'echo \"báo cáo phần $JOB_COMPLETION_INDEX trên $(hostname)\"; sleep 5' > ~/ckad/d03/report-indexed.yaml`, thêm `completionMode: Indexed`, `completions: 3`, `parallelism: 2`, `backoffLimit: 2` và resources requests `10m`/`16Mi`, limits `50m`/`32Mi`. Apply, xem `k -n ckad get pod -l batch.kubernetes.io/job-name=report-indexed -w`: lúc nào có mấy Pod chạy? Khi Job `Complete 3/3`, đọc log của từng chỉ số bằng nhãn `batch.kubernetes.io/job-completion-index` và xem `status.completedIndexes`." },
+      { id: "t3", text: "Job `export-once` (busybox, `echo xuất đơn hàng; sleep 5; echo xong`, resources như t2) có `ttlSecondsAfterFinished: 60`. Apply và lưu bằng chứng **sau khi Job Complete, trước khi TTL xoá nó**: `k -n ckad wait --for=condition=complete job/export-once && k -n ckad get job export-once -o yaml > ~/drills/d03/export-once.yaml`. Theo dõi `k -n ckad get job export-once -w`: bao lâu sau `completionTime` thì Job biến mất, và Pod của nó đi đâu?" },
+      { id: "t4", text: "Tình huống hỏng: Job `slow` (busybox, `echo bắt đầu; sleep 60; echo xong`, resources như t2) có `activeDeadlineSeconds: 20` và `backoffLimit: 2`, không có TTL. Apply, theo dõi Job và Pod. Khi `k -n ckad wait --for=condition=failed job/slow --timeout=120s` xong, đọc `status.conditions` (`type`, `reason`, `lastTransitionTime`) và Event của Job. Thêm `DEADLINE_REASON=<reason của condition Failed>` vào `~/drills/d03/answers.env`. Vì sao `backoffLimit: 2` không giúp gì, và vì sao `Failed` đến muộn hơn 20 giây?" },
+      { id: "t5", text: "CronJob `ckad-cleanup`: `k -n ckad create cronjob ckad-cleanup --image=busybox:1.37 --schedule='*/10 * * * *' $do -- sh -c 'echo dọn tệp tạm cũ hơn 7 ngày; date' > ~/ckad/d03/ckad-cleanup.yaml`, thêm `concurrencyPolicy: Replace`, `suspend: true`, `successfulJobsHistoryLimit: 1`, `failedJobsHistoryLimit: 1` và resources như t2. Apply rồi chạy thử một lần: `k -n ckad create job cleanup-manual --from=cronjob/ckad-cleanup`. Khi nó Complete, xem annotation và ownerReferences của Job, rồi lưu `k -n ckad get job cleanup-manual -o yaml > ~/drills/d03/cleanup-manual.yaml`." },
+      { id: "t6", text: "Trên Mac: `./labs/lab verify ckad d03` phải đạt 7/7." },
+    ],
+    hints: [
+      "`k create job` không có cờ cho `completions`, `parallelism`, `completionMode`, `ttlSecondsAfterFinished`, `activeDeadlineSeconds`: thêm chúng vào `spec` **của Job** (cùng cấp `template`), không phải `spec` của Pod trong `template`. Pod spec cũng có một trường `activeDeadlineSeconds` riêng, nhưng nó chặn từng Pod, không phải cả Job.",
+      "Spec Pod template của Job là bất biến: sửa tệp rồi `k apply` một Job đã có thì apiserver báo `field is immutable`. Xoá Job (`k -n ckad delete job <tên>`, Pod đi theo) rồi apply lại.",
+      "Lỡ 60 giây của `export-once` thì không cứu được: Job và Pod đã mất. Apply lại tệp (một Job mới, uid mới) và lần này nối `wait` với `get -o yaml` bằng `&&`. Đừng tự viết hay sửa tệp bằng chứng: verify đối chiếu uid với Event của Job và tìm Pod `export-once-xxxxx` trong journal containerd của node, tệp sửa tay thì đỏ.",
+      "`k logs job/report-indexed` chỉ lấy một Pod. Đọc từng chỉ số: `k -n ckad logs -l batch.kubernetes.io/job-name=report-indexed,batch.kubernetes.io/job-completion-index=1`. Lệnh trong `sh -c '…'` phải dùng nháy đơn để `$JOB_COMPLETION_INDEX` được thay *trong container*; nháy kép thì shell của bạn thay nó bằng chuỗi rỗng lúc tạo tệp.",
+      "Job `slow` đứng `Running` gần một phút dù hạn là 20 giây: controller đã quyết định (condition `FailureTarget`) và xoá Pod, nhưng `Failed` chỉ đặt khi Pod thật sự dừng, mà `sh` (PID 1) không xử lý SIGTERM nên kubelet chờ hết 30 giây grace. Chờ bằng `k wait --for=condition=failed`, đừng `--force` xoá Pod.",
+      "`concurrencyPolicy`, `suspend` và hai trường history nằm ở `spec` **của CronJob** (cùng cấp `schedule`), không ở `jobTemplate`. Đo trên lab: tạo thêm một Job tay thứ hai từ CronJob là CronJob xoá ngay Job tay cũ (history 1; Event `SuccessfulDelete`, kể cả khi CronJob đang suspend) — vì thế t5 lưu `cleanup-manual.yaml`.",
+    ],
+    solution: `Output là của máy soạn bài (2026-11-29, Kubernetes 1.37.2, sau \`restore ckad d02\` rồi \`begin ckad d03\`); tên Pod, uid và thời gian của bạn sẽ khác. Mọi lệnh chạy trên cka-cp, trong \`~/ckad/d03\`.
+
+**1. Ba câu chọn workload**
+
+\`\`\`bash
+cat > ~/drills/d03/answers.env <<'EOF'
+PICK_1=DaemonSet
+PICK_2=StatefulSet
+PICK_3=Job
+EOF
+\`\`\`
+
+(1) "mỗi node đúng một Pod, node mới tự có" là định nghĩa của DaemonSet. (2) tên ổn định \`pg-0…\`, ổ đĩa riêng đi theo đúng Pod, lên lần lượt: StatefulSet; Deployment cho tên ngẫu nhiên và mọi Pod chung một PVC. (3) chạy một lần tới khi xong, thử lại khi lỗi, không có lịch: Job; CronJob chỉ đúng khi có lịch. \`DEADLINE_REASON\` thêm vào tệp này ở bước 4.
+
+**2. Job Indexed \`report-indexed\`**
+
+\`\`\`bash
+k -n ckad create job report-indexed --image=busybox:1.37 $do \\
+  -- sh -c 'echo "báo cáo phần $JOB_COMPLETION_INDEX trên $(hostname)"; sleep 5' > report-indexed.yaml
+\`\`\`
+
+Sửa tệp: thêm dưới \`spec:\` của Job \`completionMode: Indexed\`, \`completions: 3\`, \`parallelism: 2\`, \`backoffLimit: 2\`; thêm \`resources\` cho container; xoá \`status: {}\`, \`metadata: {}\` trống của template và \`resources: {}\`. Phần \`spec\` sau khi sửa:
+
+\`\`\`yaml
+spec:
+  completionMode: Indexed
+  completions: 3
+  parallelism: 2
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: report-indexed
+        image: busybox:1.37
+        command: ["sh", "-c", "echo \\"báo cáo phần $JOB_COMPLETION_INDEX trên $(hostname)\\"; sleep 5"]
+        resources:
+          requests: {cpu: 10m, memory: 16Mi}
+          limits: {cpu: 50m, memory: 32Mi}
+\`\`\`
+
+\`\`\`bash
+k apply -f report-indexed.yaml
+k -n ckad get pod -l batch.kubernetes.io/job-name=report-indexed -w      # hai Pod chạy trước, Pod thứ ba khi một cái xong
+k -n ckad wait --for=condition=complete job/report-indexed --timeout=120s
+k -n ckad get job report-indexed
+# NAME             STATUS     COMPLETIONS   DURATION   AGE
+# report-indexed   Complete   3/3           18s        18s
+k -n ckad get job report-indexed -o jsonpath='{.status.completedIndexes}{"\\n"}'
+# 0-2
+for i in 0 1 2; do k -n ckad logs -l batch.kubernetes.io/job-name=report-indexed,batch.kubernetes.io/job-completion-index=$i; done
+# báo cáo phần 0 trên report-indexed-0
+# báo cáo phần 1 trên report-indexed-1
+# báo cáo phần 2 trên report-indexed-2
+\`\`\`
+
+\`sh -c '…'\` trong nháy đơn: \`$JOB_COMPLETION_INDEX\` được shell *trong container* thay, không phải shell của bạn lúc gõ lệnh. Hostname của Pod Indexed là \`<job>-<chỉ số>\`. \`DURATION 18s\` với ba phần mỗi phần 5 giây: hai lượt song song (phần 0 và 1, rồi phần 2) cộng thời gian tạo Pod. \`k logs job/report-indexed\` chỉ lấy một Pod; đọc theo chỉ số thì dùng nhãn \`batch.kubernetes.io/job-completion-index\`.
+
+**3. Job \`export-once\` có TTL, và bằng chứng**
+
+\`\`\`bash
+k -n ckad create job export-once --image=busybox:1.37 $do -- sh -c 'echo xuất đơn hàng; sleep 5; echo xong' > export-once.yaml
+# sửa: thêm ttlSecondsAfterFinished: 60 và backoffLimit: 1 dưới spec của Job, resources như bước 2
+k apply -f export-once.yaml
+k -n ckad wait --for=condition=complete job/export-once --timeout=120s && \\
+  k -n ckad get job export-once -o yaml > ~/drills/d03/export-once.yaml
+grep -E '^  (uid|creationTimestamp|ttlSecondsAfterFinished|completionTime):' ~/drills/d03/export-once.yaml
+#   creationTimestamp: "2026-11-28T22:02:56Z"
+#   uid: fd0df044-7917-4645-9912-5fd99b832e81
+#   ttlSecondsAfterFinished: 60
+#   completionTime: "2026-11-28T22:03:04Z"
+k -n ckad get job export-once -w          # khoảng 61–62 giây sau completionTime: dòng cuối rồi lệnh báo NotFound
+k -n ckad get job export-once
+# Error from server (NotFound): jobs.batch "export-once" not found
+\`\`\`
+
+Lưu ngay sau \`wait\` trong cùng một dòng \`&&\`: bạn có 60 giây, và tệp phải chụp lúc Job đã \`Complete\` (có \`completionTime\` và condition \`Complete\`). TTL xoá cả Pod nên \`k logs\` cũng mất theo. Verify kiểm tệp có phải Job thật không: uid khớp nhãn \`batch.kubernetes.io/controller-uid\` ở selector và template, thời gian theo thứ tự, uid khớp Event của Job (Event sống một giờ), và journal containerd của node có một Pod \`export-once-xxxxx\` chạy đúng khoảng thời gian tệp ghi. Tệp sửa uid hay tệp tự viết cho một lần chạy không có thật đều đỏ (đo trên lab).
+
+**4. Tình huống hỏng: Job \`slow\` chạm \`activeDeadlineSeconds\`**
+
+\`\`\`bash
+k -n ckad create job slow --image=busybox:1.37 $do -- sh -c 'echo bắt đầu; sleep 60; echo xong' > slow.yaml
+# sửa: activeDeadlineSeconds: 20, backoffLimit: 2 dưới spec của Job, resources như bước 2
+k apply -f slow.yaml
+k -n ckad get job,pod -l batch.kubernetes.io/job-name=slow -w
+k -n ckad wait --for=condition=failed job/slow --timeout=120s
+k -n ckad get job slow -o jsonpath='{.status.startTime}{"\\n"}{range .status.conditions[*]}{.type} {.reason} {.lastTransitionTime}: {.message}{"\\n"}{end}'
+# 2026-11-28T22:04:06Z
+# FailureTarget DeadlineExceeded 2026-11-28T22:04:26Z: Job was active longer than specified deadline
+# Failed DeadlineExceeded 2026-11-28T22:04:57Z: Job was active longer than specified deadline
+k -n ckad get events --field-selector involvedObject.name=slow
+# SuccessfulCreate   Created pod: slow-xmgql
+# SuccessfulDelete   Deleted pod: slow-xmgql
+# DeadlineExceeded   Job was active longer than specified deadline
+echo DEADLINE_REASON=DeadlineExceeded >> ~/drills/d03/answers.env
+\`\`\`
+
+20 giây sau \`startTime\` controller đặt \`FailureTarget\` và xoá Pod đang chạy; \`Failed\` đến 31 giây sau đó, khi Pod đã thật sự dừng: \`sh\` là PID 1 trong container và không xử lý SIGTERM, nên kubelet chờ hết \`terminationGracePeriodSeconds\` (30 giây) rồi mới kill. \`backoffLimit: 2\` không được dùng tới: không lần thử nào *thất bại*, chỉ có hết giờ. Job hỏng vì hết lượt thử thì reason là \`BackoffLimitExceeded\`. Đừng thêm TTL cho \`slow\`: verify cần Job Failed còn trên cluster.
+
+**5. CronJob \`ckad-cleanup\` và lần chạy tay**
+
+\`\`\`bash
+k -n ckad create cronjob ckad-cleanup --image=busybox:1.37 --schedule='*/10 * * * *' $do \\
+  -- sh -c 'echo dọn tệp tạm cũ hơn 7 ngày; date' > ckad-cleanup.yaml
+\`\`\`
+
+Thêm dưới \`spec:\` của CronJob (cùng cấp \`schedule\`):
+
+\`\`\`yaml
+  concurrencyPolicy: Replace
+  suspend: true
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+\`\`\`
+
+và \`resources\` cho container trong \`jobTemplate.spec.template.spec.containers\`.
+
+\`\`\`bash
+k apply -f ckad-cleanup.yaml
+k -n ckad get cronjob ckad-cleanup
+# NAME           SCHEDULE       TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+# ckad-cleanup   */10 * * * *   <none>     True      0        <none>          3s
+k -n ckad create job cleanup-manual --from=cronjob/ckad-cleanup
+k -n ckad wait --for=condition=complete job/cleanup-manual && k -n ckad logs job/cleanup-manual
+# dọn tệp tạm cũ hơn 7 ngày
+# Sat Nov 28 22:04:58 UTC 2026
+k -n ckad get job cleanup-manual -o jsonpath='{.metadata.annotations}{"\\n"}{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}{"\\n"}'
+# {"cronjob.kubernetes.io/instantiate":"manual"}
+# CronJob/ckad-cleanup
+k -n ckad get job cleanup-manual -o yaml > ~/drills/d03/cleanup-manual.yaml
+\`\`\`
+
+\`create cronjob\` không có cờ cho \`concurrencyPolicy\`, \`suspend\` hay history: sửa YAML. \`LAST SCHEDULE <none>\`: CronJob đang suspend chưa tự chạy lần nào; Job tay không tính là một lần chạy theo lịch. \`date\` in giờ UTC. Lưu \`cleanup-manual.yaml\` phòng khi lịch sử của CronJob dọn Job này (verify chấm tệp khi Job đã mất, và đối chiếu ownerReference với uid của CronJob đang có).
+
+Lời giải tự động: \`labs/ckad/sessions/d03/apply.sh\` (\`files/solve.sh\`, manifest ở \`labs/ckad/sessions/d03/files/\`).`,
+    exam: {
+      patterns: [
+        "\"Tạo Job tên X chạy lệnh Y, cần N lần hoàn thành, M Pod song song, thử lại tối đa K lần\" — `k create job X --image=… $do -- sh -c 'Y'`, thêm `completions`, `parallelism`, `backoffLimit`; kiểm `k get job X` (`COMPLETIONS N/N`).",
+        "\"Job phải tự xoá sau T giây khi xong\" / \"Job không được chạy quá T giây\" — `ttlSecondsAfterFinished: T` / `activeDeadlineSeconds: T` ở `spec` của Job; đọc `status.conditions` để biết vì sao Failed.",
+        "\"Mỗi Pod xử lý một phần theo chỉ số\" — `completionMode: Indexed` và biến `JOB_COMPLETION_INDEX`; log theo nhãn `batch.kubernetes.io/job-completion-index`.",
+        "\"Tạo CronJob chạy mỗi …, không cho chạy chồng, giữ lại N lần thành công\" — `k create cronjob X --schedule='…' $do`, thêm `concurrencyPolicy: Forbid`, `successfulJobsHistoryLimit: N`; \"chạy thử ngay một lần\" — `k create job tên --from=cronjob/X`.",
+        "\"Chọn loại workload thích hợp cho …\" — mỗi node → DaemonSet; danh tính và ổ đĩa riêng → StatefulSet; chạy xong → Job; theo lịch → CronJob; còn lại → Deployment.",
+      ],
+      timeTargetMin: 6,
+      drills: [
+        {
+          text: "Trong 5 phút, namespace `ckad`: Job `square` (`busybox:1.37`, lệnh `echo một phần trên $(hostname); sleep 3`) cần 4 lần hoàn thành, tối đa 2 Pod cùng lúc, `backoffLimit: 1`, tự xoá 120 giây sau khi xong. Requests `10m`/`16Mi`, limits `50m`/`32Mi`. Kiểm `COMPLETIONS 4/4` và thời điểm bắt đầu của bốn Pod, rồi xoá Job.",
+          timeLimitMin: 5,
+          solution: "```bash\nk -n ckad create job square --image=busybox:1.37 $do -- sh -c 'echo một phần trên $(hostname); sleep 3' > square.yaml\n# sửa: thêm dưới spec của Job: completions: 4, parallelism: 2, backoffLimit: 1, ttlSecondsAfterFinished: 120; thêm resources\nk apply -f square.yaml && k -n ckad wait --for=condition=complete job/square --timeout=120s\nk -n ckad get job square\n# NAME     STATUS     COMPLETIONS   DURATION   AGE\n# square   Complete   4/4           14s        14s\nk -n ckad get pod -l batch.kubernetes.io/job-name=square -o custom-columns=POD:.metadata.name,START:.status.startTime\n# square-52xf6   2026-11-28T22:31:52Z\n# square-5wd89   2026-11-28T22:31:52Z\n# square-qld79   2026-11-28T22:31:59Z\n# square-shxw8   2026-11-28T22:31:59Z\nk -n ckad delete job square\n```\nHai lượt, mỗi lượt hai Pod: `parallelism` là trần số Pod chạy cùng lúc, `completions` là tổng số lần thành công. Không có `completionMode` nên là NonIndexed: tên Pod ngẫu nhiên, không có `JOB_COMPLETION_INDEX`. Xoá Job là xoá luôn Pod của nó.",
+        },
+        {
+          text: "Trong 6 phút, namespace `ckad`: CronJob `ping-hello` chạy đầu mỗi giờ, không cho hai lần chạy chồng nhau, bỏ lần chạy nếu trễ quá 300 giây, giữ 2 Job thành công và 1 Job lỗi. Container `busybox:1.37` chạy `wget -qO- -T 3 http://hello.ckad.svc.cluster.local:8080/`, `restartPolicy: Never`, `backoffLimit: 1`, resources như drill 1. Chạy thử ngay một lần với tên `ping-now`, đọc log, rồi xoá CronJob.",
+          timeLimitMin: 6,
+          solution: "```bash\nk -n ckad create cronjob ping-hello --image=busybox:1.37 --schedule='0 * * * *' --restart=Never $do \\\n  -- wget -qO- -T 3 http://hello.ckad.svc.cluster.local:8080/ > ping.yaml\n```\n```yaml\nspec:\n  schedule: \"0 * * * *\"\n  concurrencyPolicy: Forbid\n  startingDeadlineSeconds: 300\n  successfulJobsHistoryLimit: 2\n  failedJobsHistoryLimit: 1\n  jobTemplate:\n    spec:\n      backoffLimit: 1\n      template:\n        spec:\n          restartPolicy: Never\n          containers:\n          - name: ping-hello\n            image: busybox:1.37\n            command: [\"wget\", \"-qO-\", \"-T\", \"3\", \"http://hello.ckad.svc.cluster.local:8080/\"]\n            resources:\n              requests: {cpu: 10m, memory: 16Mi}\n              limits: {cpu: 50m, memory: 32Mi}\n```\n```bash\nk apply -f ping.yaml\nk -n ckad create job ping-now --from=cronjob/ping-hello\nk -n ckad wait --for=condition=complete job/ping-now && k -n ckad logs job/ping-now\n# hello-shop 1.1 uid=10001\nk -n ckad delete cronjob ping-hello\nk -n ckad get job ping-now\n# Error from server (NotFound): jobs.batch \"ping-now\" not found\n```\n`Forbid` bỏ lần mới khi lần trước còn chạy; `Replace` thì xoá lần cũ. Job tạo bằng `--from` có ownerReference tới CronJob, nên xoá CronJob là xoá luôn `ping-now` (đo trên lab). Lệnh gọi Deployment `hello` của d01 qua tên DNS đầy đủ của Service.",
+        },
+      ],
+    },
+    tips: [
+      "Trong phòng thi, `k create job … $do` và `k create cronjob … $do` cho khung đúng `apiVersion`, `restartPolicy` (Job: `Never`, CronJob: `OnFailure`) và `command`; chỉ cần thêm vài trường. `k explain job.spec | grep -i -A2 dead` hay `k explain cronjob.spec.concurrencyPolicy` xác nhận tên và vị trí trường.",
+      "Chờ Job bằng `k wait --for=condition=complete job/X --timeout=…` (hay `condition=failed`) thay vì gõ `get` lặp lại. Đề hỏi \"vì sao Job hỏng\": `k describe job X` (mục Conditions và Events) trước `k logs`.",
+      "Đề cho sẵn một CronJob và hỏi \"chạy nó ngay\": `k create job <tên> --from=cronjob/<cronjob>`, không sửa `schedule` hay bỏ `suspend`.",
+      "Job cũ chiếm chỗ khi làm lại một câu: `k delete job X` rồi apply; Job không sửa template tại chỗ được. Với câu có TTL, kiểm kết quả ngay khi Job xong, trước khi nó bị dọn.",
+    ],
+    outcome: {
+      md: `Namespace \`ckad\` giờ có đủ các kiểu việc chạy-tới-khi-xong: một Job Indexed chia ba phần cho hai Pod, một Job tự dọn sau 60 giây (và tệp bằng chứng của nó), một Job bị \`activeDeadlineSeconds\` cắt ngang, và một CronJob tạm dừng với một lần chạy tay. Trên Mac:
+
+\`\`\`bash
+./labs/lab verify ckad d03
+\`\`\`
+
+Verify đọc \`completionMode\`, \`completions\`, \`parallelism\`, \`completedIndexes\` và log của Pod từng chỉ số (lệnh phải in \`$JOB_COMPLETION_INDEX\`; in chữ cố định thì đỏ), kiểm \`~/drills/d03/export-once.yaml\` là Job thật: uid khớp nhãn \`controller-uid\`, Complete, TTL 60, uid khớp Event của Job khi Event còn, và journal containerd của node có Pod \`export-once-xxxxx\` chạy đúng khoảng thời gian tệp ghi (tệp sửa uid hay tệp tự viết đều đỏ). Nó đọc reason của condition \`Failed\` trên chính Job \`slow\` để chấm \`DEADLINE_REASON\` (ghi tay mà không có Job \`slow\` thì đỏ), năm trường của CronJob, ownerReference và annotation \`instantiate: manual\` của \`cleanup-manual\` (Job tạo bằng \`create job --image\` thì đỏ; Job đã bị lịch sử dọn thì chấm \`cleanup-manual.yaml\` theo uid của CronJob), \`PICK_1..3\`, requests/limits của mọi Pod template, và kiểm lại trạng thái gốc (node, shop, CRD). \`./labs/lab verify ckad d01\` và \`d02\` vẫn đạt sau buổi này.`,
+      verifyOutput: "lab: kiểm d03\n  (chờ apiserver và shop, nếu đang khởi động: tối đa ~16 phút)\n  ✓ Job report-indexed: Indexed, completions 3, parallelism 2, Complete 3/3 (completedIndexes 0-2), busybox:1.37 với limits nhỏ\n  ✓ Log của Pod từng chỉ số 0, 1, 2 có đúng chỉ số đó (lệnh in $JOB_COMPLETION_INDEX)\n  ✓ ~/drills/d03/export-once.yaml: Job export-once thật đã Complete, ttlSecondsAfterFinished 60; Job đã bị dọn hoặc còn với TTL\n  ✓ Job slow (activeDeadlineSeconds 20, sleep 60) Failed vì hết hạn, không còn Pod chạy; DEADLINE_REASON khớp reason thật\n  ✓ CronJob ckad-cleanup: */10 * * * *, concurrencyPolicy Replace, suspend, history 1/1, busybox:1.37 với limits nhỏ\n  ✓ Job cleanup-manual tạo từ CronJob ckad-cleanup (ownerReference, instantiate=manual), Complete\n  ✓ PICK_1..3 chọn đúng workload; trạng thái gốc còn khoẻ (node 1.37, shop, CRD s39)\n  → 7/7 đạt",
+      projectDelta: "Shop có việc nền đúng kiểu: báo cáo chia phần bằng Job Indexed, Job xuất dữ liệu tự dọn, và CronJob dọn dẹp tạm dừng sẵn sàng bật. Buổi d04 cho Pod của shop đọc cấu hình, secret và token từ một projected volume và tự biết tên Pod của mình.",
+    },
+    review: [
+      { q: "Ba yêu cầu: (a) một Pod thu metrics trên mỗi node; (b) xuất báo cáo mỗi đêm 02:00, lần trước chưa xong thì bỏ lần mới; (c) API giỏ hàng không trạng thái, scale theo tải. Workload nào, và trường nào quyết định ở (b)?", a: "(a) DaemonSet: đúng một Pod mỗi node, node mới tự có. (b) CronJob `schedule: \"0 2 * * *\"` với `concurrencyPolicy: Forbid` (Replace thì xoá lần cũ, Allow thì chạy chồng). (c) Deployment (thường kèm HPA): bản sao giống nhau, thay được cho nhau." },
+      { q: "Job có `backoffLimit: 6`, `activeDeadlineSeconds: 20`; container treo chờ DB không bao giờ thoát. Job kết thúc thế nào, reason là gì, và nếu container thay vào đó thoát mã 1 ngay lập tức thì sao?", a: "Treo: không lần thử nào thất bại nên `backoffLimit` không đếm; sau 20 giây controller xoá Pod và Job `Failed` với reason `DeadlineExceeded` (trên lab có `FailureTarget` trước, `Failed` khi Pod đã dừng). Thoát 1 ngay: mỗi Pod lỗi là một lần thử, với back-off 10s, 20s, 40s… nên Job thường chạm 20 giây trước khi hết 6 lượt, cũng `DeadlineExceeded`; hạn dài hơn thì là `BackoffLimitExceeded`. `activeDeadlineSeconds` thắng `backoffLimit`." },
+      { q: "Indexed và NonIndexed khác gì khi `completions: 3`, `parallelism: 2`? Pod chỉ số 1 lỗi thì chuyện gì xảy ra?", a: "NonIndexed: Job xong khi có 3 Pod thành công bất kỳ; Pod không biết mình làm phần nào (hợp với work queue). Indexed: mỗi Pod có `JOB_COMPLETION_INDEX` 0, 1 hoặc 2, Job xong khi mỗi chỉ số có một Pod thành công (`completedIndexes: 0-2`), app tự chia dữ liệu theo chỉ số như Partitioner của Spring Batch. Pod chỉ số 1 lỗi thì Job tạo Pod mới cho đúng chỉ số 1 (tính vào `backoffLimit`), phần 0 và 2 không chạy lại." },
+      { q: "Bạn cần log của một Job có `ttlSecondsAfterFinished: 60` một giờ sau khi nó chạy. Lấy ở đâu?", a: "Không lấy được từ cluster: 60 giây sau khi xong, TTL controller xoá Job và Pod (kèm log của Pod trên node). Muốn giữ thì đưa ra ngoài trước: agent log của node (DaemonSet) gửi log tập trung, hoặc tăng TTL, hoặc như buổi này lưu `get -o yaml`/`logs` ngay khi Job xong. Event của Job cũng chỉ sống khoảng một giờ." },
+      { q: "`k create job cleanup-manual --from=cronjob/ckad-cleanup` khác gì `k create job cleanup-manual --image=busybox:1.37 -- sh -c '…'` cùng lệnh?", a: "`--from` chép đúng `jobTemplate` của CronJob (lệnh, resources, restartPolicy), thêm annotation `cronjob.kubernetes.io/instantiate: manual` và ownerReference tới CronJob: xoá CronJob thì Job đi theo, và Job tính vào history của CronJob (Job tay mới hơn đẩy Job tay cũ ra khi history là 1). `--image` tạo một Job độc lập, không liên quan CronJob; verify d03 chấm đỏ." },
+    ],
+  },
+  // ───────────────────────────── d04 ─────────────────────────────
+  {
+    id: "d04",
+    stage: "st-d1",
+    title: "Volume tạm (emptyDir Memory, generic ephemeral), projected volume và Downward API",
+    durationMin: 80,
+    domain: "design",
+    competencies: ["de-volumes"],
+    requires: ["d03"],
+    status: "published",
+    pieces: [],
     goals: [
-      "Dùng emptyDir với `medium: Memory` và `sizeLimit`, và generic ephemeral volume.",
-      "Gộp ConfigMap, Secret, downwardAPI và token vào một projected volume.",
-      "Đưa thông tin Pod vào container bằng Downward API qua biến môi trường.",
+      "Dùng `emptyDir` với `medium: Memory` và `sizeLimit`, thấy nó tính vào memory limit của container, và phân biệt với `emptyDir` trên đĩa bị kubelet evict khi vượt `sizeLimit`.",
+      "Gắn một generic ephemeral volume (PVC theo StorageClass mặc định, xoá cùng Pod).",
+      "Gộp ConfigMap, Secret, downwardAPI và token ServiceAccount có audience và thời hạn vào một projected volume, rồi kiểm token bằng TokenReview.",
+      "Đưa tên, IP và memory limit của Pod vào container bằng Downward API qua biến môi trường.",
     ],
-    skills: [["k-emptydir-memory", "v"], ["k-ephemeral-volume", "d"], ["k-projected-volume", "d"], ["k-downward-api", "v"]],
-    docs: [["CKAD Study Guide, chương 7 (Volumes)", "07"]],
-    stateIn: "Đầu ra d03.",
-    stateOut: "Pod của shop đọc cấu hình từ projected volume và biết tên Pod của chính nó.",
-  }),
+    skills: [
+      { skill: "k-emptydir-memory", level: "Viết được không tra" },
+      { skill: "k-ephemeral-volume", level: "Làm được có tra docs" },
+      { skill: "k-projected-volume", level: "Làm được có tra docs" },
+      { skill: "k-downward-api", level: "Viết được không tra" },
+    ],
+    uses: [],
+    foundation: null,
+    mindset: `**Ba loại volume tạm, sống theo Pod.** Cả ba tạo khi Pod được xếp lên node và mất khi Pod bị xoá; khác nhau ở chỗ dữ liệu nằm đâu.
+
+| | \`emptyDir\` (đĩa) | \`emptyDir\` \`medium: Memory\` | Generic ephemeral volume |
+|---|---|---|---|
+| Nằm ở | thư mục trên đĩa của node (\`/var/lib/kubelet/pods/…\`) | tmpfs, tức RAM của node | một PVC do StorageClass cấp (ở lab: local-path) |
+| \`sizeLimit\` | kubelet đo định kỳ, vượt thì **evict** cả Pod | là **kích thước tmpfs**: ghi quá thì app nhận \`No space left on device\`, Pod không bị evict | dung lượng của PVC (\`resources.requests.storage\`) |
+| Tính vào | ephemeral-storage của node | **memory của container ghi vào nó** (memory limit, OOM) | quota lưu trữ của StorageClass |
+| Dùng khi | tệp tạm, chia tệp giữa các container (d02) | cache nhỏ cần nhanh, tệp bí mật không muốn chạm đĩa | cần một ổ "thật" (dung lượng, tính năng của driver) nhưng chỉ sống theo Pod |
+
+**\`emptyDir\` Memory tính vào memory limit của container.** Trang tmpfs được tính cho cgroup của container ghi vào nó. Đo trên lab: \`memory.current\` của container \`hello\` là 35 MB, ghi đầy \`/cache\` 16Mi xong là 52 MB. Giống bộ nhớ off-heap của JVM (direct \`ByteBuffer\`, metaspace, thread stack): \`-Xmx64m\` chỉ chặn heap, còn RSS của tiến trình và tmpfs cùng cộng vào con số mà cgroup so với \`limits.memory\`. Một app có \`-Xmx\` hợp lý vẫn bị \`OOMKilled\` nếu cache tmpfs của nó lớn cỡ memory limit. Quy tắc: \`sizeLimit\` của emptyDir Memory + RSS lúc cao điểm < \`limits.memory\`. Ở buổi này: 16Mi + khoảng 35 MB, dưới xa 192Mi. Không đặt \`sizeLimit\` thì tmpfs lớn bằng memory limit của Pod (hoặc RAM allocatable của node nếu Pod không có limit).
+
+**Generic ephemeral volume** (\`volumes[].ephemeral.volumeClaimTemplate\`): Kubernetes tạo một PVC tên \`<pod>-<volume>\` (ở đây \`hello-info-scratch\`) có ownerReference tới Pod, chờ nó Bound rồi mới chạy Pod; xoá Pod thì garbage collector xoá PVC, và PV bị dọn theo \`reclaimPolicy: Delete\` của StorageClass. Khác PVC bạn tự tạo (d05 sau này): PVC tự tạo sống độc lập, Pod mới gắn lại được dữ liệu cũ. StorageClass local-path có \`WaitForFirstConsumer\`, nên PV chỉ được tạo khi scheduler đã chọn node cho Pod.
+
+**Projected volume gộp nhiều nguồn vào một thư mục.** \`projected.sources\` nhận \`configMap\`, \`secret\`, \`downwardAPI\`, \`serviceAccountToken\` (và \`clusterTrustBundle\`); mỗi khoá thành một tệp dưới cùng \`mountPath\`. Thay vì ba volume và ba mount, app đọc mọi thứ ở \`/etc/shop\`. Hai nguồn không được ghi cùng một tên tệp: khoá của ConfigMap và Secret nên khác nhau, hoặc đổi tên bằng \`items[].path\`. ConfigMap và Secret qua volume (không qua \`subPath\`) được kubelet cập nhật khi nguồn đổi, chậm cỡ một phút; qua biến môi trường thì không bao giờ.
+
+**Token ServiceAccount có thời hạn, gắn với Pod.** Nguồn \`serviceAccountToken\` cho kubelet xin apiserver một token JWT qua TokenRequest:
+- \`audience\` là \`aud\` của token: dịch vụ nhận token (ở đây một dịch vụ tên \`shop\`) chỉ chấp nhận token mang đúng audience của nó, nên token này không dùng được để gọi apiserver;
+- \`expirationSeconds\` (tối thiểu 600): kubelet tự xin token mới khi token đã sống quá 80% thời hạn hay quá 24 giờ, app chỉ cần đọc lại tệp;
+- token **gắn với Pod**: trong payload có tên và uid của Pod; xoá Pod là token hết hiệu lực dù chưa hết hạn.
+
+Kiểu cũ là Secret loại \`kubernetes.io/service-account-token\`: không hết hạn, không gắn Pod, ai đọc được Secret là dùng được mãi. Giống một API key cứng trong \`application.properties\` so với một access token OAuth2 ngắn hạn mà client tự làm mới. Bên nhận kiểm token bằng TokenReview của apiserver (hay bằng khoá công khai ở \`/.well-known/openid-configuration\` của cluster) chứ không tin payload: payload chỉ là base64, ai cũng viết được.
+
+**Downward API: Pod tự biết mình mà không gọi apiserver.** App Spring muốn ghi tên Pod vào log, hay chỉnh pool theo memory limit, không cần client Kubernetes, quyền RBAC hay token để đọc chính Pod của nó:
+- qua env: \`fieldRef\` (\`metadata.name\`, \`metadata.namespace\`, \`metadata.uid\`, \`spec.nodeName\`, \`spec.serviceAccountName\`, \`status.podIP\`, \`status.hostIP\`, \`metadata.labels['<khoá>']\`) và \`resourceFieldRef\` (\`limits.memory\`, \`requests.cpu\`…, với \`divisor\` để đổi đơn vị: \`1Mi\` cho ra số MiB);
+- qua tệp (volume \`downwardAPI\` hay nguồn \`downwardAPI\` của projected): thêm được \`metadata.labels\` và \`metadata.annotations\` nguyên bộ, và tệp được cập nhật khi nhãn đổi; env thì chỉ đặt một lần lúc container khởi động.
+
+Đọc trong app như mọi biến môi trường (\`@Value("\${POD_NAME}")\`). \`MEM_LIMIT_MI\` có thể dùng để tính kích thước cache bằng một phần memory limit thay vì hằng số.
+
+**Tình huống hỏng của buổi:** Pod nháp \`cache-hog\` ghi 32Mi vào một \`emptyDir\` sizeLimit 16Mi. Thử trước với \`/cache\` của \`hello-info\` (Memory): \`dd\` dừng ở 16Mi với \`No space left on device\`, Pod vẫn chạy. Với \`emptyDir\` trên đĩa thì không có gì chặn phép ghi; kubelet phát hiện vượt \`sizeLimit\` ở lần đo kế tiếp (đo trên lab: 10–56 giây sau) và **evict** cả Pod. Pod bị evict không tự mất: nó nằm lại ở \`Failed\`, đọc \`status.reason\` và \`status.message\` của nó, lưu lại làm bằng chứng rồi xoá.`,
+    refs: [
+      { label: "CKAD Study Guide, chương 7 (Volumes)", href: "#/docs/ckadbook-07" },
+      { label: "Bài lộ trình CKAD: Volumes — emptyDir, hostPath, configMap, secret", href: "#/roadmap/ckad/w7-1" },
+      { label: "Bài lộ trình CKAD: Environment variables trong Pod", href: "#/roadmap/ckad/w2-4" },
+      { label: "Bài lộ trình CKAD: ServiceAccounts và gắn vào Pod", href: "#/roadmap/ckad/w4-6" },
+      { label: "kubernetes.io: Ephemeral Volumes (generic ephemeral volume)", href: "https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/" },
+      { label: "kubernetes.io: Volumes — emptyDir (medium Memory, sizeLimit)", href: "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir" },
+      { label: "kubernetes.io: Projected Volumes (serviceAccountToken, downwardAPI)", href: "https://kubernetes.io/docs/concepts/storage/projected-volumes/" },
+      { label: "kubernetes.io: Downward API (fieldRef, resourceFieldRef)", href: "https://kubernetes.io/docs/concepts/workloads/pods/downward-api/" },
+      { label: "kubernetes.io: Local ephemeral storage (kubelet evict khi emptyDir vượt sizeLimit)", href: "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#local-ephemeral-storage" },
+      { label: "kubernetes.io: TokenReview (authentication.k8s.io/v1)", href: "https://kubernetes.io/docs/reference/kubernetes-api/authentication-resources/token-review-v1/" },
+    ],
+    stateIn: "Đầu ra d03 (`./labs/lab verify ckad d03` đạt 7/7): namespace `ckad` có Deployment `hello` của d01, d02 và các Job, CronJob của d03. Lab chưa ở đó thì chạy trên Mac `./labs/lab restore ckad d03` (đưa VM về trạng thái gốc `cka s42` rồi áp lại d01–d03, khoảng 7–11 phút: Job `export-once` của d03 chờ TTL 60 giây). Rồi `./labs/lab begin ckad d04`: verify d03 kiểm đầu vào, `setup.sh` tạo `~/ckad/d04` và xoá `~/drills/d04/answers.env` của lần trước. Image `localhost/shop/hello:1.1` của d01 chỉ có trên cka-w1, cka-w2 (`imagePullPolicy: Never`); StorageClass mặc định là `local-path` (từ CKA s23).",
+    stateOut: "Pod `hello-info` trong `ckad` (image `hello:1.1`) có env `POD_NAME`, `POD_IP`, `MEM_LIMIT_MI` từ Downward API, projected volume `/etc/shop` (ConfigMap `hello-config`, Secret `hello-secret`, nhãn, token audience `shop` 3600 giây), tmpfs `/cache` 16Mi và PVC ephemeral `hello-info-scratch` 64Mi tại `/scratch`; bằng chứng Pod `cache-hog` bị evict ở `~/drills/d04/cache-hog.yaml`, `EVICT_REASON` trong `~/drills/d04/answers.env`, Pod `cache-hog` đã xoá. Deployment `hello`, Job và CronJob của d03 không đổi.",
+    tasks: [
+      { id: "t1", text: "Trên Mac: `./labs/lab begin ckad d04` (verify d03 phải đạt 7/7). Trên cka-cp, trong `~/ckad/d04/hello-info.yaml`: ConfigMap `hello-config` (khoá `greeting=xin chào từ hello-info` và `shop.properties` hai dòng `catalog.url=http://catalog.shop.svc.cluster.local:8080`, `cache.dir=/cache`), Secret `hello-secret` (`api-key=ckad-d04-demo-key`), và khung Pod `hello-info`: `k -n ckad run hello-info --image=localhost/shop/hello:1.1 --image-pull-policy=Never --port=8080 --labels=app=hello-info,tier=demo --env=JAVA_TOOL_OPTIONS=-Xmx64m $do`. Requests `50m`/`128Mi`, limits `100m`/`192Mi`. Đừng dùng nhãn `app=hello` (của Deployment `hello`)." },
+      { id: "t2", text: "Downward API qua env: thêm `POD_NAME` (`fieldRef` `metadata.name`), `POD_IP` (`fieldRef` `status.podIP`) và `MEM_LIMIT_MI` (`resourceFieldRef` `limits.memory`, `divisor: 1Mi`). Sau khi apply ở t4, kiểm bằng `k -n ckad exec hello-info -- sh -c 'echo $POD_NAME $POD_IP $MEM_LIMIT_MI'` và so với `k -n ckad get pod hello-info -o wide`." },
+      { id: "t3", text: "Projected volume `shop-info` gắn ở `/etc/shop` (`readOnly: true`) với bốn nguồn: `configMap` `hello-config`, `secret` `hello-secret`, `downwardAPI` (tệp `labels` từ `metadata.labels`) và `serviceAccountToken` (`audience: shop`, `expirationSeconds: 3600`, `path: token`). Sau khi apply: `ls -la /etc/shop` trong container (vì sao toàn symlink?), đọc `labels`, giải mã phần giữa của token (`cut -d. -f2 | base64 -d`) xem `aud`, `iss`, `exp - iat` và `kubernetes.io.pod`, so `iss` với `k get --raw /.well-known/openid-configuration`, rồi hỏi apiserver bằng một TokenReview (audiences `[shop]`) xem token có được xác thực và gắn với Pod nào." },
+      { id: "t4", text: "Hai volume tạm: `cache` là `emptyDir` `medium: Memory`, `sizeLimit: 16Mi`, gắn ở `/cache`; `scratch` là generic ephemeral volume (`ephemeral.volumeClaimTemplate`, `ReadWriteOnce`, `64Mi`, không ghi StorageClass), gắn ở `/scratch`. `k apply -f ~/ckad/d04/hello-info.yaml`, chờ Ready. Xem `/proc/mounts` cho `/cache`, `/scratch`, `/etc/shop`; `k -n ckad get pvc` và ownerReferences của `hello-info-scratch`. Rồi đầy `/cache`: `k -n ckad exec hello-info -- sh -c 'cat /sys/fs/cgroup/memory.current; dd if=/dev/zero of=/cache/fill bs=1M count=32; df -k /cache; cat /sys/fs/cgroup/memory.current; rm /cache/fill'`. Pod có bị evict không, và memory của container đổi thế nào?" },
+      { id: "t5", text: "Tình huống hỏng: Pod nháp `cache-hog` (`busybox:1.37`, `restartPolicy: Never`, requests `10m`/`16Mi`, limits `50m`/`32Mi`) chạy `dd if=/dev/zero of=/cache/fill bs=1M count=32; ls -l /cache; sleep 3600` trên một `emptyDir` **trên đĩa** (không `medium`) `sizeLimit: 16Mi`. Apply, theo dõi `k -n ckad get pod cache-hog -w` tới khi Pod dừng (thường dưới một phút). Cột STATUS in gì, còn `k describe` (`Status`, `Reason`, `Message`) và Event nói gì? Lưu `k -n ckad get pod cache-hog -o yaml > ~/drills/d04/cache-hog.yaml`, ghi `EVICT_REASON=<status.reason của Pod>` vào `~/drills/d04/answers.env`, rồi xoá Pod." },
+      { id: "t6", text: "Trên Mac: `./labs/lab verify ckad d04` phải đạt 7/7." },
+    ],
+    hints: [
+      "`fieldRef` và `resourceFieldRef` nằm trong `env[].valueFrom`, không phải `value`. Ghi cứng `value: hello-info` thì giá trị trùng nhưng verify đỏ: tên Pod đổi (Deployment, StatefulSet) là sai. `resourceFieldRef` của env tự hiểu là container hiện tại; trong volume `downwardAPI` thì phải ghi `containerName`.",
+      "Spec của Pod gần như bất biến: sửa volume, env hay mount của một Pod đang chạy thì `k apply` báo `Forbidden: pod updates may not change fields…`. Xoá rồi tạo lại: `k -n ckad delete pod hello-info` (chờ lệnh trả về; nó chờ Pod biến mất) rồi `k apply -f`. Apply trong lúc Pod còn `Terminating` thì apply sửa chính Pod đang bị xoá và cuối cùng không còn Pod nào (đo trên lab).",
+      "`serviceAccountToken` cần `path`; `expirationSeconds` tối thiểu 600. `audience` là một chuỗi (không phải danh sách), còn trong JWT `aud` là danh sách `[\"shop\"]`.",
+      "`base64 -d` báo `invalid input` ở cuối vì JWT bỏ dấu `=` đệm: phần JSON in trước lỗi vẫn đúng. TokenReview cần token nguyên văn, không có xuống dòng.",
+      "Cột STATUS của `k get pod` với Pod bị evict in `ContainerStatusUnknown`, không phải lý do. Lý do ở `k describe pod` (`Reason:`) hay `-o jsonpath='{.status.reason}'`; đó là giá trị của `EVICT_REASON`.",
+      "Thử `cache-hog` với `medium: Memory` thì Pod không bao giờ bị evict: tmpfs có kích thước đúng bằng `sizeLimit`, `dd` dừng với `No space left on device` và Pod cứ `Running` (đo trên lab, hơn 3 phút). Tình huống hỏng cần `emptyDir` trên đĩa.",
+    ],
+    solution: `Output là của máy soạn bài (2026-11-29, Kubernetes 1.37.2, chuỗi \`restore ckad d02\` → d03 → \`begin ckad d04\`); IP, uid và thời gian của bạn sẽ khác. Mọi lệnh chạy trên cka-cp, trong \`~/ckad/d04\`.
+
+**1. ConfigMap, Secret và khung Pod**
+
+\`\`\`bash
+k -n ckad create configmap hello-config --from-literal=greeting='xin chào từ hello-info' \\
+  --from-literal=shop.properties="$(printf 'catalog.url=http://catalog.shop.svc.cluster.local:8080\\ncache.dir=/cache\\n')" $do > hello-info.yaml
+echo --- >> hello-info.yaml
+k -n ckad create secret generic hello-secret --from-literal=api-key=ckad-d04-demo-key $do >> hello-info.yaml
+echo --- >> hello-info.yaml
+k -n ckad run hello-info --image=localhost/shop/hello:1.1 --image-pull-policy=Never --port=8080 \\
+  --labels=app=hello-info,tier=demo --env=JAVA_TOOL_OPTIONS=-Xmx64m $do >> hello-info.yaml
+\`\`\`
+
+Đừng dùng nhãn \`app=hello\`: đó là selector của Deployment \`hello\` (d01, d02), Pod trần mang nhãn đó sẽ bị Service \`hello\` và verify d02 đếm nhầm.
+
+**2. Phần \`spec\` của Pod**
+
+\`\`\`yaml
+spec:
+  containers:
+  - name: hello-info
+    image: localhost/shop/hello:1.1
+    imagePullPolicy: Never
+    ports:
+    - containerPort: 8080
+    env:
+    - name: JAVA_TOOL_OPTIONS
+      value: -Xmx64m
+    - name: POD_NAME
+      valueFrom:
+        fieldRef: {fieldPath: metadata.name}
+    - name: POD_IP
+      valueFrom:
+        fieldRef: {fieldPath: status.podIP}
+    - name: MEM_LIMIT_MI
+      valueFrom:
+        resourceFieldRef: {containerName: hello-info, resource: limits.memory, divisor: 1Mi}
+    volumeMounts:
+    - {name: shop-info, mountPath: /etc/shop, readOnly: true}
+    - {name: cache, mountPath: /cache}
+    - {name: scratch, mountPath: /scratch}
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {cpu: 100m, memory: 192Mi}
+  volumes:
+  - name: shop-info
+    projected:
+      sources:
+      - configMap: {name: hello-config}
+      - secret: {name: hello-secret}
+      - downwardAPI:
+          items:
+          - path: labels
+            fieldRef: {fieldPath: metadata.labels}
+      - serviceAccountToken:
+          audience: shop
+          expirationSeconds: 3600
+          path: token
+  - name: cache
+    emptyDir: {medium: Memory, sizeLimit: 16Mi}
+  - name: scratch
+    ephemeral:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests: {storage: 64Mi}
+\`\`\`
+
+\`containerName\` của \`resourceFieldRef\` phải là tên container thật (\`k run\` đặt tên container bằng tên Pod: \`hello-info\`). Bản trong \`labs/ckad/sessions/d04/files/hello-info.yaml\` đặt tên container là \`hello\`; verify không chấm tên container. \`volumeClaimTemplate\` không có \`storageClassName\` nên PVC dùng StorageClass mặc định.
+
+**3. Pod biết mình là ai**
+
+\`\`\`bash
+k apply -f hello-info.yaml && k -n ckad wait --for=condition=Ready pod/hello-info --timeout=180s
+k -n ckad get pod hello-info -o wide
+# NAME         READY   STATUS    RESTARTS   AGE   IP              NODE     NOMINATED NODE   READINESS GATES
+# hello-info   1/1     Running   0          16s   10.244.62.173   cka-w2   <none>           <none>
+k -n ckad exec hello-info -- sh -c 'echo POD_NAME=$POD_NAME POD_IP=$POD_IP MEM_LIMIT_MI=$MEM_LIMIT_MI'
+# POD_NAME=hello-info POD_IP=10.244.62.173 MEM_LIMIT_MI=192
+k -n ckad exec hello-info -- ls -la /etc/shop
+# lrwxrwxrwx 1 root root   32 Nov 28 22:27 ..data -> ..2026_11_28_22_27_55.2889606496
+# lrwxrwxrwx 1 root root   14 Nov 28 22:27 api-key -> ..data/api-key
+# lrwxrwxrwx 1 root root   15 Nov 28 22:27 greeting -> ..data/greeting
+# lrwxrwxrwx 1 root root   13 Nov 28 22:27 labels -> ..data/labels
+# lrwxrwxrwx 1 root root   22 Nov 28 22:27 shop.properties -> ..data/shop.properties
+# lrwxrwxrwx 1 root root   12 Nov 28 22:27 token -> ..data/token
+k -n ckad exec hello-info -- cat /etc/shop/labels
+# app="hello-info"
+# tier="demo"
+\`\`\`
+
+Mỗi tệp là symlink vào thư mục \`..data\`: kubelet cập nhật nguồn bằng cách viết một thư mục mới rồi đổi symlink \`..data\` một lần (nguyên tử), nên app không bao giờ đọc nửa cũ nửa mới. Sau khi VM khởi động lại, \`POD_IP\` là IP mới của Pod: env được tính lại khi container được tạo lại.
+
+**4. Token: đọc payload, hỏi apiserver**
+
+\`\`\`bash
+k -n ckad exec hello-info -- cat /etc/shop/token | cut -d. -f2 | base64 -d 2>/dev/null; echo
+# {"aud":["shop"],"exp":1795908476,"iat":1795904876,"iss":"https://kubernetes.default.svc.cluster.local",
+#  "kubernetes.io":{"namespace":"ckad","node":{"name":"cka-w2",…},"pod":{"name":"hello-info","uid":"44b7bbd3-…"},
+#  "serviceaccount":{"name":"default",…}},"sub":"system:serviceaccount:ckad:default",…}
+k get --raw /.well-known/openid-configuration | python3 -m json.tool | grep issuer
+#     "issuer": "https://kubernetes.default.svc.cluster.local",
+cat > /tmp/tr.yaml <<EOF
+apiVersion: authentication.k8s.io/v1
+kind: TokenReview
+spec:
+  audiences: ["shop"]
+  token: $(k -n ckad exec hello-info -- cat /etc/shop/token)
+EOF
+k create -f /tmp/tr.yaml -o jsonpath='{.status.authenticated} {.status.user.username} {.status.user.extra.authentication\\.kubernetes\\.io/pod-name}{"\\n"}'
+# true system:serviceaccount:ckad:default ["hello-info"]
+\`\`\`
+
+\`exp - iat = 3600\`. \`base64 -d\` có thể than "invalid input" vì JWT bỏ dấu \`=\` đệm; phần in ra vẫn đọc được. Payload ai cũng viết được: thứ chứng minh token do cluster cấp là chữ ký, và TokenReview là cách hỏi apiserver kiểm chữ ký đó. Đo trên lab: một JWT tự viết (đúng \`aud\`, \`iss\`, chữ ký giả) bị TokenReview trả \`authenticated: false\` (\`invalid bearer token\`); một token thật tạo bằng \`k create token default --audience shop\` để trong ConfigMap thì được xác thực nhưng không gắn Pod nào (không có \`pod-name\` trong \`extra\`).
+
+**5. Cache trong RAM và vùng nháp trên đĩa**
+
+\`\`\`bash
+k -n ckad exec hello-info -- sh -c 'grep -E " /(cache|scratch|etc/shop) " /proc/mounts'
+# tmpfs /cache tmpfs rw,relatime,size=16384k,inode64,noswap 0 0
+# /dev/sda1 /scratch ext4 rw,relatime,discard,errors=remount-ro,commit=30 0 0
+# tmpfs /etc/shop tmpfs ro,relatime,size=196608k,inode64,noswap 0 0
+k -n ckad get pvc
+# NAME                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   ...
+# hello-info-scratch   Bound    pvc-a88044de-75ff-482d-bd14-52c1e521f0cc   64Mi       RWO            local-path     ...
+k -n ckad get pvc hello-info-scratch -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name} controller={.metadata.ownerReferences[0].controller}{"\\n"}'
+# Pod/hello-info controller=true
+k -n ckad exec hello-info -- sh -c 'cat /sys/fs/cgroup/memory.current; dd if=/dev/zero of=/cache/fill bs=1M count=32; df -k /cache; cat /sys/fs/cgroup/memory.current; rm /cache/fill'
+# 35233792
+# dd: error writing '/cache/fill': No space left on device
+# tmpfs              16384 16384         0 100% /cache
+# 52183040
+\`\`\`
+
+\`/cache\` là tmpfs đúng 16Mi; \`/scratch\` là thư mục local-path trên ext4 của node (dung lượng 64Mi chỉ là con số của PVC, local-path không chặn); \`/etc/shop\` cũng là tmpfs (projected volume, kích thước bằng memory limit 192Mi). Ghi đầy \`/cache\` làm \`memory.current\` của container tăng 16 MB: tmpfs tính vào memory limit. Pod vẫn \`Running\`, không bị evict.
+
+**6. Tình huống hỏng: \`cache-hog\` bị evict**
+
+\`\`\`bash
+cat > cache-hog.yaml <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cache-hog
+  namespace: ckad
+spec:
+  restartPolicy: Never
+  containers:
+  - name: hog
+    image: busybox:1.37
+    command: ["sh", "-c", "dd if=/dev/zero of=/cache/fill bs=1M count=32; ls -l /cache; sleep 3600"]
+    volumeMounts:
+    - {name: cache, mountPath: /cache}
+    resources:
+      requests: {cpu: 10m, memory: 16Mi}
+      limits: {cpu: 50m, memory: 32Mi}
+  volumes:
+  - name: cache
+    emptyDir: {sizeLimit: 16Mi}
+EOF
+k apply -f cache-hog.yaml
+k -n ckad get pod cache-hog -w
+# cache-hog   1/1   Running                  0     6s
+# cache-hog   0/1   ContainerStatusUnknown   1     16s
+k -n ckad describe pod cache-hog | grep -E '^(Status|Reason|Message):'
+# Status:           Failed
+# Reason:           Evicted
+# Message:          Usage of EmptyDir volume "cache" exceeds the limit "16Mi".
+k -n ckad get events --field-selector involvedObject.name=cache-hog -o custom-columns=REASON:.reason,MESSAGE:.message | tail -2
+# Evicted     Usage of EmptyDir volume "cache" exceeds the limit "16Mi".
+# Killing     Stopping container hog
+k -n ckad get pod cache-hog -o yaml > ~/drills/d04/cache-hog.yaml
+echo EVICT_REASON=Evicted > ~/drills/d04/answers.env
+k -n ckad delete pod cache-hog
+\`\`\`
+
+Cột STATUS của \`k get pod\` in \`ContainerStatusUnknown\` (container bị kill cùng sandbox, kubelet không còn đọc được trạng thái của nó), không phải lý do Pod hỏng: lý do nằm ở \`status.reason\` (\`Reason:\` của \`describe\`) và Event. Kubelet đo dung lượng \`emptyDir\` theo chu kỳ, nên thời điểm evict dao động: 10–56 giây sau khi Pod chạy trong các lần đo trên lab. Evict vì \`emptyDir\` không có grace period: Pod dừng ngay dù \`sh\` bỏ qua SIGTERM. Pod bị evict nằm lại ở \`Failed\` tới khi bạn xoá: lưu YAML trước. Verify kiểm tệp bằng journal của node (containerd mở sandbox cho đúng uid trong tệp, rồi kubelet ghi \`Eviction manager: pod is evicted successfully\`), nên tệp sửa uid hay YAML của một Pod khác đổi tên đều đỏ (đo trên lab).
+
+Lời giải tự động: \`labs/ckad/sessions/d04/apply.sh\` (\`files/solve.sh\`, manifest ở \`labs/ckad/sessions/d04/files/\`).`,
+    exam: {
+      patterns: [
+        "\"Thêm biến môi trường MY_POD_NAME, MY_NODE chứa tên Pod và tên node\" — `env[].valueFrom.fieldRef.fieldPath: metadata.name` / `spec.nodeName`; memory limit theo MiB — `resourceFieldRef` `limits.memory`, `divisor: 1Mi`.",
+        "\"Mount ConfigMap X và Secret Y vào cùng một thư mục /etc/app\" — một `projected` volume với hai `sources`, không phải hai volume cùng `mountPath` (hai mount cùng đường dẫn thì apiserver từ chối).",
+        "\"Pod cần token ServiceAccount cho audience Z, hết hạn sau 1 giờ, ở /var/run/z/token\" — nguồn `serviceAccountToken` `audience: Z`, `expirationSeconds: 3600`, `path: token` trong projected volume gắn ở `/var/run/z`.",
+        "\"Dùng thư mục tạm trong RAM, tối đa 64Mi\" — `emptyDir: {medium: Memory, sizeLimit: 64Mi}`; kiểm `df -k`/`/proc/mounts` thấy tmpfs. \"Pod bị evict, tìm lý do\" — `k describe pod` (`Reason`, `Message`), `k get events`.",
+        "\"Cần một volume 1Gi theo StorageClass S, xoá cùng Pod\" — `ephemeral.volumeClaimTemplate` với `storageClassName: S`; PVC tên `<pod>-<volume>`.",
+      ],
+      timeTargetMin: 6,
+      drills: [
+        {
+          text: "Trong 5 phút, namespace `ckad`: Pod `whoami` (`busybox:1.37`, `restartPolicy: Never`) in một dòng `node=<tên node> ns=<namespace> cpu=<CPU request tính theo millicore>m` rồi thoát, lấy cả ba từ Downward API qua env `NODE_NAME`, `POD_NS`, `CPU_REQ_M`. Requests `10m`/`16Mi`, limits `50m`/`32Mi`. Đọc log rồi xoá Pod.",
+          timeLimitMin: 5,
+          solution: "```yaml\napiVersion: v1\nkind: Pod\nmetadata:\n  name: whoami\n  namespace: ckad\nspec:\n  restartPolicy: Never\n  containers:\n  - name: who\n    image: busybox:1.37\n    command: [\"sh\", \"-c\", \"echo node=$NODE_NAME ns=$POD_NS cpu=${CPU_REQ_M}m\"]\n    env:\n    - name: NODE_NAME\n      valueFrom: {fieldRef: {fieldPath: spec.nodeName}}\n    - name: POD_NS\n      valueFrom: {fieldRef: {fieldPath: metadata.namespace}}\n    - name: CPU_REQ_M\n      valueFrom: {resourceFieldRef: {resource: requests.cpu, divisor: 1m}}\n    resources:\n      requests: {cpu: 10m, memory: 16Mi}\n      limits: {cpu: 50m, memory: 32Mi}\n```\n```bash\nk apply -f whoami.yaml\nk -n ckad logs whoami          # chờ Pod Completed\n# node=cka-w2 ns=ckad cpu=10m\nk -n ckad delete pod whoami\n```\nBiến trong `command` được `sh` của container thay, vì env đã có sẵn khi container chạy. `divisor: 1m` cho số millicore (`10`); không có divisor thì CPU làm tròn lên số core (`1`).",
+        },
+        {
+          text: "Trong 6 phút, namespace `ckad`: tạo ConfigMap `drill-cm` (`mode=demo`) và Pod `ann` (`busybox:1.37`, `sleep 3600`) có annotation `owner=team-a`. Một projected volume gắn ở `/etc/pod` gồm ConfigMap `drill-cm`, tệp `annotations` (mọi annotation của Pod) và tệp `cpu-limit` (CPU limit tính theo millicore); thêm `emptyDir` trong RAM tối đa `8Mi` ở `/tmp/fast`. Resources như drill 1. Đọc ba tệp, `df -k /tmp/fast`, rồi xoá Pod và ConfigMap.",
+          timeLimitMin: 6,
+          solution: "```yaml\napiVersion: v1\nkind: Pod\nmetadata:\n  name: ann\n  namespace: ckad\n  annotations:\n    owner: team-a\nspec:\n  containers:\n  - name: app\n    image: busybox:1.37\n    command: [\"sleep\", \"3600\"]\n    volumeMounts:\n    - {name: podinfo, mountPath: /etc/pod}\n    - {name: fast, mountPath: /tmp/fast}\n    resources:\n      requests: {cpu: 10m, memory: 16Mi}\n      limits: {cpu: 50m, memory: 32Mi}\n  volumes:\n  - name: podinfo\n    projected:\n      sources:\n      - configMap:\n          name: drill-cm\n      - downwardAPI:\n          items:\n          - path: annotations\n            fieldRef: {fieldPath: metadata.annotations}\n          - path: cpu-limit\n            resourceFieldRef: {containerName: app, resource: limits.cpu, divisor: 1m}\n  - name: fast\n    emptyDir: {medium: Memory, sizeLimit: 8Mi}\n```\n```bash\nk -n ckad create configmap drill-cm --from-literal=mode=demo\nk apply -f ann.yaml && k -n ckad wait --for=condition=Ready pod/ann\nk -n ckad exec ann -- sh -c 'cat /etc/pod/annotations; echo; cat /etc/pod/cpu-limit; echo; cat /etc/pod/mode; echo; df -k /tmp/fast'\n# cni.projectcalico.org/podIP=\"10.244.62.149/32\"\n# kubectl.kubernetes.io/last-applied-configuration=\"{…}\"\n# owner=\"team-a\"\n# …\n# 50\n# demo\n# tmpfs                     8192         0      8192   0% /tmp/fast\nk -n ckad delete pod ann && k -n ckad delete configmap drill-cm\n```\nTệp `annotations` có cả annotation do hệ thống thêm (Calico ghi IP, `kubectl apply` ghi `last-applied-configuration`), không chỉ `owner`. Trong volume, `resourceFieldRef` bắt buộc có `containerName`.",
+        },
+      ],
+    },
+    tips: [
+      "Không nhớ cú pháp: `k explain pod.spec.volumes.projected.sources.serviceAccountToken`, `k explain pod.spec.volumes.ephemeral.volumeClaimTemplate.spec`, `k explain pod.spec.containers.env.valueFrom.resourceFieldRef`. Trang kubernetes.io \"Projected Volumes\" và \"Downward API\" có YAML mẫu chép được.",
+      "Kiểm nhanh trong container: `env | grep POD_`, `cat /proc/mounts | grep -E ' /(cache|data) '` (tmpfs hay ext4), `ls -la <mountPath>` (projected volume là các symlink vào `..data`).",
+      "Sửa một Pod trần trong đề: `k get pod p -o yaml > p.yaml`, sửa, `k replace --force -f p.yaml` (xoá rồi tạo lại, chờ Pod cũ mất). Pod có generic ephemeral volume thì PVC cũ cũng bị xoá theo: dữ liệu trong đó mất.",
+      "Đề nói \"evicted\": `k get pod -A | grep -v Running` có thể chỉ thấy `ContainerStatusUnknown`/`Error`; `k get pod p -o jsonpath='{.status.reason}{\"\\n\"}{.status.message}'` cho lý do thật. Pod Failed không tự mất: đề bảo dọn thì `k delete pod`.",
+    ],
+    outcome: {
+      md: `Pod \`hello-info\` của shop tự biết tên, IP và memory limit của nó, đọc cấu hình, secret, nhãn và một token có hạn từ một thư mục \`/etc/shop\`, có cache trong RAM và vùng nháp trên đĩa sống theo Pod; bạn đã thấy kubelet evict một Pod để \`emptyDir\` trên đĩa vượt \`sizeLimit\`. Trên Mac:
+
+\`\`\`bash
+./labs/lab verify ckad d04
+\`\`\`
+
+Verify đọc nguồn của từng biến env (\`fieldRef\`/\`resourceFieldRef\`; ghi cứng \`value:\` thì đỏ) và so giá trị trong container với tên, IP, limit thật; đọc bốn nguồn của projected volume và so nội dung từng tệp với ConfigMap, Secret, nhãn; giải mã token (\`aud\`, \`iss\`, \`exp - iat\`) rồi gửi TokenReview: token tự viết bị apiserver từ chối, token \`k create token\` không gắn Pod này, cả hai đều đỏ. Nó kiểm \`/cache\` là tmpfs 16Mi trong \`/proc/mounts\` (\`emptyDir\` trên đĩa thì đỏ), PVC \`hello-info-scratch\` Bound theo StorageClass mặc định và thuộc Pod, kiểm \`~/drills/d04/cache-hog.yaml\` bằng journal của node (sandbox của đúng uid trong tệp, rồi dòng evict của kubelet: tệp sửa uid hay YAML của Pod khác đổi tên đều đỏ), \`EVICT_REASON\`, không còn Pod Failed, và trạng thái gốc (node, shop, CRD). \`./labs/lab verify ckad d01\`, \`d02\`, \`d03\` vẫn đạt sau buổi này.`,
+      verifyOutput: "lab: kiểm d04\n  (chờ apiserver, shop và Pod hello-info, nếu đang khởi động: tối đa ~20 phút)\n  ✓ Downward API: POD_NAME, POD_IP (fieldRef), MEM_LIMIT_MI (resourceFieldRef, divisor 1Mi) bằng tên, IP và limit thật của hello-info\n  ✓ Projected volume /etc/shop: ConfigMap hello-config, Secret hello-secret, downwardAPI labels, serviceAccountToken (shop, 3600 giây)\n  ✓ Token trong /etc/shop: aud [shop], iss của cluster, TokenReview xác nhận cluster cấp cho chính Pod hello-info\n  ✓ emptyDir cache medium Memory, sizeLimit 16Mi: /cache là tmpfs 16Mi\n  ✓ Generic ephemeral volume scratch: PVC hello-info-scratch 64Mi Bound, StorageClass mặc định, thuộc Pod hello-info\n  ✓ ~/drills/d04/cache-hog.yaml: Pod cache-hog thật bị evict vì emptyDir vượt sizeLimit; EVICT_REASON khớp; Pod đã xoá\n  ✓ Pod hello-info Ready (image :1.1, Never, limits ≤ 100m/192Mi, -Xmx64m), không còn Pod Failed; trạng thái gốc còn khoẻ\n  → 7/7 đạt",
+      projectDelta: "Hết chặng d1: shop có image tự build (d01), Pod nhiều container (d02), việc nền bằng Job và CronJob (d03), và Pod đọc cấu hình, secret, token, thông tin của chính nó qua volume (d04). Chặng d2 chuyển sang triển khai: rolling update, Helm, Kustomize.",
+    },
+    review: [
+      { q: "Container có `limits.memory: 192Mi`, JVM `-Xmx64m` (RSS khoảng 35 MB) và một `emptyDir` `medium: Memory` không có `sizeLimit`. App ghi 200Mi vào cache đó. Chuyện gì xảy ra, và sửa thế nào?", a: "Không có `sizeLimit` thì tmpfs lớn bằng memory limit của Pod (192Mi), và trang tmpfs tính vào memory của container ghi nó: RSS + cache chạm 192Mi thì container bị `OOMKilled` (tmpfs không swap được). Sửa: đặt `sizeLimit` sao cho `sizeLimit` + RSS lúc cao điểm < limit (app nhận `No space left on device` thay vì bị kill), hoặc tăng limit, hoặc dùng `emptyDir` trên đĩa." },
+      { q: "Cùng phép ghi 32Mi vào `emptyDir` `sizeLimit: 16Mi`: với `medium: Memory` và trên đĩa, kết quả khác nhau thế nào? Vì sao?", a: "Memory: kubelet mount tmpfs với `size=16Mi`, kernel chặn ghi ở 16Mi (`No space left on device`), Pod vẫn chạy, không bao giờ vượt nên không bị evict. Đĩa: không gì chặn phép ghi; kubelet đo dung lượng theo chu kỳ, thấy vượt thì evict cả Pod (`Failed`, reason `Evicted`, message `Usage of EmptyDir volume \"cache\" exceeds the limit \"16Mi\"`), Pod nằm lại tới khi bị xoá." },
+      { q: "Vì sao token từ nguồn `serviceAccountToken` (audience `shop`, 3600 giây) an toàn hơn Secret loại `kubernetes.io/service-account-token`? Dịch vụ `shop` kiểm token thế nào?", a: "Token projected có hạn (kubelet tự làm mới trước khi hết), mang audience riêng (không dùng được để gọi apiserver hay dịch vụ khác) và gắn với Pod (xoá Pod là hết hiệu lực). Secret token cũ không hết hạn, không audience riêng, ai đọc được Secret là dùng mãi. Dịch vụ nhận gửi TokenReview với `audiences: [shop]` (hoặc kiểm chữ ký bằng khoá công khai từ `/.well-known/openid-configuration`): `authenticated: true`, user và `extra` cho biết ServiceAccount và Pod. Đọc payload base64 không phải là kiểm." },
+      { q: "App cần tên Pod và namespace để ghi log, và CPU request để chọn số thread. Có cần quyền RBAC đọc Pod không? Viết các nguồn Downward API.", a: "Không: Downward API do kubelet điền, app không gọi apiserver. Env: `fieldRef.fieldPath: metadata.name`, `metadata.namespace`; `resourceFieldRef: {resource: requests.cpu, divisor: 1m}` cho số millicore. Muốn nhãn hay annotation nguyên bộ (và cập nhật khi đổi) thì dùng tệp qua volume `downwardAPI`/projected; env chỉ đặt một lần lúc container khởi động." },
+      { q: "Generic ephemeral volume khác gì một PVC bạn tự tạo rồi tham chiếu bằng `persistentVolumeClaim.claimName`?", a: "Ephemeral: PVC `<pod>-<volume>` được tạo cùng Pod từ `volumeClaimTemplate`, có ownerReference controller tới Pod, nên xoá Pod là xoá PVC (và PV theo `reclaimPolicy: Delete`): dữ liệu chỉ sống theo Pod, như `emptyDir` nhưng dùng được StorageClass và dung lượng thật. PVC tự tạo sống độc lập với Pod: Pod mới gắn lại được dữ liệu cũ." },
+    ],
+  },
 ];

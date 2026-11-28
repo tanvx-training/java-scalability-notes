@@ -1,0 +1,24 @@
+# d03 — Job chạy một lần, tự dọn 60 giây sau khi xong (lời giải chuẩn, chép sang ~/ckad/d03/export-once.yaml).
+# Bằng chứng: lưu `kubectl -n ckad get job export-once -o yaml` vào ~/drills/d03/export-once.yaml trước khi TTL xoá Job.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: export-once
+  namespace: ckad
+spec:
+  ttlSecondsAfterFinished: 60
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: export
+        image: busybox:1.37
+        command: ["sh", "-c", "echo xuất đơn hàng; sleep 5; echo xong"]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 50m
+            memory: 32Mi

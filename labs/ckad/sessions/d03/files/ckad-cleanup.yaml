@@ -1,0 +1,30 @@
+# d03 — CronJob dọn dữ liệu (lời giải chuẩn, chép sang ~/ckad/d03/ckad-cleanup.yaml). Tạm dừng (suspend) nên không tự chạy;
+# chạy thử một lần bằng `kubectl -n ckad create job cleanup-manual --from=cronjob/ckad-cleanup`.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ckad-cleanup
+  namespace: ckad
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Replace
+  suspend: true
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+          - name: cleanup
+            image: busybox:1.37
+            command: ["sh", "-c", "echo dọn tệp tạm cũ hơn 7 ngày; date"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                cpu: 50m
+                memory: 32Mi
