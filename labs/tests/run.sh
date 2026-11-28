@@ -17,7 +17,7 @@ new_case() {
   : > "$MP_LOG"
   export DK_LOG="$WORK/dk.log"; : > "$DK_LOG"
   OUT="$WORK/out"; ERR="$WORK/err"
-  unset MP_LIST MP_FAIL MP_FAIL_RC MP_SNAPS MP_NOCTR DK_MISSING TRACE FAIL
+  unset MP_LIST MP_FAIL MP_FAIL_RC MP_SNAPS MP_NOCTR DK_MISSING TRACE FAIL DF_AVAIL_KB LAB_SNAPSHOT_MIN_FREE_GB LAB_DISK_PATH
 }
 # run_lab <stdin> args... : chạy lab với stub, đặt RC
 run_lab() {
@@ -318,6 +318,23 @@ sess_case; MP_SNAPS="tst-a.m-a2 tst-b.m-a2"; export MP_SNAPS
 RC=0; printf '' | env PATH="$STUBPATH" LAB_ROOT="$ms" LAB_WAIT_SECS=2 LAB_POLL_SECS=0 /bin/bash "$LAB" restore tst a1 --yes >"$OUT" 2>"$ERR" || RC=$?
 [ "$RC" -eq 0 ]; a=$?; trace_is "a1/apply a1/verify"; b=$?; has "$MP_LOG" '^delete --purge tst-a tst-b$'; c=$?
 check "restore về trước mốc đầu --yes: dựng lại, áp a1, verify" $((a+b+c))
+
+# ---- Chặn chụp snapshot khi đĩa còn ít ----
+sess_case; DF_AVAIL_KB=5242880; export DF_AVAIL_KB; run_lab "" snapshot tst manual-1 --yes
+[ "$RC" -ne 0 ]; a=$?; has "$ERR" '5 GiB'; b=$?; has "$ERR" '10 GiB'; c=$?
+! has "$MP_LOG" '^stop\|^snapshot\|^delete'; d=$?
+check "snapshot khi đĩa còn 5 GiB: từ chối, nêu 5 và 10 GiB, không stop/snapshot/delete" $((a+b+c+d))
+sess_case; DF_AVAIL_KB=5242880; export DF_AVAIL_KB; run_lab "" selftest tst --from a1 --yes
+[ "$RC" -ne 0 ]; a=$?; trace_is "a1/apply a1/verify"; b=$?; has "$ERR" 'a1'; c=$?
+has "$ERR" 'selftest tst --from a2'; d=$?; ! has "$MP_LOG" '^snapshot\|^stop'; e=$?
+check "selftest --from a1 khi đĩa còn 5 GiB: verify xong rồi dừng, báo lệnh chạy tiếp, không chụp" $((a+b+c+d+e))
+sess_case; DF_AVAIL_KB=11534336; export DF_AVAIL_KB; run_lab "" snapshot tst manual-1 --yes
+[ "$RC" -eq 0 ]; a=$?; has "$MP_LOG" '^snapshot tst-a --name manual-1'; b=$?
+check "snapshot khi đĩa còn 11 GiB: chụp bình thường" $((a+b))
+sess_case; DF_AVAIL_KB=11534336; export DF_AVAIL_KB; LAB_SNAPSHOT_MIN_FREE_GB=20; export LAB_SNAPSHOT_MIN_FREE_GB
+run_lab "" snapshot tst manual-1 --yes; unset LAB_SNAPSHOT_MIN_FREE_GB
+[ "$RC" -ne 0 ]; a=$?
+check "LAB_SNAPSHOT_MIN_FREE_GB=20 với 11 GiB: từ chối" $a
 
 sess_case; run_lab "" selftest tst --yes
 [ "$RC" -eq 0 ]; a=$?; trace_is "a1/apply a1/verify a2/apply a2/verify a3/apply a3/verify"; b=$?

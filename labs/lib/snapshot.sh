@@ -73,12 +73,30 @@ start_all() {
   wait_running
 }
 
+# disk_free_gb: số nguyên GiB còn trống của ${LAB_DISK_PATH:-$HOME} (df -Pk, cột 4 chia 1048576, làm tròn xuống)
+disk_free_gb() {
+  local kb
+  kb="$(df -Pk "${LAB_DISK_PATH:-$HOME}" | awk 'NR==2 {print $4}')"
+  case "$kb" in ''|*[!0-9]*) die "không đọc được dung lượng đĩa trống của ${LAB_DISK_PATH:-$HOME}" ;; esac
+  echo $((kb / 1048576))
+}
+
+# require_disk_for_snapshot <tên mốc> [<thông báo thêm>]: die khi đĩa trống dưới ${LAB_SNAPSHOT_MIN_FREE_GB:-10} GiB
+require_disk_for_snapshot() {
+  local free min="${LAB_SNAPSHOT_MIN_FREE_GB:-10}"
+  free="$(disk_free_gb)"
+  if [ "$free" -lt "$min" ]; then
+    die "đĩa chỉ còn $free GiB trống, dưới ngưỡng $min GiB để chụp snapshot '$1'${2:+; $2}"
+  fi
+}
+
 # snapshot_take <tên>: dừng, xoá snapshot cùng tên trên mọi VM, chụp mọi VM, bật lại.
 # Xoá hết bản cũ trước khi chụp để một lần lỗi giữa chừng không để lại tên mốc chứa các trạng thái lẫn lộn.
 snapshot_take() {
   local name="$1" v hint
   hint="VM có thể đang dừng, chạy: $LAB_CMD up $LAB_PROGRAM"
   snap_name_ok "$name" || die "tên snapshot '$name' không hợp lệ (chỉ chữ thường, số, dấu gạch)"
+  require_disk_for_snapshot "$name"
   for v in $LAB_VMS; do
     [ -n "$(vm_state "$v")" ] || die "VM $v chưa tạo, chạy: $LAB_CMD up $LAB_PROGRAM"
   done
@@ -192,7 +210,7 @@ cmd_restore() {
 }
 
 cmd_selftest() {
-  local from="" sid name started n=0 rc list v
+  local from="" sid name next started n=0 rc list v
   while [ $# -gt 0 ]; do
     case "$1" in
       --from) [ $# -ge 2 ] || die "--from cần một id buổi"; from="$2"; shift 2 ;;
@@ -227,7 +245,11 @@ cmd_selftest() {
     rc=0; run_session_file "$sid" verify.sh n || rc=$?
     [ "$rc" -eq 0 ] || die "selftest dừng: verify.sh của '$sid' chưa đạt"
     n=$((n+1))
-    for name in $(milestone_names "$sid"); do snapshot_take "$name"; done
+    for name in $(milestone_names "$sid"); do
+      next="$(order_list | awk -v t="$sid" 'f { print; exit } $0 == t { f = 1 }')"
+      require_disk_for_snapshot "$name" "buổi '$sid' đã verify xong; dọn đĩa rồi chạy: $LAB_CMD snapshot $LAB_PROGRAM <tên> ${next:+rồi $LAB_CMD selftest $LAB_PROGRAM --from $next}"
+      snapshot_take "$name"
+    done
   done
   info "selftest xong, $n buổi đạt"
 }
