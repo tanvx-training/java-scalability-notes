@@ -100,15 +100,18 @@ require_ready() {
   esac
 }
 
-# check_input <id>: kiểm đầu vào của buổi (môi trường sẵn sàng, rồi check.sh hoặc verify.sh của buổi trước)
+# check_input <id>: kiểm đầu vào của buổi (môi trường sẵn sàng, rồi check.sh, hoặc verify.sh của buổi trước; buổi đầu không có check.sh thì chỉ cần môi trường)
 check_input() {
   local id="$1" prev d rc=0 env="VM đang chạy"
   require_session "$id"
   require_ready
   [ "${LAB_DRIVER:-multipass}" = local ] && env="workspace đã có"
   prev="$(session_prev "$id")"
-  [ -n "$prev" ] || { info "buổi '$id' là buổi đầu, chỉ cần $env"; return 0; }
   d="$(session_dir "$id")"
+  if [ -z "$prev" ] && [ ! -f "$d/check.sh" ]; then
+    info "buổi '$id' là buổi đầu, chỉ cần $env"
+    return 0
+  fi
   if [ -f "$d/check.sh" ]; then
     info "kiểm đầu vào của '$id' (check.sh)"
     run_script n "$d/check.sh" "$d" || rc=$?
