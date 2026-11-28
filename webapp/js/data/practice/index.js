@@ -6,6 +6,17 @@
 // để thông tin chỉ khai một nơi.
 
 import { resolveBorrows } from "../../lib/practice.js";
+import { program as ckadMeta } from "./ckad/program.js";
+import { skills as ckadSkills } from "./ckad/skills.js";
+import { mocks as ckadMocks } from "./ckad/mocks.js";
+import { sessions as ckad00 } from "./ckad/stage-00.js";
+import { sessions as ckad01 } from "./ckad/stage-01.js";
+import { sessions as ckad02 } from "./ckad/stage-02.js";
+import { sessions as ckad03 } from "./ckad/stage-03.js";
+import { sessions as ckad04 } from "./ckad/stage-04.js";
+import { sessions as ckad05 } from "./ckad/stage-05.js";
+import { sessions as ckad06 } from "./ckad/stage-06.js";
+import { sessions as ckad07 } from "./ckad/stage-07.js";
 import { program as ckaMeta } from "./cka/program.js";
 import { skills as ckaSkills } from "./cka/skills.js";
 import { mocks as ckaMocks } from "./cka/mocks.js";
@@ -53,6 +64,9 @@ function assemble(meta, stageFiles, skills, mocks) {
 }
 
 export const PROGRAMS = resolveBorrows([
+  assemble(ckadMeta,
+    [ckad00, ckad01, ckad02, ckad03, ckad04, ckad05, ckad06, ckad07],
+    ckadSkills, ckadMocks),
   assemble(ckaMeta,
     [cka00, cka01, cka02, cka03, cka04, cka05, cka06, cka07, cka08, cka09, cka10],
     ckaSkills, ckaMocks),

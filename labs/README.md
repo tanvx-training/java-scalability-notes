@@ -7,6 +7,7 @@ Mỗi chương trình thực hành có một thư mục riêng `labs/<chương t
 | Chương trình | Driver | Ghi chú riêng |
 |---|---|---|
 | `cka` | `multipass` | Dựng và vận hành một hệ Spring Boot trên cluster kubeadm 3 VM: [`cka/README.md`](cka/README.md) |
+| `ckad` | `multipass` | Luyện CKAD trên chính ba VM của `cka`, xuất phát từ trạng thái gốc cka sau s42; mượn 26 buổi của `cka`: [`ckad/README.md`](ckad/README.md) |
 | `ssia` | `local` | Spring Security in Action trên ứng dụng shop chạy bằng JDK + Maven: [`ssia/README.md`](ssia/README.md) |
 
 Phần dùng chung (`lab`, `lib/`) không biết gì về chương trình cụ thể nào: mọi thứ riêng nằm trong `labs/<chương trình>/`.
