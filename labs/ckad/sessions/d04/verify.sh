@@ -3,7 +3,8 @@
 # hello-secret, downwardAPI labels, serviceAccountToken audience shop 3600 giây) với nội dung tệp khớp nguồn; token là JWT
 # aud [shop], iss của cluster, được TokenReview xác nhận do cluster cấp cho chính Pod này; /cache là tmpfs 16Mi (emptyDir
 # Memory); PVC hello-info-scratch Bound, StorageClass mặc định, thuộc Pod (ownerReference); bằng chứng ~/drills/d04/cache-hog.yaml
-# là Pod thật bị evict vì emptyDir vượt sizeLimit (journal của node: đúng uid, có dòng evict), EVICT_REASON khớp, Pod đã xoá;
+# là Pod thật (emptyDir sizeLimit 16Mi, dd ghi 32Mi, limits nhỏ) bị evict vì emptyDir vượt sizeLimit (journal của node: đúng
+# uid, có dòng evict), EVICT_REASON khớp, Pod đã xoá;
 # image :1.1 với limits nhỏ, không còn Pod Failed trong ckad; trạng thái gốc còn khoẻ (d01/files/base-facts.sh). Chỉ đọc
 # (ngoài vài exec đọc tệp và một TokenReview). Nạp bởi `lab` trên Mac (bash 3.2).
 # Sau khi VM khởi động lại: chờ như s26 (s26/files/wait.sh, 420 giây) và Pod hello-info Ready (tối đa 180 giây), cộng facts.sh
@@ -30,7 +31,7 @@ expect_eq "Projected volume /etc/shop: ConfigMap hello-config, Secret hello-secr
 expect_eq "Token trong /etc/shop: aud [shop], iss của cluster, TokenReview xác nhận cluster cấp cho chính Pod hello-info" "đạt" echo "$(fact TOKEN)"
 expect_eq "emptyDir cache medium Memory, sizeLimit 16Mi: /cache là tmpfs 16Mi" "đạt" echo "$(fact CACHE)"
 expect_eq "Generic ephemeral volume scratch: PVC hello-info-scratch 64Mi Bound, StorageClass mặc định, thuộc Pod hello-info" "đạt" echo "$(fact SCRATCH)"
-expect_eq "~/drills/d04/cache-hog.yaml: Pod cache-hog thật bị evict vì emptyDir vượt sizeLimit; EVICT_REASON khớp; Pod đã xoá" \
+expect_eq "~/drills/d04/cache-hog.yaml: Pod cache-hog thật (emptyDir sizeLimit 16Mi, ghi 32Mi) bị evict; EVICT_REASON khớp; Pod đã xoá" \
   "đạt" echo "$(fact EVICT)"
 expect_eq "Pod hello-info Ready (image :1.1, Never, limits ≤ 100m/192Mi, -Xmx64m), không còn Pod Failed; trạng thái gốc còn khoẻ" \
   "đạt" pod_base_row

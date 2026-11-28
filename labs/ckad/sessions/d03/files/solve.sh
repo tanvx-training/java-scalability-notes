@@ -54,7 +54,6 @@ if [ "$own" != "$cj_uid" ]; then
   k -n ckad create job cleanup-manual --from=cronjob/ckad-cleanup
 fi
 k -n ckad wait --for=condition=complete job/cleanup-manual --timeout=120s
-k -n ckad get job cleanup-manual -o yaml > ~/drills/d03/cleanup-manual.yaml
 k -n ckad logs job/cleanup-manual
 k -n ckad get cronjob,job
 

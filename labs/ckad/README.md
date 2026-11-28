@@ -54,8 +54,9 @@ Pod `hello` sau d02 có ba container, mọi container có requests/limits:
 
 Không có image mới (`busybox:1.37`). Mọi container của Job và CronJob: requests 10m/16Mi, limits 50m/32Mi. Sau d03 namespace `ckad` có Job `report-indexed` (3 Pod Completed, giữ lại để đọc log; log vẫn đọc được sau `down` + `up`), Job `slow` (Failed, Pod đã bị xoá khi hết hạn), CronJob `ckad-cleanup` (suspend) và Job `cleanup-manual` (1 Pod Completed). Job `export-once` bị TTL dọn 61–62 giây sau khi Complete; `apply.sh` chờ việc đó nên chạy khoảng 75–145 giây.
 
-- Bằng chứng `~/drills/d03/export-once.yaml` được đối chiếu với Event của Job (sống một giờ) và với journal containerd của node (`RunPodSandbox for name:"export-once-xxxxx" … namespace:"ckad"`, journal lưu ở `/var/log/journal` nên còn sau khi VM khởi động lại; đọc bằng `sudo journalctl` qua ssh giữa các node).
-- CronJob có `successfulJobsHistoryLimit: 1` xoá Job tay cũ ngay khi có một Job tay mới thành công, kể cả khi đang suspend (đo trên lab); verify khi đó chấm `~/drills/d03/cleanup-manual.yaml`.
+- Bằng chứng `~/drills/d03/export-once.yaml` được đối chiếu với Event của Job (sống một giờ) và với journal của node (lưu ở `/var/log/journal` nên còn sau khi VM khởi động lại; đọc bằng `sudo journalctl` qua ssh giữa các node): containerd `RunPodSandbox for name:"export-once-xxxxx" … namespace:"ckad"` cho lúc Pod chạy, kubelet `UnmountVolume started …/<pod uid>-kube-api-access…` cho lúc Pod xong và `Cleaned up orphaned pod volumes dir … podUID=<pod uid>` cho lúc Pod bị xoá khỏi apiserver. Khoảng xong → bị xoá đo trên cùng đồng hồ node: TTL 60 cho 59.9–61.7 giây (6 lần), TTL 30 cho 31.8, xoá tay cho đúng lúc xoá; verify cần 55–90 giây.
+- Cluster không có audit log và kube-controller-manager (không `--v`) không ghi gì khi TTL xoá Job: không có dấu vết nào phân biệt TTL với một `k delete job` tay đúng khoảng 60 giây sau khi xong.
+- CronJob có `successfulJobsHistoryLimit: 1` xoá Job tay cũ ngay khi có một Job tay mới thành công, kể cả khi đang suspend (đo trên lab); verify cần `cleanup-manual` còn trên cluster.
 
 `free -m` (used/available, MiB), 2026-11-29, một chuỗi: `restore ckad d02` → `begin ckad d03` → `apply.sh` (bốn lần, kèm các phép thử qua mặt):
 

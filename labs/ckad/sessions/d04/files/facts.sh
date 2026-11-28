@@ -208,8 +208,11 @@ say("SCRATCH", bad)
 # 6. EVICT: ~/drills/d04/cache-hog.yaml là Pod cache-hog thật bị kubelet evict vì emptyDir vượt sizeLimit:
 #  - tệp: đúng một Pod cache-hog của ckad, uid dạng UUID, nodeName là node của lab, phase Failed, reason Evicted, message
 #    "Usage of EmptyDir volume "<v>" exceeds the limit "<sizeLimit>"" khớp một emptyDir có sizeLimit trong spec của tệp;
-#  - journal của node đó (bền qua khởi động lại): containerd mở sandbox cho Pod cache-hog với đúng uid của tệp, rồi kubelet
-#    ghi "Eviction manager: pod is evicted successfully" cho ckad/cache-hog trước khi có sandbox cache-hog nào khác;
+#    như đề bài: sizeLimit đó là 16Mi, container ghi đúng 32Mi bằng `dd … bs=<cỡ> count=<số>` (bs × count = 32Mi), mọi
+#    container busybox:1.37 với requests và limits ≤ 50m/64Mi;
+#  - journal của node đó (bền qua khởi động lại) trong [creation − 120 s, creation + 900 s] (rộng cho lệch đồng hồ VM;
+#    so theo uid nên không bắt nhầm): containerd mở sandbox cho Pod cache-hog với đúng uid của tệp, rồi kubelet ghi
+#    "Eviction manager: pod is evicted successfully" cho ckad/cache-hog trước khi có sandbox cache-hog nào khác;
 #  - EVICT_REASON trong answers.env bằng reason của tệp; Pod cache-hog đã bị xoá khỏi cluster.
 bad = []
 path = f"{home}/drills/d04/cache-hog.yaml"
@@ -240,9 +243,24 @@ if ev is not None:
         v = next((x for x in sp.get("volumes") or [] if x.get("name") == m.group(1) and "emptyDir" in x), None)
         if v is None or str((v["emptyDir"] or {}).get("sizeLimit")) != m.group(2):
             bad.append(f"spec trong tệp không có emptyDir {m.group(1)} sizeLimit {m.group(2)} như message")
+        elif mem_b((v["emptyDir"] or {}).get("sizeLimit")) != 16 * 2**20: bad.append(f"sizeLimit của {m.group(1)} là {m.group(2)}, đề cần 16Mi")
+    cs = (sp.get("initContainers") or []) + (sp.get("containers") or [])
+    wrote = None
+    for c2 in cs:
+        dd = re.search(r"\bdd\b[^;&|]*", " ".join((c2.get("command") or []) + (c2.get("args") or [])))
+        if dd:
+            bs = re.search(r"\bbs=([0-9]+[KMG]?)\b", dd.group(0)); cnt = re.search(r"\bcount=([0-9]+)\b", dd.group(0))
+            if bs and cnt: wrote = mem_b(bs.group(1).replace("K", "Ki").replace("M", "Mi").replace("G", "Gi")) * int(cnt.group(1))
+    if wrote != 32 * 2**20: bad.append("lệnh trong tệp không ghi đúng 32Mi bằng dd (bs × count)")
+    for c2 in cs:
+        r = c2.get("resources") or {}
+        req, lim = r.get("requests") or {}, r.get("limits") or {}
+        cm, mb = cpu_m(lim.get("cpu")), mem_b(lim.get("memory"))
+        if c2.get("image") != "busybox:1.37" or not req.get("cpu") or not req.get("memory") or cm is None or mb is None or cm > 50 or mb > 64 * 2**20:
+            bad.append(f"{c2.get('name')} trong tệp: cần busybox:1.37, requests và limits ≤ 50m/64Mi")
     if c is None: bad.append("tệp thiếu creationTimestamp")
     if not bad:
-        jc = f"sudo -n journalctl -u containerd -u kubelet --no-pager -o short-unix --since=@{int(c) - 5} --until=@{int(c) + 900}"
+        jc = f"sudo -n journalctl -u containerd -u kubelet --no-pager -o short-unix --since=@{int(c) - 120} --until=@{int(c) + 900}"
         rc, out, err = run(*(["sh", "-c", jc] if node == "cka-cp" else ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", node, jc]), timeout=40)
         if rc != 0: bad.append(f"không đọc được journal của {node}: " + first(err)[:50])
         else:
