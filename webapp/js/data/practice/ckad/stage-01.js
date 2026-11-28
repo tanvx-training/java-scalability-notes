@@ -1,4 +1,4 @@
-// Chặng d1 — Build và thiết kế ứng dụng. d01 đầy đủ (lab ở labs/ckad/sessions/d01/); d02–d04 còn là buổi khung.
+// Chặng d1 — Build và thiết kế ứng dụng. d01, d02 đầy đủ (lab ở labs/ckad/sessions/d01/, d02/); d03–d04 còn là buổi khung.
 import { skeleton } from "./skeleton.js";
 
 export const sessions = [
@@ -294,19 +294,267 @@ Verify so kích thước \`:1.1\` với \`:1.0\`, đọc \`User\` trong config v
       { q: "Vì sao viết `USER 10001` mà không `USER app`?", a: "Kubelet chỉ kiểm được `runAsNonRoot: true` khi user trong image là số; tên phải tra `/etc/passwd` trong image. Uid số cũng không cần có trong `/etc/passwd`." },
     ],
   },
-  skeleton({
-    id: "d02", stage: "st-d1", domain: "design", competencies: ["de-multi"], requires: "d01", pieces: ["sidecar"],
-    title: "Multi-container Pod: init, sidecar native, adapter, ambassador",
+  // ───────────────────────────── d02 ─────────────────────────────
+  {
+    id: "d02",
+    stage: "st-d1",
+    title: "Multi-container Pod: init container, sidecar native, emptyDir chung; adapter và ambassador",
+    durationMin: 75,
+    domain: "design",
+    competencies: ["de-multi"],
+    requires: ["d01"],
+    status: "published",
+    pieces: ["sidecar"],
     goals: [
-      "Viết initContainer chờ một phụ thuộc và sidecar native (`restartPolicy: Always` trong initContainers).",
-      "Chia dữ liệu giữa các container bằng `emptyDir` và phân biệt adapter với ambassador.",
-      "Chọn đúng mẫu cho một đề bài và đọc log từng container trong Pod.",
+      "Thêm vào Deployment `hello` của d01 một init container `wait-catalog` chờ DNS của Service `catalog.shop` rồi mới cho app khởi động.",
+      "Thêm sidecar native `log-shipper` (`initContainers[].restartPolicy: Always`) đọc access log của app qua `emptyDir` gắn chung, rồi đọc log từng container bằng `k logs -c`.",
+      "Đọc STATUS `Init:x/y` và log của init container khi Pod kẹt ở bước chờ, rồi sửa.",
+      "Phân biệt sidecar, adapter và ambassador, và chọn đúng mẫu cho một đề bài.",
     ],
-    skills: [["k-init-container", "v"], ["k-sidecar-native", "v"], ["k-shared-emptydir", "v"], ["k-adapter-ambassador", "e"]],
-    docs: [["CKAD Study Guide, chương 8 (Multi-container Pods)", "08"]],
-    stateIn: "Đầu ra d01: image shop tự build chạy trên cluster.",
-    stateOut: "Pod gateway có sidecar ghi log chạy cùng container chính.",
-  }),
+    skills: [
+      { skill: "k-init-container", level: "Viết được không tra" },
+      { skill: "k-sidecar-native", level: "Viết được không tra" },
+      { skill: "k-shared-emptydir", level: "Viết được không tra" },
+      { skill: "k-adapter-ambassador", level: "Giải thích được" },
+    ],
+    uses: [],
+    foundation: null,
+    mindset: `**Pod là một "máy" nhỏ, container là các tiến trình trên máy đó.** Mọi container của một Pod chạy trên cùng node, chung network namespace (gọi nhau qua \`localhost\`, chung một IP Pod) và chỉ chung tệp khi cùng mount một volume. Kubernetes xếp lịch, khởi động lại và xoá cả Pod như một khối. Vì thế chỉ đặt hai container vào một Pod khi chúng *phải* sống chết cùng nhau: một trợ thủ đọc tệp của app, một proxy app gọi qua \`localhost\`. Hai service độc lập (hello và catalog) thì là hai Deployment.
+
+**Init container giống \`@PostConstruct\`, nhưng nằm ngoài JVM.** Trong Spring, bean có \`@PostConstruct\` (hay \`ApplicationRunner\`) chạy xong thì context mới sẵn sàng; nó ném lỗi thì app không lên. \`spec.initContainers\` làm việc đó ở mức Pod:
+- chạy **lần lượt** theo thứ tự khai báo, mỗi cái phải thoát \`0\` thì cái sau (và container chính) mới bắt đầu;
+- thoát khác 0 thì kubelet chạy lại nó (Pod của Deployment có \`restartPolicy: Always\`), STATUS thành \`Init:Error\` rồi \`Init:CrashLoopBackOff\`;
+- chạy mãi không thoát (vòng \`until … do sleep\`) thì Pod đứng ở \`Init:<số đã xong>/<tổng>\` và không có container chính nào chạy.
+
+Khác \`@PostConstruct\` ở chỗ nó là một image riêng: \`busybox:1.37\` có \`nslookup\`, \`wget\`, \`sh\`, còn image \`hello\` (JRE alpine, uid 10001) không cần mang những thứ đó hay quyền để chạy chúng. Ở buổi này \`wait-catalog\` chờ DNS \`catalog.shop.svc.cluster.local\` phân giải được. Chỉ cần DNS: NetworkPolicy của namespace \`shop\` chặn ingress vào Pod của shop, không chặn truy vấn tới CoreDNS. Init container chỉ chạy một lần mỗi Pod (khi Pod được tạo lại, chẳng hạn rollout); nó không thay readinessProbe, thứ điều tiết traffic suốt đời Pod (buổi d08).
+
+**Sidecar native so với container thường thứ hai.** Từ Kubernetes 1.29 (GA ở 1.33), một phần tử của \`initContainers\` có \`restartPolicy: Always\` là **sidecar native**:
+
+| | Sidecar native (\`initContainers\` + \`restartPolicy: Always\`) | Container thứ hai trong \`containers\` |
+|---|---|---|
+| Khởi động | theo thứ tự \`initContainers\`: kubelet chờ nó *started* (hay startupProbe đạt) rồi mới chạy init kế tiếp và container chính | cùng lúc với container chính, không thứ tự |
+| Dòng log đầu của app | sidecar đã chạy trước, không mất dòng nào | có thể lỡ những gì app ghi lúc khởi động |
+| Dừng Pod | dừng **sau** mọi container chính, theo thứ tự ngược | dừng cùng lúc, có thể chết trước app |
+| Trong Job | không giữ Job chạy mãi: container chính xong là Job xong | Job không bao giờ Complete vì sidecar không thoát |
+| Chết giữa chừng | kubelet khởi động lại riêng nó, kể cả khi Pod \`restartPolicy: Never\` | theo \`restartPolicy\` của Pod |
+| \`kubectl get pod\` | READY tính cả sidecar (ở buổi này \`2/2\`); STATUS \`Init:x/y\` đếm cả nó | READY \`2/2\` cũng vậy |
+
+Thứ tự trong \`initContainers\` là thứ tự khởi động: \`wait-catalog\` đứng trước \`log-shipper\`, nên sidecar chỉ chạy khi catalog phân giải được. Đặt ngược lại thì sidecar chạy cả khi Pod còn kẹt ở bước chờ.
+
+**\`emptyDir\`: thư mục tạm sống theo Pod.** Tạo trống khi Pod được xếp lên node, sống qua container restart, mất khi Pod bị xoá (rollout tạo Pod mới là tạo \`emptyDir\` mới). Thư mục có quyền \`0777\` nên \`hello\` chạy uid 10001 vẫn ghi được, còn \`log-shipper\` (busybox, root) đọc được. Mỗi container mount nó ở đường dẫn riêng cũng được; tên volume mới là thứ nối hai container. App ghi access log vào \`LOG_FILE=/var/log/app/access.log\`, sidecar \`tail -F\` tệp đó ra stdout của nó, và \`kubectl logs -c log-shipper\` (hay agent log của node) đọc được mà không phải sửa app. \`-F\` (không phải \`-f\`) chờ tệp xuất hiện và theo tệp mới khi bị xoay vòng: lúc sidecar khởi động, \`hello\` chưa chạy nên tệp chưa có.
+
+**Ba mẫu kinh điển, nhìn từ Java.**
+- **Sidecar**: bổ sung chức năng cho app mà không sửa app (gửi log, nạp lại config, đồng bộ tệp). Giống một aspect (AOP) nhưng ở ngoài tiến trình. \`log-shipper\` của buổi này là sidecar.
+- **Adapter**: *chuẩn hoá đầu ra* của app cho thế giới bên ngoài. App legacy in log hay metrics theo định dạng riêng; adapter đọc rồi in lại theo định dạng chung (JSON, Prometheus). Đúng như Adapter pattern của GoF: đổi interface, không đổi logic. Ví dụ thật: các Prometheus exporter đứng cạnh một tiến trình không biết \`/metrics\`.
+- **Ambassador**: *đại diện kết nối ra ngoài*. App chỉ gọi \`localhost:<cổng>\`; ambassador lo phần còn lại: tìm đúng shard hay replica, TLS/mTLS, xác thực, retry. Ví dụ thật: Cloud SQL Auth Proxy, Envoy ở chế độ egress. Gần với \`RestTemplate\`/\`WebClient\` có interceptor cấu hình sẵn, nhưng tách khỏi JVM: đổi đích hay chứng chỉ không phải build lại app.
+
+Mẹo phân biệt trong đề: dữ liệu **đi ra khỏi app để người khác đọc** (log, metrics) cần đổi dạng → adapter; **app gọi ra** một dịch vụ bên ngoài qua \`localhost\` → ambassador; còn lại (bổ sung, không đổi dạng) → sidecar. Về YAML, cả ba đều là sidecar native (hay container thứ hai): khác nhau ở *vai trò*, không ở trường nào.
+
+**Tình huống hỏng của buổi:** \`wait-catalog\` chờ \`catalog.shop.svc.cluster.loca\` (thiếu chữ \`l\`). Tên không bao giờ phân giải được, vòng \`until\` không thoát, Pod mới đứng mãi ở STATUS \`Init:0/2\` (hai init container, chưa xong cái nào), còn Pod cũ vẫn phục vụ. Lỗi không nằm ở Events (image kéo được, container chạy bình thường) mà ở log của chính init container: \`k logs <pod> -c wait-catalog\`.`,
+    refs: [
+      { label: "CKAD Study Guide, chương 8 (Multi-container Pods)", href: "#/docs/ckadbook-08" },
+      { label: "Bài lộ trình CKAD: Multi-container Pods — sidecar, init containers, adapter, ambassador", href: "#/roadmap/ckad/w2-2" },
+      { label: "Lab CKAD: sidecar ghi log chung volume", href: "#/labs/lab02" },
+      { label: "kubernetes.io: Init Containers", href: "https://kubernetes.io/docs/concepts/workloads/pods/init-containers/" },
+      { label: "kubernetes.io: Sidecar Containers (restartPolicy: Always, thứ tự khởi động và dừng)", href: "https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/" },
+      { label: "kubernetes.io: Volumes — emptyDir", href: "https://kubernetes.io/docs/concepts/storage/volumes/#emptydir" },
+      { label: "kubernetes.io: Debug Init Containers (STATUS Init:…)", href: "https://kubernetes.io/docs/tasks/debug/debug-application/debug-init-containers/" },
+    ],
+    stateIn: "Đầu ra d01 (`./labs/lab verify ckad d01` đạt 8/8): Deployment `hello` trong `ckad` (1 replica, `localhost/shop/hello:1.1`, một container) và Service `hello:8080`, ReplicaSet `:1.2` của tình huống hỏng còn 0 replica. Lab chưa ở đó thì chạy trên Mac `./labs/lab restore ckad d01` (đưa VM về trạng thái gốc `cka s42` rồi áp lại d01, khoảng 4–8 phút). Rồi `./labs/lab begin ckad d02`: verify d01 kiểm đầu vào, `setup.sh` tạo `~/ckad/d02` và xoá `~/drills/d02/answers.env` của lần trước. Image `busybox:1.37` kéo từ Docker Hub lần đầu (1.9 MB nén).",
+    stateOut: "Deployment `hello` trong `ckad` có init container `wait-catalog` (chờ DNS `catalog.shop.svc.cluster.local`), sidecar native `log-shipper` (`tail -F` access log) và container `hello` ghi `LOG_FILE=/var/log/app/access.log` trên `emptyDir` `applog` chung; Pod READY 2/2; `~/ckad/d02/hello-multi.yaml` khớp cluster; ReplicaSet của tên DNS sai còn 0 replica và `~/drills/d02/answers.env` ghi STATUS của Pod kẹt.",
+    tasks: [
+      { id: "t1", text: "Trên Mac: `./labs/lab begin ckad d02` (verify d01 phải đạt 8/8). Trên cka-cp: `cp ~/ckad/d01/hello.yaml ~/ckad/d02/hello-multi.yaml`. Tìm tên DNS đầy đủ của Service `catalog` trong namespace `shop` (`k -n shop get svc`) và thử nó từ chính Pod `hello`: `k -n ckad exec deploy/hello -- nslookup <tên>`." },
+      { id: "t2", text: "Trong `~/ckad/d02/hello-multi.yaml`, thêm init container `wait-catalog` (image `busybox:1.37`) chạy `until nslookup catalog.shop.svc.cluster.local; do echo chờ catalog; sleep 2; done`, requests `10m`/`16Mi`, limits `50m`/`32Mi`. Đừng apply vội: làm tiếp t3 rồi apply một lần (mỗi lần đổi template là một ReplicaSet mới)." },
+      { id: "t3", text: "Thêm volume `emptyDir` tên `applog`; container `hello` gắn nó ở `/var/log/app` và có thêm env `LOG_FILE=/var/log/app/access.log`. Thêm sidecar **native** `log-shipper` (image `busybox:1.37`, đứng *sau* `wait-catalog` trong `initContainers`, `restartPolicy: Always`) chạy `tail -F /var/log/app/access.log`, gắn cùng `applog`, resources như `wait-catalog`. `k apply -f ~/ckad/d02/hello-multi.yaml`, `k -n ckad rollout status deploy/hello`. `k -n ckad get pod -l app=hello`: cột READY là bao nhiêu, và vì sao?" },
+      { id: "t4", text: "Gọi app vài lần: `k get --raw /api/v1/namespaces/ckad/services/hello:8080/proxy/`. Đọc `k -n ckad logs deploy/hello -c log-shipper` — hai dòng đầu nói gì về thứ tự khởi động? Xem `k -n ckad exec deploy/hello -c log-shipper -- ls -ln /var/log/app`: tệp thuộc uid nào? So `startedAt` trong `initContainerStatuses` và `containerStatuses` (`k -n ckad get pod -l app=hello -o yaml`)." },
+      { id: "t5", text: "Tình huống hỏng: đổi tên trong `wait-catalog` thành `catalog.shop.svc.cluster.loca` (thiếu chữ `l`) trong tệp rồi apply. `k -n ckad get pod -l app=hello`: STATUS của Pod mới là gì? `k -n ckad logs <Pod mới> -c wait-catalog` và `describe` — lỗi hiện ở đâu, không hiện ở đâu? Ghi `INIT_STUCK_STATUS=<STATUS đúng như cột STATUS in>` vào `~/drills/d02/answers.env`, sửa lại tên đúng trong tệp, apply, chờ rollout xong. `k -n ckad get rs -l app=hello`: ReplicaSet của tên sai còn đó với 0 replica — verify dựa vào nó, nên đừng xoá nó hay xoá rồi tạo lại Deployment (ReplicaSet `:1.2` của d01 cũng cần còn)." },
+      { id: "t6", text: "Kiểm tệp khớp cluster: `k -n ckad diff -f ~/ckad/d02/hello-multi.yaml` phải không in gì (mã 0). Bạn đã sửa bằng `k edit` thì lưu lại: `k -n ckad get deploy hello -o yaml > ~/ckad/d02/hello-multi.yaml`. Rồi trả lời cho chính mình: ba yêu cầu \"đổi log sang JSON cho hệ thống log chung\", \"app gọi Redis cluster qua localhost:6379, proxy lo chọn shard\", \"đẩy log ra ngoài\" là sidecar, adapter hay ambassador?" },
+      { id: "t7", text: "Trên Mac: `./labs/lab verify ckad d02` phải đạt 7/7." },
+    ],
+    hints: [
+      "`restartPolicy: Always` đặt ở **từng phần tử** của `initContainers` (cùng cấp với `name`, `image`), không phải `spec.restartPolicy` của Pod. Thiếu nó thì `log-shipper` là init thường: `tail -F` không bao giờ thoát và Pod kẹt ở `Init:1/2` mãi, container `hello` không chạy.",
+      "Thứ tự trong `initContainers` là thứ tự khởi động. `log-shipper` đứng trước `wait-catalog` vẫn chạy được, nhưng sidecar sẽ chạy cả khi Pod còn kẹt ở bước chờ catalog; đề và verify muốn `wait-catalog` trước.",
+      "`k logs <pod>` không có `-c` lấy container chính đầu tiên (`hello`); log của init container và sidecar phải gọi tên: `-c wait-catalog`, `-c log-shipper`. `k logs deploy/hello -c …` tự chọn một Pod của Deployment, khi đang rollout có thể không phải Pod bạn muốn: dùng tên Pod.",
+      "Hai container phải gắn **cùng tên volume** (`applog`); đường dẫn mount ở mỗi container khác nhau cũng được. Mỗi bên một `emptyDir` riêng thì app ghi một thư mục, sidecar đọc thư mục khác: sidecar in `tail: can't open '/var/log/app/access.log': No such file or directory` mãi.",
+      "Pod mới đứng `Init:0/2` mà `describe` không có Event lỗi nào: init container *đang chạy* (vòng `until`), không phải lỗi. Đọc log của chính nó (`-c wait-catalog`). `Init:Error`/`Init:CrashLoopBackOff` mới là init container thoát mã khác 0.",
+      "Pod tên sai đứng `Terminating` khoảng 30 giây sau khi bạn sửa: `sh` là PID 1 và không bắt SIGTERM, kubelet chờ hết grace period. Không cần `--force`; chờ rồi chạy verify.",
+    ],
+    solution: `Output là của máy soạn bài (2026-11-29, Kubernetes 1.37.2, containerd 2.2.1, sau \`restore ckad d01\` rồi \`begin ckad d02\`); tên Pod, hash và thời gian của bạn sẽ khác. Mọi lệnh chạy trên cka-cp.
+
+**1. Điểm xuất phát và tên DNS cần chờ**
+
+\`\`\`bash
+cp ~/ckad/d01/hello.yaml ~/ckad/d02/hello-multi.yaml   # rồi xoá phần Service ở cuối (không bắt buộc)
+k -n shop get svc catalog
+# NAME      TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+# catalog   ClusterIP   10.101.94.107   <none>        8080/TCP   14d
+k -n ckad exec deploy/hello -- nslookup catalog.shop.svc.cluster.local
+# Server:		10.96.0.10
+# Name:	catalog.shop.svc.cluster.local
+# Address: 10.101.94.107
+\`\`\`
+
+Image \`hello\` dựa trên alpine nên có \`nslookup\` của busybox; dùng nó để thử tên trước khi viết init container. Tên đầy đủ \`<service>.<namespace>.svc.cluster.local\` đúng từ mọi namespace; tên ngắn \`catalog\` chỉ phân giải được bên trong namespace \`shop\`.
+
+**2. Init container, sidecar native, emptyDir chung**
+
+Phần \`template.spec\` của \`~/ckad/d02/hello-multi.yaml\` (phần đầu tệp giữ như d01):
+
+\`\`\`yaml
+    spec:
+      initContainers:
+      - name: wait-catalog
+        image: busybox:1.37
+        command: ["sh", "-c", "until nslookup catalog.shop.svc.cluster.local; do echo chờ catalog; sleep 2; done"]
+        resources:
+          requests: {cpu: 10m, memory: 16Mi}
+          limits: {cpu: 50m, memory: 32Mi}
+      - name: log-shipper
+        image: busybox:1.37
+        restartPolicy: Always              # dòng này biến init container thành sidecar native
+        command: ["sh", "-c", "tail -F /var/log/app/access.log"]
+        volumeMounts:
+        - name: applog
+          mountPath: /var/log/app
+        resources:
+          requests: {cpu: 10m, memory: 16Mi}
+          limits: {cpu: 50m, memory: 32Mi}
+      containers:
+      - name: hello
+        image: localhost/shop/hello:1.1
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8080
+        env:
+        - name: JAVA_TOOL_OPTIONS
+          value: -Xmx64m
+        - name: LOG_FILE
+          value: /var/log/app/access.log
+        volumeMounts:
+        - name: applog
+          mountPath: /var/log/app
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {cpu: 100m, memory: 192Mi}
+      volumes:
+      - name: applog
+        emptyDir: {}
+\`\`\`
+
+\`\`\`bash
+k apply -f ~/ckad/d02/hello-multi.yaml
+k -n ckad rollout status deploy/hello
+k -n ckad get pod -l app=hello
+# NAME                     READY   STATUS    RESTARTS   AGE
+# hello-6b64fb9658-pd9r5   2/2     Running   0          20s
+k -n ckad get pod -l app=hello -o jsonpath='{range .items[0].status.initContainerStatuses[*]}{.name} {.state}{"\\n"}{end}'
+k -n ckad logs deploy/hello -c wait-catalog
+# Name:	catalog.shop.svc.cluster.local
+# Address: 10.101.94.107
+\`\`\`
+
+\`READY 2/2\` đếm \`hello\` và sidecar \`log-shipper\`; \`wait-catalog\` đã \`Terminated\`, \`Reason: Completed\`, \`Exit Code: 0\` (xem \`k -n ckad describe pod -l app=hello\`, mục \`Init Containers\`). Thời điểm đo trên lab: \`wait-catalog\` chạy và xong lúc 20:53:13, \`log-shipper\` và \`hello\` cùng bắt đầu lúc 20:53:14 — sidecar luôn *trước hoặc cùng* giây với container chính, không bao giờ sau. Apply tệp lên Deployment có sẵn là sửa tại chỗ: một ReplicaSet mới, ReplicaSet \`:1.2\` của d01 vẫn còn. Sửa bằng \`k -n ckad edit deploy hello\` cũng được, nhưng sau đó lưu lại tệp (\`k -n ckad get deploy hello -o yaml > ~/ckad/d02/hello-multi.yaml\`): verify chấm tệp phải khớp cluster.
+
+**3. Log đi qua emptyDir**
+
+\`\`\`bash
+for i in 1 2 3; do k get --raw /api/v1/namespaces/ckad/services/hello:8080/proxy/; done
+k -n ckad logs deploy/hello -c log-shipper | head -3
+# tail: can't open '/var/log/app/access.log': No such file or directory
+# tail: /var/log/app/access.log has appeared; following end of new file
+# 2026-11-28T20:56:22.018331946Z 192.168.252.37 GET /healthz 200
+k -n ckad logs deploy/hello -c log-shipper --tail=3
+# 2026-11-28T20:53:16.853679840Z 10.244.160.0 GET /?timeout=15s 200
+# 2026-11-28T20:53:16.945196497Z 10.244.160.0 GET /?timeout=15s 200
+# 2026-11-28T20:53:16.994796524Z 10.244.160.0 GET /?timeout=15s 200
+k -n ckad exec deploy/hello -c log-shipper -- ls -ln /var/log/app
+# -rw-r--r--    1 10001    0             2028 Nov 28 20:53 access.log
+k -n ckad exec deploy/hello -c log-shipper -- ls -ld /var/log/app
+# drwxrwxrwx    2 root     root          4096 Nov 28 20:53 /var/log/app
+\`\`\`
+
+Hai dòng đầu cho thấy đúng thứ tự của sidecar native: \`log-shipper\` chạy trước \`hello\`, lúc đó tệp chưa có, \`tail -F\` chờ rồi theo tệp khi \`hello\` tạo nó. Tệp thuộc uid 10001 (tiến trình \`hello\`) trong thư mục \`0777\` của \`emptyDir\`. readinessProbe \`/healthz\` của kubelet (mỗi 5 giây) cũng là request nên cũng có dòng log; \`?timeout=15s\` là tham số \`--request-timeout\` của \`kubectl\` mà apiserver proxy chuyển tiếp. \`kubectl logs\` không có \`-c\` thì lấy container chính \`hello\` (\`Defaulted container "hello" out of: hello, wait-catalog (init), log-shipper (init)\`).
+
+**4. Tình huống hỏng: tên DNS sai**
+
+\`\`\`bash
+sed -i 's/cluster\\.local/cluster.loca/' ~/ckad/d02/hello-multi.yaml && k apply -f ~/ckad/d02/hello-multi.yaml
+k -n ckad get pod -l app=hello
+# NAME                     READY   STATUS     RESTARTS   AGE
+# hello-68946d7956-kgqkz   0/2     Init:0/2   0          2s
+# hello-6b64fb9658-pd9r5   2/2     Running    0          9s
+k -n ckad logs hello-68946d7956-kgqkz -c wait-catalog
+# ** server can't find catalog.shop.svc.cluster.loca: NXDOMAIN
+# chờ catalog
+echo INIT_STUCK_STATUS=Init:0/2 > ~/drills/d02/answers.env
+sed -i 's/cluster\\.loca\\b/cluster.local/' ~/ckad/d02/hello-multi.yaml && k apply -f ~/ckad/d02/hello-multi.yaml
+k -n ckad rollout status deploy/hello
+k -n ckad get rs -l app=hello
+# NAME               DESIRED   CURRENT   READY   AGE
+# hello-5b6d98c6f8   0         0         0       85s     ← d01, :1.1 không sidecar
+# hello-68946d7956   0         0         0       2s      ← tên sai, nay 0 replica
+# hello-6b64fb9658   1         1         1       9s      ← bản đúng của d02
+# hello-77bd76d4dc   0         0         0       82s     ← d01, tag 1.2
+\`\`\`
+
+\`Init:0/2\`: Pod có hai init container (sidecar cũng là một phần tử của \`initContainers\`), chưa cái nào xong; \`wait-catalog\` đang chạy vòng \`until\` nên không có restart, không có Event lỗi (\`describe\` chỉ có \`Pulled\`, \`Created\`, \`Started\`). Pod cũ vẫn \`2/2 Running\` và Deployment vẫn \`1/1 AVAILABLE\` như tình huống tag 1.2 của d01. Init container *thoát lỗi* (ví dụ \`nslookup\` một lần, không có vòng lặp) thì STATUS khác: \`Init:Error\`, rồi \`Init:CrashLoopBackOff\` khi kubelet chạy lại với back-off. Apply lại bản đúng trùng template của ReplicaSet \`hello-6b64fb9658\` nên Deployment dùng lại nó (không sinh ReplicaSet mới). Pod tên sai đứng \`Terminating\` khoảng 30 giây: \`sh\` là PID 1 của container và không xử lý SIGTERM, kubelet chờ hết \`terminationGracePeriodSeconds\` rồi mới kill. Verify dựa vào ReplicaSet tên sai (0 replica) để biết bạn đã làm bước này thật, nên đừng xoá nó, đừng xoá rồi tạo lại Deployment.
+
+**5. Kiểm tệp khớp cluster**
+
+\`\`\`bash
+k -n ckad diff -f ~/ckad/d02/hello-multi.yaml; echo $?
+# 0
+\`\`\`
+
+\`kubectl diff\` mã 0 là apply tệp không đổi gì; mã 1 kèm bản diff là tệp và cluster lệch nhau. Verify làm việc tương tự bằng \`apply --dry-run=server\` rồi so \`spec.template\`.
+
+Lời giải tự động: \`labs/ckad/sessions/d02/apply.sh\` (\`files/solve.sh\`, manifest ở \`labs/ckad/sessions/d02/files/hello-multi.yaml\`).`,
+    exam: {
+      patterns: [
+        "\"Thêm init container tên X dùng busybox chờ Service Y phân giải được rồi app mới chạy\" — `initContainers` với `until nslookup Y.<ns>.svc.cluster.local; do sleep 2; done`; kiểm `Init:0/1` → `Running`.",
+        "\"Thêm sidecar tên X đọc tệp log của app và in ra stdout\" — volume `emptyDir` gắn chung, sidecar `tail -F <tệp>`; native: trong `initContainers` với `restartPolicy: Always`. Kiểm bằng `k logs <pod> -c X`.",
+        "\"Pod kẹt ở Init, sửa\" — `k get pod` (STATUS `Init:x/y`, `Init:Error`, `Init:CrashLoopBackOff`), `k logs <pod> -c <init>`, sửa tên/lệnh trong manifest, apply (Pod trần: `replace --force`).",
+        "\"Thêm adapter chuyển log sang định dạng chung\" hoặc \"thêm ambassador để app gọi DB qua localhost\" — cùng một cấu trúc Pod nhiều container; khác ở lệnh của container phụ.",
+      ],
+      timeTargetMin: 6,
+      drills: [
+        {
+          text: "Trong 5 phút, namespace `ckad`: Pod `web-init` có init container `fetch` (`busybox:1.37`) ghi chữ `ready` vào `/work/index.html`, container `web` (`busybox:1.37`) chạy `httpd -f -p 8080 -h /www` phục vụ cùng volume đó (`emptyDir` tên `work`). Mọi container requests `10m`/`16Mi`, limits `50m`/`32Mi`. Kiểm `wget -qO- localhost:8080` từ trong `web`, rồi xoá Pod.",
+          timeLimitMin: 5,
+          solution: "```yaml\napiVersion: v1\nkind: Pod\nmetadata:\n  name: web-init\n  namespace: ckad\nspec:\n  initContainers:\n  - name: fetch\n    image: busybox:1.37\n    command: [\"sh\", \"-c\", \"echo ready > /work/index.html\"]\n    volumeMounts:\n    - {name: work, mountPath: /work}\n    resources:\n      requests: {cpu: 10m, memory: 16Mi}\n      limits: {cpu: 50m, memory: 32Mi}\n  containers:\n  - name: web\n    image: busybox:1.37\n    command: [\"httpd\", \"-f\", \"-p\", \"8080\", \"-h\", \"/www\"]\n    volumeMounts:\n    - {name: work, mountPath: /www}\n    resources:\n      requests: {cpu: 10m, memory: 16Mi}\n      limits: {cpu: 50m, memory: 32Mi}\n  volumes:\n  - name: work\n    emptyDir: {}\n```\n```bash\nk apply -f web-init.yaml && k -n ckad wait --for=condition=Ready pod/web-init\nk -n ckad get pod web-init                 # 1/1 Running: init container đã xong, không tính vào READY\nk -n ckad exec web-init -c web -- wget -qO- localhost:8080\n# ready\nk -n ckad delete pod web-init\n```\nHai container mount cùng volume ở hai đường dẫn khác nhau (`/work`, `/www`). Init container thường (không `restartPolicy: Always`) không được tính vào READY: `1/1`.",
+        },
+        {
+          text: "Trong 6 phút, mẫu **adapter**, namespace `ckad`: Pod `legacy` có container `app` (`busybox:1.37`) mỗi 3 giây ghi một dòng `<epoch> qty=<số>` vào `/var/log/legacy/app.log`. Thêm adapter native `fmt` (`busybox:1.37`) đọc tệp đó và in mỗi dòng ra stdout dạng `{\"ts\":<epoch>,\"qty\":<số>}`. Requests/limits như drill 1. Kiểm `k -n ckad logs legacy -c fmt`, rồi xoá Pod.",
+          timeLimitMin: 6,
+          solution: "```yaml\napiVersion: v1\nkind: Pod\nmetadata:\n  name: legacy\n  namespace: ckad\nspec:\n  initContainers:\n  - name: fmt\n    image: busybox:1.37\n    restartPolicy: Always\n    command:\n    - sh\n    - -c\n    - |\n      tail -F /var/log/legacy/app.log | awk '{ sub(\"qty=\", \"\", $2); printf \"{\\\"ts\\\":%s,\\\"qty\\\":%s}\\n\", $1, $2; fflush() }'\n    volumeMounts:\n    - {name: logs, mountPath: /var/log/legacy}\n    resources:\n      requests: {cpu: 10m, memory: 16Mi}\n      limits: {cpu: 50m, memory: 32Mi}\n  containers:\n  - name: app\n    image: busybox:1.37\n    command: [\"sh\", \"-c\", \"while true; do echo \\\"$(date +%s) qty=$((RANDOM % 9 + 1))\\\" >> /var/log/legacy/app.log; sleep 3; done\"]\n    volumeMounts:\n    - {name: logs, mountPath: /var/log/legacy}\n    resources:\n      requests: {cpu: 10m, memory: 16Mi}\n      limits: {cpu: 50m, memory: 32Mi}\n  volumes:\n  - name: logs\n    emptyDir: {}\n```\n```bash\nk apply -f legacy.yaml && k -n ckad wait --for=condition=Ready pod/legacy\nk -n ckad logs legacy -c fmt\n# tail: can't open '/var/log/legacy/app.log': No such file or directory\n# tail: /var/log/legacy/app.log has appeared; following end of new file\n# {\"ts\":1795899522,\"qty\":5}\n# {\"ts\":1795899525,\"qty\":1}\nk -n ckad delete pod legacy\n```\nApp không đổi một dòng; adapter đổi *định dạng đầu ra* cho hệ thống log chung. `fflush()` cần vì awk ghi vào pipe (stdout của container) có đệm: thiếu nó, log hiện thành từng cục lớn rất trễ. Block scalar `|` của YAML tránh phải escape dấu nháy lồng nhau. Ambassador có cùng cấu trúc, chỉ khác vai trò: container phụ nghe ở `localhost:<cổng>` và chuyển kết nối của app ra dịch vụ thật.",
+        },
+      ],
+    },
+    tips: [
+      "Sinh khung nhanh: `k -n ckad get deploy hello -o yaml > f.yaml` hay `k run x --image=busybox:1.37 $do -- sh -c '…'` rồi chép khối `containers` sang `initContainers`. `k explain pod.spec.initContainers.restartPolicy` xác nhận tên trường trong phòng thi.",
+      "Đề cho sẵn Pod (không phải Deployment) cần thêm container: Pod không sửa được `initContainers`/`containers` tại chỗ. `k get pod p -o yaml > p.yaml`, sửa, `k replace --force -f p.yaml` (xoá rồi tạo lại).",
+      "Đề nói \"sidecar\" mà không nói native: trên cluster 1.29+ cả hai cách đều chạy; viết native (`initContainers` + `restartPolicy: Always`) trừ khi đề ghi rõ \"thêm container thứ hai vào `containers`\". Đọc kỹ tên container đề cho: verify của đề chấm theo tên.",
+      "Kiểm nhanh một Pod nhiều container: `k get pod p -o jsonpath='{.spec.initContainers[*].name} | {.spec.containers[*].name}'`.",
+    ],
+    outcome: {
+      md: `Deployment \`hello\` giờ là một Pod ba container: \`wait-catalog\` chặn khởi động tới khi DNS của \`catalog.shop\` phân giải được, sidecar native \`log-shipper\` đưa access log của app ra stdout qua \`emptyDir\` chung, và \`hello\` không đổi một dòng code. Trên Mac:
+
+\`\`\`bash
+./labs/lab verify ckad d02
+\`\`\`
+
+Verify đọc thứ tự và \`restartPolicy\` của \`initContainers\` (sidecar để trong \`containers\` thì đỏ), kiểm \`wait-catalog\` đã thoát 0 trong Pod hiện tại, kiểm hai container gắn cùng volume \`applog\` (mỗi bên một \`emptyDir\` thì đỏ), tự gọi \`GET /verify-<token>\` qua Service rồi tìm đúng dòng đó trong \`logs -c log-shipper\`, chạy \`apply --dry-run=server\` với \`~/ckad/d02/hello-multi.yaml\` và so \`spec.template\` với cluster, tìm ReplicaSet tên sai (\`cluster.loca\`, 0 replica) do \`deploy/hello\` sở hữu — bằng chứng bền rằng bạn đã làm tình huống hỏng, ghi \`answers.env\` bằng tay thì đỏ —, đọc cột READY \`2/2\`, requests/limits của cả ba container, và kiểm lại trạng thái gốc (node, shop, CRD). \`./labs/lab verify ckad d01\` vẫn đạt 8/8 sau buổi này.`,
+      verifyOutput: "lab: kiểm d02\n  (chờ apiserver, shop và Deployment hello, nếu đang khởi động: tối đa ~18 phút)\n  ✓ Init container wait-catalog (busybox:1.37) đứng đầu, chờ DNS catalog.shop.svc.cluster.local, đã chạy xong exit 0\n  ✓ Sidecar native log-shipper: trong initContainers sau wait-catalog, restartPolicy Always, không nằm trong containers, đang chạy\n  ✓ emptyDir applog gắn chung cho hello (LOG_FILE=/var/log/app/access.log) và log-shipper (tail access.log)\n  ✓ GET /verify-<token> qua Service hello hiện trong k logs -c log-shipper\n  ✓ ~/ckad/d02/hello-multi.yaml: apply --dry-run=server ra đúng template của deploy/hello trên cluster\n  ✓ Tên DNS sai đã thử thật (ReplicaSet cluster.loca của hello, nay 0 replica); INIT_STUCK_STATUS khớp STATUS thật\n  ✓ Pod hello READY 2/2, requests/limits nhỏ cho cả ba container; trạng thái gốc còn khoẻ (node 1.37, shop, CRD s39)\n  → 7/7 đạt",
+      projectDelta: "Hoàn thành mảnh \"Sidecar\": Pod `hello` của shop có init container chờ phụ thuộc và sidecar native gửi log, chung một `emptyDir`. Buổi d03 thêm Job và CronJob trong cùng namespace `ckad`.",
+    },
+    review: [
+      { q: "Pod có `initContainers: [wait-catalog, log-shipper(restartPolicy: Always)]` và `containers: [hello]`. Kể thứ tự khởi động và thứ tự dừng.", a: "Khởi động: `wait-catalog` chạy tới khi thoát 0; rồi `log-shipper` khởi động và kubelet chỉ chờ nó *started* (không chờ thoát); rồi `hello`. Dừng: `hello` nhận SIGTERM trước, sidecar `log-shipper` dừng sau khi mọi container chính đã dừng (thứ tự ngược của khởi động). `wait-catalog` đã xong từ đầu nên không liên quan." },
+      { q: "Vì sao sidecar native tốt hơn đặt `log-shipper` làm container thứ hai trong `containers`, nhất là với Job?", a: "Container thường thứ hai khởi động cùng lúc với app (có thể lỡ log đầu), có thể dừng trước app, và với Job thì sidecar `tail -F` không bao giờ thoát nên Job không bao giờ Complete. Sidecar native khởi động trước, dừng sau, không chặn Job hoàn thành, và được khởi động lại riêng khi chết." },
+      { q: "Pod mới đứng `Init:0/2`, `describe` không có Event lỗi, Pod cũ vẫn `Running`. Bạn nhìn ở đâu, và `Init:0/2` nghĩa là gì?", a: "Init container đang chạy chứ không lỗi: đọc log của nó, `k logs <pod> -c wait-catalog` (ở buổi này: `** server can't find catalog.shop.svc.cluster.loca: NXDOMAIN`). `0/2`: Pod có hai phần tử trong `initContainers` (sidecar native cũng tính), chưa phần tử nào xong. Init container thoát lỗi thì là `Init:Error`/`Init:CrashLoopBackOff`." },
+      { q: "Ba yêu cầu: (a) đổi log text của app cũ sang JSON cho Loki; (b) app gọi Redis cluster qua `localhost:6379`, một proxy lo chọn shard và TLS; (c) đẩy tệp log của app lên S3 mỗi phút. Mẫu nào cho từng cái?", a: "(a) adapter: chuẩn hoá *đầu ra* của app cho hệ thống bên ngoài. (b) ambassador: đại diện *kết nối ra ngoài* của app, app chỉ biết `localhost`. (c) sidecar: bổ sung chức năng, không đổi định dạng hay đường kết nối của app. Cả ba đều là container phụ trong Pod (native sidecar hay container thứ hai); khác ở vai trò." },
+      { q: "`emptyDir` `applog` sống bao lâu? Dòng log cũ còn không sau `kubectl rollout restart deploy/hello`, và sau khi container `hello` bị OOMKill rồi khởi động lại?", a: "`emptyDir` sống theo Pod: tạo khi Pod được xếp lên node, mất khi Pod bị xoá. `rollout restart` tạo Pod mới nên log cũ mất. Container restart trong cùng Pod (OOMKill) giữ `emptyDir`, log cũ còn." },
+    ],
+  },
   skeleton({
     id: "d03", stage: "st-d1", domain: "design", competencies: ["de-workload"], requires: "d02",
     title: "Chọn đúng workload; Job nâng cao và CronJob",

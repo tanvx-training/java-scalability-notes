@@ -1,0 +1,76 @@
+# d02 — Deployment hello của d01 thêm init container, sidecar native và emptyDir chung (lời giải chuẩn, chép sang
+# ~/ckad/d02/hello-multi.yaml). Sửa tại chỗ Deployment d01 (apply/edit), không xoá rồi tạo lại: ReplicaSet :1.2 của d01 phải còn.
+#   wait-catalog  init thường: chờ DNS của Service catalog trong namespace shop rồi thoát 0
+#   log-shipper   sidecar native (restartPolicy: Always trong initContainers): tail -F access log ra stdout của nó
+#   hello         container chính, ghi access log vào LOG_FILE trên emptyDir applog
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello
+  namespace: ckad
+  labels:
+    app: hello
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hello
+  template:
+    metadata:
+      labels:
+        app: hello
+    spec:
+      initContainers:
+      - name: wait-catalog
+        image: busybox:1.37
+        command: ["sh", "-c", "until nslookup catalog.shop.svc.cluster.local; do echo chờ catalog; sleep 2; done"]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 50m
+            memory: 32Mi
+      - name: log-shipper
+        image: busybox:1.37
+        restartPolicy: Always
+        command: ["sh", "-c", "tail -F /var/log/app/access.log"]
+        volumeMounts:
+        - name: applog
+          mountPath: /var/log/app
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 50m
+            memory: 32Mi
+      containers:
+      - name: hello
+        image: localhost/shop/hello:1.1
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8080
+        env:
+        - name: JAVA_TOOL_OPTIONS
+          value: -Xmx64m
+        - name: LOG_FILE
+          value: /var/log/app/access.log
+        volumeMounts:
+        - name: applog
+          mountPath: /var/log/app
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 100m
+            memory: 192Mi
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 5
+      volumes:
+      - name: applog
+        emptyDir: {}
