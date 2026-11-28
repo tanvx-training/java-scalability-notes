@@ -125,6 +125,17 @@ export function baseRestoreFor(program, session) {
   return !prev || isBorrow(prev) ? base : null;
 }
 
+// Đích lệnh restore hiển thị ở "Buổi hôm nay": buổi mượn chỉ có khi restoreHint có; buổi thường sau đoạn mượn
+// hoặc có trạng thái gốc thì để lệnh restore gốc lo; còn lại về buổi liền trước. null = không hiện.
+export function todayRestoreTarget(program, session, sourceProgram) {
+  if (!session) return null;
+  if (isBorrow(session)) return restoreHint(program, session, sourceProgram);
+  if (baseRestoreFor(program, session)) return null;
+  const { prev } = neighbors(program, session.id);
+  if (!prev || isBorrow(prev)) return null;
+  return { program: program.id, session: prev.id };
+}
+
 export function doneCount(program, done) {
   return orderedSessions(program).filter((s) => isDone(program, s.id, done)).length;
 }
@@ -187,10 +198,17 @@ export function skillIndex(program, skills) {
   });
 }
 
-export function reviewFor(program, sessionId) {
+// getProgram (tuỳ chọn) tra chương trình nguồn để lấy câu ôn của buổi mượn liền trước.
+export function reviewFor(program, sessionId, getProgram) {
   const { prev } = neighbors(program, sessionId);
-  if (!prev || !prev.review || prev.review.length === 0) return null;
-  return { session: prev, review: prev.review };
+  if (!prev) return null;
+  let from = prev;
+  if (isBorrow(prev)) {
+    const src = getProgram ? getProgram(prev.borrow.program) : null;
+    from = src ? findSession(src, prev.borrow.session) : null;
+  }
+  if (!from || !from.review || from.review.length === 0) return null;
+  return { session: from, review: from.review };
 }
 
 // ---- Kết quả đề mock ----

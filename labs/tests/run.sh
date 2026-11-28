@@ -1075,6 +1075,15 @@ sess_case; MP_SNAPS="$SNAPS_A1"; export MP_SNAPS; run_lab "n
 " restore bse b2
 [ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" '^stop\|^restore\|^delete'; b=$?; has "$OUT" 'tst a2'; c=$?
 check "restore bse b2, trả lời n: không đổi gì, nêu gốc 'tst a2'" $((a+b+c))
+sess_case; MP_SNAPS="tst-a.bse-b1 tst-b.bse-b1"; export MP_SNAPS; run_lab "n
+" restore bse b2
+[ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" '^stop\|^restore\|^delete'; b=$?; has "$OUT" 'dùng chung với tst'; c=$?; has "$OUT" 'bse-b1'; d=$?
+check "restore bse b2 qua mốc riêng, trả lời n: nêu VM dùng chung với tst, không đổi gì" $((a+b+c+d))
+hint="$(LAB_CMD=./labs/lab LAB_PROGRAM=bse LAB_BASE_PROGRAM=tst LAB_BASE_SESSION=a2 /bin/bash -c 'source "$1"; begin_fail_hint b1 ""' _ "$HERE/../lib/session.sh" 2>&1)"
+none="$(LAB_CMD=./labs/lab LAB_PROGRAM=bse /bin/bash -c 'source "$1"; begin_fail_hint b1 ""' _ "$HERE/../lib/session.sh" 2>&1)"
+case "$hint" in *"restore tst a2"*) a=0 ;; *) a=1 ;; esac
+case "$none" in *restore*) b=1 ;; *) b=0 ;; esac
+check "begin_fail_hint: buổi đầu có gốc gợi ý restore gốc, không gốc thì không in lệnh restore rỗng" $((a+b))
 sess_case; MP_SNAPS="$SNAPS_A1"; export MP_SNAPS; run_lab "" selftest bse --yes
 [ "$RC" -eq 0 ]; a=$?; ! has "$MP_LOG" '^delete\|^launch'; b=$?
 trace_is "a1/apply a2/apply a2/verify b1/apply b1/verify b2/apply b2/verify"; c=$?

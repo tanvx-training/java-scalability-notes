@@ -154,6 +154,13 @@ export function baseProblems(p, programsById, milestonesOf, envText) {
   const from = findSession(src, base.session);
   if (!from) bad.push(`${p.id}: env.base trỏ buổi ${base.program}/${base.session} không có`);
   else if (!isPublished(from)) bad.push(`${p.id}: env.base trỏ buổi ${base.program}/${base.session} chưa phát hành`);
+  if (from && isPublished(from)) {
+    const order = orderedSessions(src).map((x) => x.id);
+    const at = order.indexOf(base.session);
+    if (!milestonesOf(src.id).some((m) => order.indexOf(m.sid) >= 0 && order.indexOf(m.sid) <= at)) {
+      bad.push(`${p.id}: env.base ${base.program}/${base.session} nhưng ${src.id} không có mốc nào ở hoặc trước buổi đó, restore về trạng thái gốc không thể thành công`);
+    }
+  }
   const names = (q) => ((q.env && q.env.vms) || []).map((v) => v.name).join(" ");
   if (names(p) !== names(src)) bad.push(`${p.id}: env.vms phải giống ${src.id} (${names(src)})`);
   const srcNames = new Set(milestonesOf(src.id).map((m) => m.name));

@@ -15,7 +15,7 @@ import { goTo } from "../lib/search.js";
 import { renderMermaidBlocks } from "../lib/mermaid.js";
 import { PROGRAMS, getProgram } from "../data/practice/index.js";
 import {
-  RESERVED_SEGMENTS, findSession, findMock, orderedSessions, isPublished, isDone, doneTarget, restoreHint, baseRestoreFor, doneCount, nextSession, hasExam, skillAreaLabel,
+  RESERVED_SEGMENTS, findSession, findMock, orderedSessions, isPublished, isDone, doneTarget, restoreHint, todayRestoreTarget, baseRestoreFor, doneCount, nextSession, hasExam, skillAreaLabel,
   stageProgress, domainCoverage, projectPieces, reviewFor, weeksLeft, practiceState, sessionKey, taskKey,
   neighbors, missingRequires, practiceData, workBlockTitle, startStepTitle, hasPracticeBlock, bookDiffRows, isDissect, setDone, setTask, setNote, skillIndex, parseMockResult, addMockResult,
 } from "../lib/practice.js";
@@ -181,24 +181,16 @@ function todayBlock(program, state, next) {
     baseCmd ? h("div", {}, h("p", { class: "muted small mt0" }, BASE_RESTORE_TEXT), cmd(baseCmd)) : null,
     ...[labCmd(lab, "up"), labCmd(lab, "begin", { session: labSession })].filter(Boolean).map(cmd),
   ].filter(Boolean);
-  let restore = null;
-  let noteText = "Nếu lệch trạng thái, đưa lab về cuối buổi trước:";
-  if (borrowed) {
-    const hint = restoreHint(program, next, borrowed);
-    if (hint) {
-      restore = labCmd(borrowed, "restore", { session: hint.session });
-      noteText = `Bạn đã bỏ qua vài buổi của ${borrowed.label}. Lệnh này đưa lab tới cuối buổi ngay trước, đi qua mốc snapshot:`;
-    } else {
-      const sp = prevOf(borrowed, next.borrow.session).prev;
-      restore = sp ? labCmd(borrowed, "restore", { session: sp.id }) : null;
-    }
-  } else {
-    restore = prev ? labCmd(program, "restore", { session: prev.id }) : null;
-  }
+  const target = todayRestoreTarget(program, next, borrowed);
+  const restore = target ? labCmd(getProgram(target.program) || lab, "restore", { session: target.session }) : null;
+  const noteText = borrowed
+    ? `Bạn đã bỏ qua vài buổi của ${borrowed.label}. Lệnh này đưa lab tới cuối buổi ngay trước, đi qua mốc snapshot:`
+    : "Nếu lệch trạng thái, đưa lab về cuối buổi trước:";
   const note = restore ? h("p", { class: "muted small mt-2 mb0" }, noteText, cmd(restore)) : null;
 
-  const rf = reviewFor(program, next.id);
-  const savedNote = prev ? state.notes[sessionKey(program.id, prev.id)] : null;
+  const rf = reviewFor(program, next.id, getProgram);
+  const pt = prev ? doneTarget(program, prev) : null;
+  const savedNote = pt ? state.notes[sessionKey(pt.programId, pt.sessionId)] : null;
   const step2 = [
     rf
       ? h("div", {}, rf.review.map((r) =>

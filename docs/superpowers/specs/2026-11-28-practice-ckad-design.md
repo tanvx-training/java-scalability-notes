@@ -253,7 +253,7 @@ Cập nhật mô tả lĩnh vực và README nếu hai nơi này có liệt kê 
    - cơ chế gốc trong `labs/lib`, có stub test trong `labs/tests` cho nhánh "thiếu mốc gốc thì dừng";
    - `program.js` và 26 buổi mượn;
    - khung buổi mới ở trạng thái chưa phát hành.
-   Kiểm tra không cần VM, trừ một lần `restore ckad` chạy đường gốc.
+   Kiểm tra không cần VM. Việc kiểm trên VM thật "một lần `restore ckad` chạy đường gốc" dời sang đợt 2, vì `restore ckad dNN` cần `labs/ckad/sessions/<id>/` đã tồn tại (`require_session`).
 2. d01–d04.
 3. d05–d08, mốc `ckad-mid`.
 4. d09–d13.

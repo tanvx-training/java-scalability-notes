@@ -214,6 +214,7 @@ cmd_restore() {
   if [ -n "$ms_name" ]; then
     echo "Sẽ khôi phục các VM về mốc '$ms_name' (sau buổi '$ms_sid'), rồi áp lại tới '$target':"
     for v in $LAB_VMS; do echo "  $v"; done
+    [ -z "${LAB_BASE_PROGRAM:-}" ] || echo "Lưu ý: VM dùng chung với $LAB_BASE_PROGRAM, trạng thái lab $LAB_BASE_PROGRAM hiện tại bị ghi đè."
   elif [ -n "${LAB_BASE_PROGRAM:-}" ]; then
     echo "Sẽ đưa VM về trạng thái gốc '$LAB_BASE_PROGRAM $LAB_BASE_SESSION' (dùng chung VM với $LAB_BASE_PROGRAM, trạng thái lab $LAB_BASE_PROGRAM hiện tại bị ghi đè), rồi áp lại tới '$target':"
     for v in $LAB_VMS; do echo "  $v"; done
@@ -312,7 +313,7 @@ cmd_selftest() {
     n=$((n+1))
     for name in $(milestone_names "$sid"); do
       next="$(order_list | awk -v t="$sid" 'f { print; exit } $0 == t { f = 1 }')"
-      require_disk_for_snapshot "$name" "buổi '$sid' đã verify xong; dọn đĩa rồi chạy: $LAB_CMD snapshot $LAB_PROGRAM <tên>${next:+ rồi $LAB_CMD selftest $LAB_PROGRAM --from $next}"
+      require_disk_for_snapshot "$name" "buổi '$sid' đã verify xong; dọn đĩa rồi chạy: $LAB_CMD snapshot $LAB_PROGRAM $name${next:+ rồi $LAB_CMD selftest $LAB_PROGRAM --from $next}"
       snapshot_take "$name"
     done
   done

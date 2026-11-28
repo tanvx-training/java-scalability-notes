@@ -389,6 +389,28 @@ test("baseRestoreFor", () => {
   assert.equal(P.baseRestoreFor(src, P.findSession(src, "a1")), null);
 });
 
+test("todayRestoreTarget: không bao giờ tự bịa lệnh restore cho buổi mượn", () => {
+  const { src, dst } = borrowed();
+  const t = (id) => P.todayRestoreTarget(dst, P.findSession(dst, id), id.startsWith("src-") ? src : null);
+  assert.equal(t("src-a1"), null);
+  assert.equal(t("src-a2"), null);
+  assert.deepEqual(t("src-a4"), { program: "src", session: "a3" });
+  assert.equal(t("d1"), null);
+  const plain = makeProgram();
+  const ids = P.orderedSessions(plain).map((s) => s.id);
+  assert.equal(P.todayRestoreTarget(plain, P.findSession(plain, ids[0]), null), null);
+  assert.deepEqual(P.todayRestoreTarget(plain, P.findSession(plain, ids[1]), null), { program: plain.id, session: ids[0] });
+});
+
+test("reviewFor: buổi mượn liền trước lấy câu ôn từ nguồn", () => {
+  const { src, dst } = borrowed();
+  src.sessions.find((s) => s.id === "a2").review = [{ q: "Q", a: "A" }];
+  const get = (id) => (id === "src" ? src : null);
+  const rf = P.reviewFor(dst, "src-a4", get);
+  assert.equal(rf.review[0].q, "Q");
+  assert.equal(P.reviewFor(dst, "src-a4"), null);
+});
+
 // ---- Task 4: luật dữ liệu buổi mượn / trạng thái gốc ----
 import { parseMilestones, borrowProblems, baseProblems } from "../practice-rules.mjs";
 
@@ -455,4 +477,7 @@ test("baseProblems", () => {
   const bent = { ...dst, env: { ...dst.env, vms: [{ name: "x" }] } };
   assert.ok(baseProblems(bent, byId, mso([]), env).some((m) => m.includes("vms")));
   assert.deepEqual(baseProblems(byId.get("src"), byId, mso([]), null), []);
+  const noMs = (id) => (id === "dst" ? [] : [{ sid: "a3", name: "m3" }]);
+  const early = baseProblems({ ...dst, env: { ...dst.env, base: { program: "src", session: "a2" } } }, byId, noMs, 'LAB_BASE="src a2"');
+  assert.ok(early.some((m) => m.includes("restore") && m.includes("mốc")), early.join("|"));
 });

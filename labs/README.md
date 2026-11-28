@@ -89,6 +89,17 @@ Dò snapshot dựa vào mã thoát của `multipass info <vm>.<snapshot>`: 0 là
 
 Buổi trong `ORDER` mà chưa có thư mục script thì bị bỏ qua với thông báo `bỏ qua '<id>' (chưa có script)`.
 
+### Chương trình dùng chung VM (`LAB_BASE`)
+
+Chương trình khai `LAB_BASE="<ct gốc> <buổi>"` trong `env.sh` (kèm `LAB_VMS` giống chương trình gốc) thì dùng chung VM với chương trình gốc:
+
+- `restore` ưu tiên mốc riêng của chương trình (tên bắt đầu bằng `<ct>-`); lời hỏi xác nhận nhắc rằng VM dùng chung nên trạng thái lab của chương trình gốc bị ghi đè.
+- Không có mốc riêng: `restore` đưa VM về trạng thái gốc bằng cách chạy `restore <ct gốc> <buổi>` ở tiến trình con. **Không bao giờ xoá hay dựng lại VM**; thiếu mốc của chương trình gốc thì dừng và báo.
+- `LAB_NO_REBUILD=1` chỉ được đặt cho tiến trình con đó, để nó cũng từ chối xoá/dựng lại VM.
+- `destroy` bị từ chối. `snapshot` chỉ nhận tên bắt đầu bằng `<ct>-`, để không ghi đè mốc của chương trình gốc.
+
+Biến môi trường cho việc chụp snapshot: `LAB_SNAPSHOT_MIN_FREE_GB` (mặc định `10`) là số GiB trống tối thiểu trước khi chụp, dưới ngưỡng thì dừng và nói cần dọn đĩa; `LAB_DISK_PATH` (mặc định `$HOME`) là đường dẫn dùng để đo dung lượng trống.
+
 ## Hợp đồng script buổi (driver `multipass`)
 
 ```

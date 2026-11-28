@@ -127,13 +127,24 @@ cmd_check() {
   return "$rc"
 }
 
+# begin_fail_hint <buổi> <buổi trước>: dòng gợi ý khi đầu vào chưa đạt. Không in lệnh restore rỗng.
+begin_fail_hint() {
+  if [ -n "$2" ]; then
+    echo "lab: đầu vào của '$1' chưa đạt, thử: $LAB_CMD restore $LAB_PROGRAM $2"
+  elif [ -n "${LAB_BASE_PROGRAM:-}" ]; then
+    echo "lab: đầu vào của '$1' chưa đạt, thử: $LAB_CMD restore $LAB_BASE_PROGRAM $LAB_BASE_SESSION"
+  else
+    echo "lab: đầu vào của '$1' chưa đạt"
+  fi
+}
+
 cmd_begin() {
   [ $# -eq 1 ] || die "cách dùng: $LAB_CMD begin $LAB_PROGRAM <buổi>"
   local id="$1" prev rc=0
   check_input "$id" || rc=$?
   if [ "$rc" -ne 0 ]; then
     prev="$(session_prev "$id")"
-    echo "lab: đầu vào của '$id' chưa đạt, thử: $LAB_CMD restore $LAB_PROGRAM $prev" >&2
+    begin_fail_hint "$id" "$prev" >&2
     return 1
   fi
   if [ -f "$(session_dir "$id")/setup.sh" ]; then
