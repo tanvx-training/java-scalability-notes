@@ -17,7 +17,7 @@ new_case() {
   : > "$MP_LOG"
   export DK_LOG="$WORK/dk.log"; : > "$DK_LOG"
   OUT="$WORK/out"; ERR="$WORK/err"
-  unset MP_LIST MP_FAIL MP_FAIL_RC MP_SNAPS MP_NOCTR DK_MISSING TRACE FAIL DF_AVAIL_KB LAB_SNAPSHOT_MIN_FREE_GB LAB_DISK_PATH
+  unset MP_LIST MP_FAIL MP_FAIL_RC MP_SNAPS MP_NOCTR DK_MISSING TRACE FAIL DF_AVAIL_KB DF_FAIL LAB_SNAPSHOT_MIN_FREE_GB LAB_DISK_PATH
 }
 # run_lab <stdin> args... : chạy lab với stub, đặt RC
 run_lab() {
@@ -335,6 +335,13 @@ sess_case; DF_AVAIL_KB=11534336; export DF_AVAIL_KB; LAB_SNAPSHOT_MIN_FREE_GB=20
 run_lab "" snapshot tst manual-1 --yes; unset LAB_SNAPSHOT_MIN_FREE_GB
 [ "$RC" -ne 0 ]; a=$?
 check "LAB_SNAPSHOT_MIN_FREE_GB=20 với 11 GiB: từ chối" $a
+
+sess_case; DF_FAIL=1; export DF_FAIL; run_lab "" snapshot tst manual-1 --yes; unset DF_FAIL
+[ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" '^stop\|^snapshot\|^delete'; b=$?
+check "df lỗi: snapshot từ chối (fail closed), không stop/snapshot/delete" $((a+b))
+sess_case; LAB_SNAPSHOT_MIN_FREE_GB=abc; export LAB_SNAPSHOT_MIN_FREE_GB; run_lab "" snapshot tst manual-1 --yes; unset LAB_SNAPSHOT_MIN_FREE_GB
+[ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" '^stop\|^snapshot\|^delete'; b=$?
+check "ngưỡng không phải số: từ chối, không stop/snapshot/delete" $((a+b))
 
 sess_case; run_lab "" selftest tst --yes
 [ "$RC" -eq 0 ]; a=$?; trace_is "a1/apply a1/verify a2/apply a2/verify a3/apply a3/verify"; b=$?

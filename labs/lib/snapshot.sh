@@ -84,7 +84,9 @@ disk_free_gb() {
 # require_disk_for_snapshot <tên mốc> [<thông báo thêm>]: die khi đĩa trống dưới ${LAB_SNAPSHOT_MIN_FREE_GB:-10} GiB
 require_disk_for_snapshot() {
   local free min="${LAB_SNAPSHOT_MIN_FREE_GB:-10}"
-  free="$(disk_free_gb)"
+  case "$min" in ''|*[!0-9]*) die "LAB_SNAPSHOT_MIN_FREE_GB='$min' không phải số nguyên" ;; esac
+  free="$(disk_free_gb)" || exit 1
+  case "$free" in ''|*[!0-9]*) die "không đọc được dung lượng đĩa trống, không chụp snapshot '$1'" ;; esac
   if [ "$free" -lt "$min" ]; then
     die "đĩa chỉ còn $free GiB trống, dưới ngưỡng $min GiB để chụp snapshot '$1'${2:+; $2}"
   fi
@@ -247,7 +249,7 @@ cmd_selftest() {
     n=$((n+1))
     for name in $(milestone_names "$sid"); do
       next="$(order_list | awk -v t="$sid" 'f { print; exit } $0 == t { f = 1 }')"
-      require_disk_for_snapshot "$name" "buổi '$sid' đã verify xong; dọn đĩa rồi chạy: $LAB_CMD snapshot $LAB_PROGRAM <tên> ${next:+rồi $LAB_CMD selftest $LAB_PROGRAM --from $next}"
+      require_disk_for_snapshot "$name" "buổi '$sid' đã verify xong; dọn đĩa rồi chạy: $LAB_CMD snapshot $LAB_PROGRAM <tên>${next:+ rồi $LAB_CMD selftest $LAB_PROGRAM --from $next}"
       snapshot_take "$name"
     done
   done
