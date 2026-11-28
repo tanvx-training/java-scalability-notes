@@ -1,7 +1,7 @@
 # Chương trình thực hành CKAD — thiết kế
 
 Ngày: 2026-11-28
-Trạng thái: chờ duyệt
+Trạng thái: đợt 1 (nền tảng) đã triển khai trên nhánh feat/practice-ckad
 Liên quan: [`2026-11-13-practice-module-cka-design.md`](2026-11-13-practice-module-cka-design.md) (module Thực hành + chương trình CKA),
 [`2026-11-28-ckad-study-guide-integration-design.md`](2026-11-28-ckad-study-guide-integration-design.md) (sách CKAD).
 
