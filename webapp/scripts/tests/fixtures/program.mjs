@@ -80,3 +80,33 @@ export function makeBookProgram() {
     mocks: [],
   };
 }
+
+// Hai chương trình để thử buổi mượn: dst mượn một phần buổi của src (a3 bị bỏ qua, a5 chưa phát hành).
+export function makeBorrowPrograms() {
+  const mk = (id, status) => ({ ...base, id, stage: "st0", status, domain: null, requires: [], title: `Buổi ${id}`, durationMin: 40 });
+  const src = {
+    id: "src",
+    field: "kubernetes",
+    label: "Nguồn",
+    stages: [{ id: "st0", title: "Chặng nguồn", sessions: ["a1", "a2", "a3", "a4", "a5"] }],
+    sessions: [mk("a1", "published"), mk("a2", "published"), mk("a3", "published"), mk("a4", "published"), mk("a5", "skeleton")],
+    skills: [],
+    mocks: [],
+  };
+  const borrow = (n) => ({ id: `src-${n}`, stage: "b", borrow: { program: "src", session: n }, domain: null, competencies: [], why: "Dùng lại" });
+  const dst = {
+    id: "dst",
+    field: "kubernetes",
+    label: "Đích",
+    env: { base: { program: "src", session: "a4" } },
+    stages: [
+      { id: "b", title: "Chặng mượn", sessions: ["src-a1", "src-a2", "src-a4", "src-a5"] },
+      { id: "d", title: "Chặng riêng", sessions: ["d1"] },
+    ],
+    sessions: [borrow("a1"), borrow("a2"), borrow("a4"), borrow("a5"),
+      { ...base, id: "d1", stage: "d", status: "published", domain: null, requires: [], title: "Riêng 1" }],
+    skills: [],
+    mocks: [],
+  };
+  return [src, dst];
+}

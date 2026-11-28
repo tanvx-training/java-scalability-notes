@@ -91,6 +91,7 @@ function buildIndex() {
         const s = (p.sessions ?? []).find((x) => x.id === id);
         if (!s) continue;
         n++;
+        if (s.kind === "borrow") continue;
         add({ type: "practice", icon: p.icon, title: s.title, sub: `${p.label} · Buổi ${n} · ${st.title}`,
           field: p.field, href: `#/practice/${p.id}/${s.id}`,
           text: `${s.title} ${(s.goals ?? []).join(" ")} ${st.title} ${p.label}` });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as P from "../../js/lib/practice.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { makeProgram, makeTopicProgram, makeBookProgram } from "./fixtures/program.mjs";
+import { makeProgram, makeTopicProgram, makeBookProgram, makeBorrowPrograms } from "./fixtures/program.mjs";
 
 const p = makeProgram();
 const ids = (a) => a.map((s) => s.id);
@@ -330,4 +330,61 @@ test("lab directory rules by driver", () => {
   const t = { id: "bk", env: { tool: "multipass" } };
   assert.equal(sessionLabProblems(t, "w1", files("labs/bk/sessions/w1/verify.sh", "labs/bk/sessions/w1/solution")).length, 1);
   assert.equal(sessionLabProblems({ id: "bk" }, "w1", () => false).length, 2);
+});
+
+// ---- Buổi mượn ----
+const borrowed = () => {
+  const raw = makeBorrowPrograms();
+  const before = JSON.stringify(raw);
+  const [src, dst] = P.resolveBorrows(raw);
+  return { raw, before, src, dst };
+};
+
+test("resolveBorrows: điền buổi mượn từ nguồn, không sửa đầu vào", () => {
+  const { raw, before, dst } = borrowed();
+  const a2 = P.findSession(dst, "src-a2");
+  assert.equal(a2.kind, "borrow");
+  assert.equal(a2.title, "Buổi a2");
+  assert.equal(a2.durationMin, 40);
+  assert.deepEqual(a2.requires, ["src-a1"]);
+  assert.deepEqual(a2.skills, []);
+  assert.deepEqual(P.findSession(dst, "src-a1").requires, []);
+  assert.equal(P.findSession(dst, "src-a5").status, "skeleton");
+  assert.deepEqual(P.findSession(dst, "d1"), makeBorrowPrograms()[1].sessions[4]);
+  assert.equal(JSON.stringify(raw), before);
+});
+
+test("resolveBorrows: nguồn không tồn tại không văng lỗi", () => {
+  const raw = makeBorrowPrograms();
+  raw[1].sessions[0].borrow.session = "zz";
+  const dst = P.resolveBorrows(raw)[1];
+  const s = P.findSession(dst, "src-a1");
+  assert.equal(s.status, "skeleton");
+  assert.equal(s.title, "src-a1");
+});
+
+test("tiến độ dùng chung qua doneTarget", () => {
+  const { src, dst } = borrowed();
+  const done = { "src:a2": 1 };
+  assert.equal(P.isDone(dst, "src-a2", done), true);
+  assert.equal(P.isDone(src, "a2", done), true);
+  assert.equal(P.isDone(dst, "src-a5", { "src:a5": 1 }), false);
+  assert.deepEqual(P.doneTarget(dst, P.findSession(dst, "src-a2")), { programId: "src", sessionId: "a2" });
+  assert.deepEqual(P.doneTarget(dst, P.findSession(dst, "d1")), { programId: "dst", sessionId: "d1" });
+});
+
+test("restoreHint", () => {
+  const { src, dst } = borrowed();
+  const hint = (id) => P.restoreHint(dst, P.findSession(dst, id), src);
+  assert.equal(hint("src-a1"), null);
+  assert.equal(hint("src-a2"), null);
+  assert.deepEqual(hint("src-a4"), { program: "src", session: "a3" });
+  assert.equal(hint("d1"), null);
+});
+
+test("baseRestoreFor", () => {
+  const { src, dst } = borrowed();
+  assert.deepEqual(P.baseRestoreFor(dst, P.findSession(dst, "d1")), { program: "src", session: "a4" });
+  assert.equal(P.baseRestoreFor(dst, P.findSession(dst, "src-a4")), null);
+  assert.equal(P.baseRestoreFor(src, P.findSession(src, "a1")), null);
 });

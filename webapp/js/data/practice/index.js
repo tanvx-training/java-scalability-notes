@@ -5,6 +5,7 @@
 // skills + mocks. `project.pieces[].sinceSession` suy ra từ `session.pieces`
 // để thông tin chỉ khai một nơi.
 
+import { resolveBorrows } from "../../lib/practice.js";
 import { program as ckaMeta } from "./cka/program.js";
 import { skills as ckaSkills } from "./cka/skills.js";
 import { mocks as ckaMocks } from "./cka/mocks.js";
@@ -51,14 +52,14 @@ function assemble(meta, stageFiles, skills, mocks) {
   return { ...meta, project: { ...meta.project, pieces }, sessions, skills, mocks };
 }
 
-export const PROGRAMS = [
+export const PROGRAMS = resolveBorrows([
   assemble(ckaMeta,
     [cka00, cka01, cka02, cka03, cka04, cka05, cka06, cka07, cka08, cka09, cka10],
     ckaSkills, ckaMocks),
   assemble(ssiaMeta,
     [ssia02, ssia03, ssia04, ssia05, ssia06, ssia07, ssia08, ssia09, ssia10, ssia11, ssia12, ssia13, ssia14, ssia15, ssia16, ssia17, ssia18],
     ssiaSkills, ssiaMocks),
-];
+]);
 
 export function getProgram(id) {
   return PROGRAMS.find((p) => p.id === id) || null;

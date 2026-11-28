@@ -63,9 +63,66 @@ export const bookDiffRows = (session) =>
 
 export const isDissect = (task) => !!task && task.kind === "dissect";
 
+// ---- Buổi mượn ----
+// Buổi khai `borrow: { program, session }` dùng lại buổi của chương trình khác: tiêu đề, thời lượng và
+// trạng thái lấy từ nguồn, tiến độ ghi chung vào khoá của buổi nguồn.
+const isBorrow = (s) => !!s && s.kind === "borrow";
+
+export function resolveBorrows(programs) {
+  const list = programs || [];
+  return list.map((program) => {
+    if (!(program.sessions || []).some((s) => s.borrow)) return program;
+    const order = orderedSessions(program).map((s) => s.id);
+    const sessions = program.sessions.map((entry) => {
+      if (!entry.borrow) return entry;
+      const src = list.find((x) => x.id === entry.borrow.program);
+      const from = src ? findSession(src, entry.borrow.session) : null;
+      const i = order.indexOf(entry.id);
+      return {
+        ...entry,
+        kind: "borrow",
+        title: from ? from.title : entry.id,
+        durationMin: from ? from.durationMin : 0,
+        status: from ? from.status : "skeleton",
+        requires: i > 0 ? [order[i - 1]] : [],
+        skills: [], uses: [], pieces: [], goals: [],
+      };
+    });
+    return { ...program, sessions };
+  });
+}
+
+export function doneTarget(program, session) {
+  return isBorrow(session)
+    ? { programId: session.borrow.program, sessionId: session.borrow.session }
+    : { programId: program.id, sessionId: session.id };
+}
+
 export function isDone(program, sessionId, done) {
   const s = findSession(program, sessionId);
-  return !!s && isPublished(s) && !!(done || {})[sessionKey(program.id, sessionId)];
+  if (!s || !isPublished(s)) return false;
+  const t = doneTarget(program, s);
+  return !!(done || {})[sessionKey(t.programId, t.sessionId)];
+}
+
+// Gợi ý restore trước một buổi mượn: về buổi liền trước của nguồn, trừ khi trạng thái VM đã đúng chỗ.
+export function restoreHint(program, session, source) {
+  if (!isBorrow(session) || !source) return null;
+  const srcOrder = orderedSessions(source);
+  const i = srcOrder.findIndex((s) => s.id === session.borrow.session);
+  if (i <= 0) return null;
+  const want = srcOrder[i - 1].id;
+  const { prev } = neighbors(program, session.id);
+  if (isBorrow(prev) && prev.borrow.program === source.id && prev.borrow.session === want) return null;
+  return { program: source.id, session: want };
+}
+
+// Chương trình có env.base: buổi thường đầu tiên sau đoạn mượn (hoặc buổi đầu) cần restore về mốc nền.
+export function baseRestoreFor(program, session) {
+  const base = program && program.env && program.env.base;
+  if (!base || !session || isBorrow(session)) return null;
+  const { prev } = neighbors(program, session.id);
+  return !prev || isBorrow(prev) ? base : null;
 }
 
 export function doneCount(program, done) {
