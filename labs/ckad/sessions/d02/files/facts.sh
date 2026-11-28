@@ -1,9 +1,10 @@
 # d02 — dữ kiện của verify d02: Deployment ckad/hello có init container wait-catalog (chờ DNS catalog.shop), sidecar native
 # log-shipper (initContainers, restartPolicy Always), emptyDir applog gắn chung với container hello (LOG_FILE); một request vừa
 # gọi hiện trong `logs -c log-shipper`; Pod READY 2/2 với requests/limits nhỏ; ~/ckad/d02/hello-multi.yaml khớp cluster
-# (apply --dry-run=server); tình huống hỏng (tên DNS sai) đã làm thật và INIT_STUCK_STATUS khớp STATUS đo được.
+# (nội dung tệp, qua replace --dry-run=server); tình huống hỏng (tên DNS sai) đã làm thật và INIT_STUCK_STATUS khớp STATUS
+# mà kubectl in cho Pod kẹt của chính ReplicaSet tên sai.
 # In dạng KHOÁ=giá-trị. Chạy trên cka-cp bằng user ubuntu (kubectl, python3). Chỉ đọc: ngoài một GET /verify-<token> qua
-# apiserver proxy (thêm một dòng access log) và một apply --dry-run=server (không ghi gì); mỗi lệnh có timeout.
+# apiserver proxy (thêm một dòng access log) và một replace --dry-run=server (không ghi gì); mỗi lệnh có timeout.
 python3 - "$HOME" <<'PY'
 import json, os, re, secrets, subprocess, sys, time
 home = sys.argv[1]
@@ -12,13 +13,20 @@ BUSYBOX = "busybox:1.37"
 GOOD = "catalog.shop.svc.cluster.local"
 BAD = re.compile(r"catalog\.shop\.svc\.cluster\.loca(?!l)")
 LOG_FILE = "/var/log/app/access.log"
-# STATUS mà `kubectl get pod` in cho Pod kẹt ở init container wait-catalog (hai init container: wait-catalog, log-shipper).
-# apply.sh đo trên lab (Kubernetes 1.37.2): xem files/solve.sh.
-STUCK = "Init:0/2"
+# Init container thật sự chờ: có công cụ tra tên và một vòng lặp (`echo <tên>` không phải chờ).
+LOOKUP = re.compile(r"\b(nslookup|getent|dig|host|nc)\b")
+LOOP = re.compile(r"\b(until|while)\b")
+# kubectl in STATUS `Init:<số init đã xong hoặc sidecar đã chạy>/<số initContainers>` cho Pod đang chờ ở một init container
+# (đo trên lab, Kubernetes 1.37.2: `Init:0/2` với wait-catalog, log-shipper; `Init:0/1` khi chưa có sidecar). Giá trị đúng
+# của INIT_STUCK_STATUS tính từ template của ReplicaSet tên sai: chỉ số của init container chờ tên sai / số initContainers.
+def stuck_status(t):
+    ic = (t.get("spec") or {}).get("initContainers") or []
+    i = next((n for n, c in enumerate(ic) if BAD.search(cmdline(c))), None)
+    return None if i is None else f"Init:{i}/{len(ic)}"
 
-def run(*args, timeout=30):
+def run(*args, timeout=30, stdin=None):
     try:
-        p = subprocess.run(args, capture_output=True, timeout=timeout)
+        p = subprocess.run(args, capture_output=True, timeout=timeout, input=stdin)
         return p.returncode, p.stdout.decode(errors="replace").strip(), p.stderr.decode(errors="replace").strip()
     except Exception as e:
         return 99, "", str(e)
@@ -75,6 +83,8 @@ else:
     if c.get("image") != BUSYBOX: bad.append(f"wait-catalog image {c.get('image')}, cần {BUSYBOX}")
     if c.get("restartPolicy") == "Always": bad.append("wait-catalog có restartPolicy Always (thành sidecar), cần init thường")
     if GOOD not in cmdline(c): bad.append(f"lệnh wait-catalog không chờ {GOOD}")
+    elif not LOOKUP.search(cmdline(c)) or not LOOP.search(cmdline(c)):
+        bad.append("wait-catalog không lặp tra DNS (cần until/while với nslookup/getent/dig/nc)")
     if pod is None: bad.append(pod_err)
     else:
         t = (cstat("initContainerStatuses", "wait-catalog").get("state") or {}).get("terminated") or {}
@@ -140,33 +150,58 @@ else:
         if not seen: bad.append(f"logs -c log-shipper chưa có dòng của GET /{tok} (cuối: {last})")
 say("LOGLINE", bad)
 
-# 5. FILE: ~/ckad/d02/hello-multi.yaml chứa Deployment ckad/hello; `apply --dry-run=server` của tệp ra đúng template và
-# replicas đang chạy trên cluster (tệp là nguồn của trạng thái hiện tại).
+# 5. FILE: ~/ckad/d02/hello-multi.yaml tự mô tả đủ Deployment ckad/hello. Đọc nội dung tệp (create --dry-run=client), bỏ
+# resourceVersion/uid, gửi PUT thử (`replace --dry-run=server`: server điền mặc định, không trộn với cluster) rồi so
+# spec.template và replicas với cluster. Không dùng apply --dry-run: apply là trộn ba bên với last-applied-configuration,
+# nên tệp cũ của d01 vẫn "khớp" một Deployment mà init container, sidecar, volume được thêm bằng patch/edit/set.
 bad = []
 path = f"{home}/ckad/d02/hello-multi.yaml"
+RESTARTED = "kubectl.kubernetes.io/restartedAt"
+def tmpl(o):
+    t = json.loads(json.dumps(o["spec"]["template"]))
+    (t.get("metadata", {}).get("annotations") or {}).pop(RESTARTED, None)   # `rollout restart` thêm ở cluster, không ở tệp
+    if not (t.get("metadata", {}).get("annotations")): t.get("metadata", {}).pop("annotations", None)
+    return t
 if not os.path.isfile(path): bad.append("chưa có ~/ckad/d02/hello-multi.yaml")
 elif dep is None: bad.append("chưa có Deployment ckad/hello")
 else:
-    rc, out, err = k("-n", "ckad", "apply", "--dry-run=server", "-f", path, "-o", "json", timeout=45)
-    d = js(rc, out)
-    if d is None: bad.append("apply --dry-run=server lỗi: " + first(err))
+    # Tệp nhiều tài liệu (Deployment + Service) cho ra nhiều object JSON nối nhau, không phải một List.
+    rc, out, err = k("create", "--dry-run=client", "-o", "json", "-f", path)
+    objs, dec, i = [], json.JSONDecoder(), 0
+    try:
+        while rc == 0 and i < len(out):
+            while i < len(out) and out[i].isspace(): i += 1
+            if i >= len(out): break
+            o, i = dec.raw_decode(out, i)
+            objs += o.get("items", []) if o.get("kind") == "List" else [o]
+    except ValueError: objs = []
+    if not objs: bad.append("không đọc được tệp: " + (first(err) or "không có object nào"))
     else:
-        items = d.get("items", [d]) if d.get("kind") == "List" else [d]
-        f = next((o for o in items if o.get("kind") == "Deployment" and o["metadata"].get("name") == "hello"
-                  and o["metadata"].get("namespace") == "ckad"), None)
+        items = objs
+        f = next((o for o in items if o.get("kind") == "Deployment" and o.get("metadata", {}).get("name") == "hello"
+                  and o["metadata"].get("namespace", "ckad") == "ckad"), None)
         if f is None: bad.append("tệp không có Deployment hello trong namespace ckad")
         else:
-            if f["spec"].get("replicas") != dep["spec"].get("replicas"): bad.append("replicas trong tệp khác cluster")
-            if f["spec"]["template"] != dep["spec"]["template"]:
-                ft, lt = f["spec"]["template"]["spec"], dep["spec"]["template"]["spec"]
-                diff = [key for key in sorted(set(ft) | set(lt)) if ft.get(key) != lt.get(key)] or ["metadata"]
-                bad.append("template trong tệp khác cluster (" + ", ".join(diff)[:60] + "): apply tệp sẽ đổi Deployment")
+            for key in ("resourceVersion", "uid", "creationTimestamp", "generation", "managedFields"): f["metadata"].pop(key, None)
+            f["metadata"]["namespace"] = "ckad"
+            f.pop("status", None)
+            rc, out, err = run("kubectl", "--request-timeout=15s", "-n", "ckad", "replace", "--dry-run=server", "-f", "-",
+                               "-o", "json", timeout=45, stdin=json.dumps(f).encode())
+            r = js(rc, out)
+            if r is None: bad.append("replace --dry-run=server với nội dung tệp lỗi: " + first(err))
+            else:
+                if r["spec"].get("replicas") != dep["spec"].get("replicas"): bad.append("replicas trong tệp khác cluster")
+                if tmpl(r) != tmpl(dep):
+                    ft, lt = r["spec"]["template"]["spec"], dep["spec"]["template"]["spec"]
+                    diff = [key for key in sorted(set(ft) | set(lt)) if ft.get(key) != lt.get(key)] or ["metadata"]
+                    bad.append("template trong tệp khác cluster (" + ", ".join(diff)[:60] + "): tệp không mô tả Deployment đang chạy")
 say("FILE", bad)
 
 # 6. ANS: tình huống hỏng đã làm thật — deploy/hello từng rollout với wait-catalog chờ tên sai catalog.shop.svc.cluster.loca:
 # một ReplicaSet do chính nó sở hữu (ownerReference uid) có template như vậy, nay 0 replica (ReplicaSet cũ ở lại theo
 # revisionHistoryLimit, bền qua down/up). INIT_STUCK_STATUS trong answers.env khớp STATUS đo được; không còn Pod tên sai.
 bad = []
+rb, want = [], set()
 rss = (kj("-n", "ckad", "get", "rs") or {}).get("items")
 if dep is None: bad.append("chưa có Deployment ckad/hello")
 elif rss is None: bad.append("không đọc được ReplicaSet ở ckad")
@@ -175,6 +210,7 @@ else:
     def wrong(t): return any(BAD.search(cmdline(c)) for c in (t.get("spec") or {}).get("initContainers") or [])
     rb = [r for r in rss if any(o.get("kind") == "Deployment" and o.get("uid") == uid for o in r["metadata"].get("ownerReferences") or [])
           and wrong(r["spec"]["template"])]
+    want = {stuck_status(r["spec"]["template"]) for r in rb}
     if not rb: bad.append("chưa thấy ReplicaSet tên sai (cluster.loca) của deploy/hello: chưa làm tình huống hỏng?")
     elif any(r["spec"].get("replicas", 1) != 0 for r in rb): bad.append("ReplicaSet tên sai còn replicas > 0 (chưa sửa)")
     if wrong(dep["spec"]["template"]): bad.append("Deployment vẫn chờ tên sai")
@@ -187,7 +223,7 @@ except Exception: bad.append("chưa có ~/drills/d02/answers.env")
 if ans:
     v = ans.get("INIT_STUCK_STATUS")
     if v is None: bad.append("answers.env chưa có INIT_STUCK_STATUS")
-    elif v != STUCK: bad.append(f"INIT_STUCK_STATUS={v} chưa đúng STATUS thật")
+    elif rb and v not in want: bad.append(f"INIT_STUCK_STATUS={v} chưa đúng STATUS thật")
 pods = (kj("-n", "ckad", "get", "pod") or {}).get("items")
 if pods is None: bad.append("không đọc được Pod ở ckad")
 else:

@@ -19,7 +19,8 @@ echo "== tình huống hỏng: wait-catalog chờ catalog.shop.svc.cluster.loca 
 sed 's/catalog\.shop\.svc\.cluster\.local/catalog.shop.svc.cluster.loca/' $D/hello-multi.yaml | k apply -f - >/dev/null
 # Pod mới thuộc ReplicaSet của template tên sai: tìm theo pod-template-hash, đọc cột STATUS như `kubectl get pod` in.
 status=""; pod=""
-for i in $(seq 1 45); do
+end=$((SECONDS + 120))   # vòng chờ giới hạn theo đồng hồ (mỗi kubectl có --request-timeout=15s)
+while [ "$SECONDS" -lt "$end" ]; do
   h=$(k -n ckad get rs -l app=hello -o json | python3 -c '
 import json, re, sys
 for r in json.load(sys.stdin)["items"]:
