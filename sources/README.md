@@ -23,6 +23,7 @@ Vì thế `webapp/content/` luôn là ảnh gương của thư mục này và kh
 |---|---|---|
 | `kubernetes` | `kubernetes/certs/` | 7 tài liệu tự biên: Prerequisites, Study Guide + Cheat Sheet cho CKAD / CKA / CKS |
 | | `kubernetes/kubernetes-in-action/` | Bản dịch *Kubernetes in Action* 2e (Lukša, Manning) — 17 chương, 184 ảnh |
+| | `kubernetes/ckad-study-guide/` | Bản dịch *CKAD Study Guide* 2e (Muschko, O'Reilly) — 23 chương + 2 phụ lục, 59 ảnh, PDF |
 | | `kubernetes/cka-study-guide/` | Bản dịch *CKA Study Guide* 2e (Muschko, O'Reilly) — 22 chương + phụ lục, 50 ảnh, PDF |
 | | `kubernetes/kubernetes-up-and-running/` | Bản dịch *Kubernetes: Up and Running* 3e (Burns, Beda, Hightower, Evenson — O'Reilly) — 22 chương + phụ lục, 18 ảnh, PDF |
 | `sysprog` | `sysprog/` | Bản dịch *System Programming Coursebook* (UIUC CS 241, CC BY 4.0) — 18 chương |
