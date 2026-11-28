@@ -1,7 +1,9 @@
 // Liên kết chéo: tuần của giáo trình chứng chỉ → chương sách.
 //
-// Ba cuốn dùng CHUNG bảng này: Kubernetes in Action (k8sbook-*), CKA Study
-// Guide (ckabook-*) và Kubernetes: Up and Running (kuar-*). Đây là MỘT object,
+// Bốn cuốn dùng CHUNG bảng này: Kubernetes in Action (k8sbook-*), CKAD Study
+// Guide (ckadbook-*), CKA Study Guide (ckabook-*) và Kubernetes: Up and
+// Running (kuar-*). CKAD Study Guide chỉ nối vào track ckad, đặt CUỐI mỗi
+// mảng để chip cũ không đổi chỗ. Đây là MỘT object,
 // mỗi id tuần đúng MỘT khoá — viết một tuần thành hai khoá cho hai cuốn là lỗi
 // im lặng: JavaScript giữ khoá cuối và bỏ khoá trước, không cảnh báo, và N1
 // không bắt được vì nó chỉ thấy object đã hợp nhất.
@@ -14,13 +16,15 @@
 
 export const bookCrossref = {
   // ----- CKAD -----
-  "w1": ["k8sbook-01", "k8sbook-02", "k8sbook-03", "k8sbook-04", "k8sbook-07", "kuar-04"],
-  "w2": ["k8sbook-05", "k8sbook-06", "kuar-05", "kuar-06"],
-  "w3": ["k8sbook-14", "k8sbook-15", "k8sbook-18", "kuar-10", "kuar-12"],
-  "w4": ["k8sbook-08", "kuar-13"],
-  "w5": ["k8sbook-06"],
-  "w6": ["k8sbook-11", "k8sbook-12", "k8sbook-13", "kuar-07", "kuar-08"],
-  "w7": ["k8sbook-09", "k8sbook-10", "k8sbook-16", "kuar-16"],
+  "w1": ["k8sbook-01", "k8sbook-02", "k8sbook-03", "k8sbook-04", "k8sbook-07", "kuar-04", "ckadbook-03", "ckadbook-04"],
+  "w2": ["k8sbook-05", "k8sbook-06", "kuar-05", "kuar-06", "ckadbook-05", "ckadbook-08", "ckadbook-09"],
+  "w3": ["k8sbook-14", "k8sbook-15", "k8sbook-18", "kuar-10", "kuar-12", "ckadbook-06", "ckadbook-10", "ckadbook-11"],
+  "w4": ["k8sbook-08", "kuar-13", "ckadbook-17", "ckadbook-18", "ckadbook-19", "ckadbook-20"],
+  "w5": ["k8sbook-06", "ckadbook-13", "ckadbook-14", "ckadbook-15"],
+  "w6": ["k8sbook-11", "k8sbook-12", "k8sbook-13", "kuar-07", "kuar-08", "ckadbook-21", "ckadbook-22", "ckadbook-23"],
+  "w7": ["k8sbook-09", "k8sbook-10", "k8sbook-16", "kuar-16", "ckadbook-07", "ckadbook-12", "ckadbook-16"],
+  "w8": ["ckadbook-B"],
+  "w10": ["ckadbook-01", "ckadbook-A"],
 
   // ----- CKA -----
   "cka-w1": ["k8sbook-01", "k8sbook-04", "ckabook-02", "ckabook-03", "kuar-A"],

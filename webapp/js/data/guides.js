@@ -35,6 +35,7 @@ export const fieldGuides = {
       { id: "k8s-4", title: "Flashcards mỗi ngày", desc: "84 thẻ theo spaced repetition. Bắt đầu từ tuần 2 của CKAD, 10 phút mỗi ngày; mục tiêu học qua ít nhất 80 % số thẻ.", href: "#/flashcards", done: { kind: "flashcards", learnedPct: 80 } },
       { id: "k8s-5", title: "Trắc nghiệm theo domain", desc: "110 câu có giải thích. Dùng chế độ ưu tiên câu sai; mục tiêu gặp 60 % ngân hàng câu và đúng từ 75 %.", href: "#/quiz", done: { kind: "quiz", seenPct: 60, accuracy: 75 } },
       { id: "k8s-6", title: "Làm 22 lab trong thời gian mục tiêu", desc: "Lab mô phỏng đề thật: tự làm trên cluster, bấm giờ, rồi mới mở lời giải. Tự đánh dấu khi mọi lab đều xong trong thời gian mục tiêu.", href: "#/labs", done: { kind: "manual" } },
+      { id: "k8s-12", title: "Nước rút CKAD với CKAD Study Guide", desc: "Vòng ôn thứ hai trước khi thi thử, 6 tuần, bám sách luyện thi CKAD của Muschko: ưu tiên mục “Những điểm cốt yếu cho kỳ thi”, bấm giờ bài tập mẫu cuối chương, tuần cuối soát 5 domain bằng Phụ lục B.", href: "#/roadmap/ckadbook", done: { kind: "track", id: "ckadbook" } },
       { id: "k8s-7", title: "Thi thử đạt ≥ 80 %", desc: "Điểm đậu CKAD là 66 %, nhưng phòng thi thật chậm hơn — nhắm 80 % ở thi thử để có biên an toàn. Xem điểm theo domain để biết ôn gì.", href: "#/exam", done: { kind: "exam", bestPct: 80 } },
       { id: "k8s-8", title: "Đọc sâu: Kubernetes in Action", desc: "Sau CKAD, đọc cuốn của Lukša (ấn bản 2, 18 chương) để hiểu cơ chế bên dưới những lệnh đã thuộc. 9 tuần, mỗi mục có mục tiêu / bẫy / tự kiểm tra.", href: "#/roadmap/k8sbook", done: { kind: "track", id: "k8sbook" } },
       { id: "k8s-9", title: "Giáo trình CKA — 10 tuần", desc: "Góc nhìn admin: kubeadm, etcd, upgrade, troubleshooting (30 % đề). Khoảng nửa kiến thức trùng CKAD nên đi nhanh hơn ở tuần 4–7.", href: "#/roadmap/cka", done: { kind: "track", id: "cka" } },
@@ -663,7 +664,7 @@ export const trackGuides = {
     rhythm: "Mỗi tuần 5–6 bài: đọc bài (15 phút) → gõ lại lệnh/YAML trên cluster (30 phút) → làm “Thực hành cuối tuần” → tick khi đạt “Hoàn thành khi”. Tuần 8–10 chuyển sang luyện đề và thi thử.",
     before: ["Cluster chạy được (minikube/kind/Killercoda) và alias `k=kubectl`, biến `$do`, `$now` đã đặt.", "Đọc xong tài liệu Kiến thức nền tảng.", "Bật flashcards từ tuần 2, 10 phút mỗi ngày."],
     during: ["Chỉ tick khi làm lại được không nhìn tài liệu — không tick vì đã đọc.", "Gặp khái niệm lạ thì bấm chip 📖 để đọc chương sách tương ứng, rồi quay lại.", "Cuối tuần làm phần Thực hành và tự kiểm bằng “Hoàn thành khi”."],
-    after: ["Làm 22 lab trong thời gian mục tiêu; thi thử tới khi ổn định ≥ 80 %.", "Đăng ký thi; ngày thi đọc thẻ “Trước giờ thi” CKAD ở Thực hành nhanh.", "Sau khi đậu: đọc Kubernetes in Action để hiểu cơ chế, rồi sang CKA."],
+    after: ["Chạy track CKAD Study Guide 6 tuần làm vòng ôn thứ hai.", "Làm 22 lab trong thời gian mục tiêu; thi thử tới khi ổn định ≥ 80 %.", "Đăng ký thi; ngày thi đọc thẻ “Trước giờ thi” CKAD ở Thực hành nhanh.", "Sau khi đậu: đọc Kubernetes in Action để hiểu cơ chế, rồi sang CKA."],
   },
   cka: {
     rhythm: "10 tuần, mỗi tuần 5–6 bài. Tuần 1–3 và 8 là trọng tâm (kiến trúc, kubeadm, etcd, troubleshooting); tuần 4–7 trùng CKAD khoảng nửa nên đi nhanh; tuần 9–10 luyện đề.",
@@ -682,6 +683,12 @@ export const trackGuides = {
     before: ["Biết terminal Linux và Docker; không cần biết Kubernetes.", "Có cluster để chạy ví dụ của sách (kind là đủ).", "Nếu đang luyện CKAD: dùng chip 📖 từ tuần giáo trình để đọc đúng chương, không đọc tuần tự."],
     during: ["Đọc phần được chỉ, không đọc cả chương nếu mục không yêu cầu.", "Trả lời câu tự kiểm tra bằng lời trước khi tick.", "Ghi lại bẫy bạn từng gặp ở công ty khớp với bẫy trong mục."],
     after: ["Quay lại giáo trình chứng chỉ với hiểu biết cơ chế — tốc độ làm lab sẽ tăng.", "Đọc Kubernetes: Up and Running nếu muốn góc nhìn vận hành của Google.", "Sang CKA."],
+  },
+  ckadbook: {
+    rhythm: "6 tuần, 4 mục mỗi tuần bám 23 chương sách luyện thi CKAD: mỗi mục ưu tiên phần “Những điểm cốt yếu cho kỳ thi” rồi làm “Bài tập mẫu” cuối chương có bấm giờ; đáp án ở Phụ lục A, bảng ánh xạ đề cương ở Phụ lục B.",
+    before: ["Đã hoàn thành lộ trình CKAD — track này ôn và bấm giờ, không dạy từ đầu.", "Cluster sẵn sàng (minikube/kind) có Ingress controller và CNI hỗ trợ NetworkPolicy cho tuần 6.", "Docker hoặc Podman để làm bài tập chương 4 (build image)."],
+    during: ["Làm bài tập mẫu TRƯỚC khi đọc lời giải ở Phụ lục A.", "Bấm giờ mỗi bài; ghi lại bài nào vượt thời gian để làm lại ở tuần 6.", "Đối chiếu “Những điểm cốt yếu cho kỳ thi” với tuần tương ứng của giáo trình CKAD."],
+    after: ["Thi thử tới khi ổn định ≥ 80 %; đọc thẻ “Trước giờ thi” CKAD.", "Đăng ký thi trong 2 tuần sau khi xong track — để kiến thức còn nóng."],
   },
   ckabook: {
     rhythm: "6 tuần, 4 mục mỗi tuần bám 22 chương sách luyện thi: mỗi mục ưu tiên phần “Trọng tâm cho kỳ thi” rồi làm “Bài tập mẫu” cuối chương có bấm giờ; đáp án ở Phụ lục A.",
@@ -900,6 +907,10 @@ export const groupGuides = {
   "Kubernetes in Action (Lukša, Manning)": {
     howToRead: "Sách nền đọc tuyến tính; theo track “Kubernetes in Action” 9 tuần, hoặc đọc đúng chương mà chip 📖 trong tuần giáo trình CKAD/CKA/CKS trỏ tới. Mỗi chương có ví dụ chạy được trên kind — chạy, đừng chỉ đọc.",
     pace: "Một chương 40–60 phút; 2 chương mỗi tuần.",
+  },
+  "CKAD Study Guide (Muschko, O'Reilly)": {
+    howToRead: "Sách luyện thi bám curriculum CKAD: đọc SAU giáo trình CKAD làm vòng ôn thứ hai, hoặc đọc đúng chương mà chip 📖 trong tuần giáo trình trỏ tới. Mỗi chương ưu tiên mục “Những điểm cốt yếu cho kỳ thi” rồi làm “Bài tập mẫu” có bấm giờ; đáp án ở Phụ lục A — đọc sau khi tự làm. Phụ lục B ánh xạ từng mục tiêu đề tới chương.",
+    pace: "4 chương mỗi tuần trong 6 tuần theo track “CKAD Study Guide”.",
   },
   "CKA Study Guide (Muschko, O'Reilly)": {
     howToRead: "Sách luyện thi bám curriculum CKA: đọc SAU giáo trình CKA làm vòng ôn thứ hai. Mỗi chương ưu tiên mục “Trọng tâm cho kỳ thi” rồi làm “Bài tập mẫu” có bấm giờ; đáp án ở Phụ lục A — đọc sau khi tự làm.",

@@ -1,5 +1,6 @@
 // Lộ trình học nhiều track (3 chứng chỉ Kubernetes, đọc sách Kubernetes in
-// Action, đọc sách CKA Study Guide, đọc sách Kubernetes: Up and Running, lập
+// Action, đọc sách CKAD Study Guide, đọc sách CKA Study Guide, đọc sách
+// Kubernetes: Up and Running, lập
 // trình hệ thống, đọc sách Spring Security in Action, đọc sách Modern
 // Concurrency in Java, đọc sách Designing Data-Intensive Applications,
 // đọc sách PostgreSQL 14 Internals, đọc
@@ -16,6 +17,7 @@
 //   kubernetes/roadmap-cka-part{1,2,3}.js   (Tuần 1–3 / 4–6 / 7–10) — 55 bài
 //   kubernetes/roadmap-cks-part{1,2}.js     (Tuần 1–4 / 5–10)       — 44 bài
 //   kubernetes/roadmap-kia-part{1,2}.js     (Tuần 1–5 / 6–9)        — 30 mục  (Kubernetes in Action)
+//   kubernetes/roadmap-ckadbook.js          (Tuần 1–6)              — 24 mục  (CKAD Study Guide)
 //   kubernetes/roadmap-ckabook.js           (Tuần 1–6)              — 24 mục  (CKA Study Guide)
 //   kubernetes/roadmap-kuar-part{1,2}.js    (Tuần 1–5 / 6–9)        — 36 mục  (Kubernetes: Up and Running)
 //   sysprog/roadmap-part{1,2}.js            (Tuần 1–5 / 6–10)       — 50 mục
@@ -37,8 +39,8 @@
 //
 // Lĩnh vực senior-java (4 track SJ1–SJ4) có tổng 276 mục lộ trình.
 //
-// LƯU Ý: id tuần (w1, cka-w1, sp-w1, kb-w1, cb-w1, ku-w1, ss-w1, mc-w1, dd-w1, pg-w1, mj-w1, kf-w1, sh-w1, wg-w1, uh-w1, jc-w1, oc-w1, jp-w1, ej-w1, sj-gd1-w1, fs-gd0-w1…) và id
-// mục (w1-1, cka-w1-1, sp-w1-1, kb-w1-1, cb-w1-1, ku-w1-1, ss-w1-1, mc-w1-1, dd-w1-1, pg-w1-1, mj-w1-1, kf-w1-1, sh-w1-1, wg-w1-1, uh-w1-1, jc-w1-1, oc-w1-1, jp-w1-1, ej-w1-1, sj-gd1-w1-1, fs-gd0-w1-1…) là khóa lưu
+// LƯU Ý: id tuần (w1, cka-w1, sp-w1, kb-w1, cd-w1, cb-w1, ku-w1, ss-w1, mc-w1, dd-w1, pg-w1, mj-w1, kf-w1, sh-w1, wg-w1, uh-w1, jc-w1, oc-w1, jp-w1, ej-w1, sj-gd1-w1, fs-gd0-w1…) và id
+// mục (w1-1, cka-w1-1, sp-w1-1, kb-w1-1, cd-w1-1, cb-w1-1, ku-w1-1, ss-w1-1, mc-w1-1, dd-w1-1, pg-w1-1, mj-w1-1, kf-w1-1, sh-w1-1, wg-w1-1, uh-w1-1, jc-w1-1, oc-w1-1, jp-w1-1, ej-w1-1, sj-gd1-w1-1, fs-gd0-w1-1…) là khóa lưu
 // tiến độ trong localStorage — không được đổi.
 
 import { weeksPart1 } from "./kubernetes/roadmap-ckad-part1.js";
@@ -53,6 +55,7 @@ import { sysprogWeeksPart1 } from "./sysprog/roadmap-part1.js";
 import { sysprogWeeksPart2 } from "./sysprog/roadmap-part2.js";
 import { k8sbookWeeksPart1 } from "./kubernetes/roadmap-kia-part1.js";
 import { k8sbookWeeksPart2 } from "./kubernetes/roadmap-kia-part2.js";
+import { ckadbookWeeks } from "./kubernetes/roadmap-ckadbook.js";
 import { ckabookWeeks } from "./kubernetes/roadmap-ckabook.js";
 import { kuarWeeksPart1 } from "./kubernetes/roadmap-kuar-part1.js";
 import { kuarWeeksPart2 } from "./kubernetes/roadmap-kuar-part2.js";
@@ -153,6 +156,17 @@ export const tracks = [
     desc: "Kế hoạch đọc 9 tuần × 2 chương bám theo bản dịch ấn bản 2 (18 chương): mỗi mục nêu mục tiêu, chỉ đúng mục cần đọc, bẫy thường gặp và câu tự kiểm tra. Bổ trợ chiều sâu cho ba giáo trình chứng chỉ.",
     prereq: "Yêu cầu: biết dùng terminal Linux và Docker cơ bản. Không cần biết Kubernetes trước.",
     weeks: [...k8sbookWeeksPart1, ...k8sbookWeeksPart2],
+  },
+  {
+    id: "ckadbook",
+    field: "kubernetes",
+    label: "CKAD Study Guide",
+    icon: "📗",
+    name: "Nước rút CKAD với CKAD Study Guide (Muschko)",
+    durationWeeks: 6,
+    desc: "Vòng ôn thứ hai, chạy SAU giáo trình CKAD: 6 tuần bám 23 chương sách luyện thi của O'Reilly, mỗi mục ưu tiên phần 'Những điểm cốt yếu cho kỳ thi' và giao bài tập mẫu cuối chương để bấm giờ; tuần cuối dùng Phụ lục B soát lại 5 domain đề.",
+    prereq: "Khuyến nghị: đã hoàn thành lộ trình CKAD. Track này ôn lại và bấm giờ, không dạy từ đầu.",
+    weeks: ckadbookWeeks,
   },
   {
     id: "ckabook",
