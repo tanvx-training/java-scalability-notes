@@ -15,7 +15,7 @@ import { goTo } from "../lib/search.js";
 import { renderMermaidBlocks } from "../lib/mermaid.js";
 import { PROGRAMS, getProgram } from "../data/practice/index.js";
 import {
-  RESERVED_SEGMENTS, findSession, findMock, orderedSessions, isPublished, isDone, doneCount, nextSession, hasExam, skillAreaLabel,
+  RESERVED_SEGMENTS, findSession, findMock, orderedSessions, isPublished, isDone, doneTarget, restoreHint, baseRestoreFor, doneCount, nextSession, hasExam, skillAreaLabel,
   stageProgress, domainCoverage, projectPieces, reviewFor, weeksLeft, practiceState, sessionKey, taskKey,
   neighbors, missingRequires, practiceData, workBlockTitle, startStepTitle, hasPracticeBlock, bookDiffRows, isDissect, setDone, setTask, setNote, skillIndex, parseMockResult, addMockResult,
 } from "../lib/practice.js";
@@ -61,6 +61,13 @@ const labCmd = (program, key, values = {}) => {
   return typeof tpl === "string" && tpl ? fill(tpl, values) : null;
 };
 const cmd = (text) => codeNode({ lang: "bash", text });
+const BASE_RESTORE_TEXT = "Đưa lab về trạng thái gốc của chương trình (dùng chung VM, trạng thái lab hiện tại bị ghi đè):";
+// Lệnh restore về trạng thái gốc của chương trình (env.base); null nếu không có.
+const baseRestoreCmd = (program, session) => {
+  const b = baseRestoreFor(program, session);
+  const bp = b ? getProgram(b.program) : null;
+  return bp ? labCmd(bp, "restore", { session: b.session }) : null;
+};
 const indexOfSession = (program, id) => orderedSessions(program).findIndex((s) => s.id === id);
 const stageOf = (program, session) => (program.stages || []).find((st) => st.id === session.stage) || null;
 const domainOf = (program, session) =>
@@ -166,10 +173,29 @@ function todayBlock(program, state, next) {
   }
 
   const { prev } = prevOf(program, next.id);
-  const step1 = [labCmd(program, "up"), labCmd(program, "begin", { session: next.id })].filter(Boolean).map(cmd);
-  const restore = prev ? labCmd(program, "restore", { session: prev.id }) : null;
-  const note = restore ? h("p", { class: "muted small mt-2 mb0" },
-    "Nếu lệch trạng thái, đưa lab về cuối buổi trước:", cmd(restore)) : null;
+  const borrowed = next.kind === "borrow" && next.borrow ? getProgram(next.borrow.program) : null;
+  const lab = borrowed || program;
+  const labSession = borrowed ? next.borrow.session : next.id;
+  const baseCmd = baseRestoreCmd(program, next);
+  const step1 = [
+    baseCmd ? h("div", {}, h("p", { class: "muted small mt0" }, BASE_RESTORE_TEXT), cmd(baseCmd)) : null,
+    ...[labCmd(lab, "up"), labCmd(lab, "begin", { session: labSession })].filter(Boolean).map(cmd),
+  ].filter(Boolean);
+  let restore = null;
+  let noteText = "Nếu lệch trạng thái, đưa lab về cuối buổi trước:";
+  if (borrowed) {
+    const hint = restoreHint(program, next, borrowed);
+    if (hint) {
+      restore = labCmd(borrowed, "restore", { session: hint.session });
+      noteText = `Bạn đã bỏ qua vài buổi của ${borrowed.label}. Lệnh này đưa lab tới cuối buổi ngay trước, đi qua mốc snapshot:`;
+    } else {
+      const sp = prevOf(borrowed, next.borrow.session).prev;
+      restore = sp ? labCmd(borrowed, "restore", { session: sp.id }) : null;
+    }
+  } else {
+    restore = prev ? labCmd(program, "restore", { session: prev.id }) : null;
+  }
+  const note = restore ? h("p", { class: "muted small mt-2 mb0" }, noteText, cmd(restore)) : null;
 
   const rf = reviewFor(program, next.id);
   const savedNote = prev ? state.notes[sessionKey(program.id, prev.id)] : null;
@@ -227,9 +253,11 @@ function stagesBlock(program, state, next) {
       const s = findSession(program, id);
       if (!s) return null;
       const ok = isDone(program, id, state.done);
+      const src = s.kind === "borrow" && s.borrow ? getProgram(s.borrow.program) : null;
       return h("li", {},
         h("span", { class: ok ? "text-green" : "faint" }, ok ? "✓" : "○"), " ",
         h("a", { href: `#/practice/${program.id}/${id}` }, `${indexOfSession(program, id) + 1}. ${s.title}`),
+        src ? h("span", { class: "badge ml-2" }, src.label) : null,
         isPublished(s) ? null : h("span", { class: "badge ml-2" }, "chưa có nội dung"));
     }));
     const det = h("details", { class: "pr-stage" },
@@ -357,6 +385,11 @@ function renderSession(root, program, session) {
     return;
   }
 
+  if (session.kind === "borrow" && session.borrow && getProgram(session.borrow.program)) {
+    renderBorrowed(root, program, session, idx);
+    return;
+  }
+
   if (session.kind === "mock") {
     // Buổi mock là trang mỏng: dẫn sang danh sách đề, không có khối bài học.
     add(stateBlock("📥 Trạng thái đầu vào", session.stateIn), stateBlock("📤 Trạng thái đầu ra", session.stateOut));
@@ -381,6 +414,8 @@ function renderSession(root, program, session) {
       return h("li", {}, h("a", ext ? { href: r.href, target: "_blank", rel: "noopener" } : { href: r.href }, r.label, ext ? " ↗" : ""));
     }))));
   }
+  const baseCmd = baseRestoreCmd(program, session);
+  if (baseCmd) page.append(block("🔁 Đưa lab về trạng thái gốc", h("p", { class: "muted mt0" }, BASE_RESTORE_TEXT), cmd(baseCmd)));
   add(stateBlock("📥 Trạng thái đầu vào", session.stateIn));
   page.append(tasksBlock(program, session, state));
   page.append(hintsBlock(session));
@@ -390,6 +425,38 @@ function renderSession(root, program, session) {
   }
   page.append(outcomeBlock(program, session));
   page.append(finishBlock(program, session, state));
+  page.append(sessionNav(program, session));
+  pushRecentSession(program, session, idx);
+  root.append(page);
+}
+
+// Buổi mượn: trang mỏng, dẫn sang buổi đầy đủ của chương trình nguồn; tiến độ dùng chung khoá với nguồn.
+function renderBorrowed(root, program, session, idx) {
+  const source = getProgram(session.borrow.program);
+  const page = h("div", { class: "page pr-page" }, sessionHead(program, session, idx));
+  if (session.why) page.append(block(`🎯 Góc ${program.label}`, md(session.why)));
+  const hint = restoreHint(program, session, source);
+  const hintCmd = hint ? labCmd(source, "restore", { session: hint.session }) : null;
+  if (hintCmd) {
+    page.append(block("🔁 Trước buổi này",
+      h("p", { class: "muted mt0" }, `Bạn đã bỏ qua vài buổi của ${source.label}. Lệnh này đưa lab tới cuối buổi ngay trước, đi qua mốc snapshot:`),
+      cmd(hintCmd)));
+  }
+  page.append(h("p", {}, h("a", { class: "btn btn-primary", href: `#/practice/${source.id}/${session.borrow.session}` }, `Mở buổi đầy đủ bên ${source.label} →`)));
+
+  const t = doneTarget(program, session);
+  const doneBtn = h("button", { class: "btn" });
+  const paint = () => {
+    const on = isDone(program, session.id, practiceState().done);
+    doneBtn.textContent = on ? "✓ Đã hoàn thành (bấm để bỏ)" : "Đánh dấu hoàn thành";
+    doneBtn.className = on ? "btn" : "btn btn-primary";
+  };
+  doneBtn.addEventListener("click", () => {
+    setDone(t.programId, t.sessionId, !isDone(program, session.id, practiceState().done));
+    paint();
+  });
+  paint();
+  page.append(h("div", { class: "mb-4" }, doneBtn));
   page.append(sessionNav(program, session));
   pushRecentSession(program, session, idx);
   root.append(page);
@@ -483,7 +550,8 @@ function finishBlock(program, session, state) {
   };
   doneBtn.addEventListener("click", () => {
     const on = !isDone(program, session.id, practiceState().done);
-    setDone(program.id, session.id, on);
+    const t = doneTarget(program, session);
+    setDone(t.programId, t.sessionId, on);
     if (on) {
       const miss = missingRequires(program, session.id, practiceState().done);
       if (miss.length) toast(`Bạn còn thiếu buổi tiên quyết: ${miss.map((id) => (findSession(program, id) || {}).title || id).join("; ")}`, "info", 5000);
