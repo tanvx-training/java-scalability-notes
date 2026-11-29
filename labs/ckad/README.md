@@ -115,3 +115,11 @@ Thời gian `restore ckad d03` 11:58 đo lúc tải Mac 4–6 (một dự án kh
 | 1477 / 1478 | 1178 / 776 | 1247 / 707 |
 
 Đĩa: `cka-cp` 8.3G/19G, `cka-w1` 6.7G/14G, `cka-w2` 6.2G/14G.
+
+## Phần Python dùng chung của `facts.sh` (đợt 3, Task 2)
+
+`labs/ckad/common/prelude.py` giữ các hàm trước đây chép ở từng `facts.sh`: `run`, `js`, `k`, `kj`, `say`, `first`, `cpu_m`, `UNITS`, `mem_b`, `cmdline`, `by_name`, `ts`, `load_yaml` (bản có dự phòng khi thiếu PyYAML). Mỗi `facts.sh` (và `base-facts.sh`) có đúng một dòng `#@prelude` ngay sau dòng `import`; `ckad_facts <tệp>` (`labs/ckad/common/facts.sh`, nạp bằng `.` trên Mac) thay dòng đó bằng `prelude.py`. Thiếu hay trùng dòng đó thì báo ra stderr và trả mã 2; các `verify.sh`/`check.sh` ghép vào biến trước rồi mới gửi (`src="$(ckad_facts …)" || exit 2`), nên lỗi ghép không biến thành chấm trên dữ kiện rỗng. Hàm riêng của buổi (`cond`, `get`, `small`, `dd_bytes`...) ở lại trong từng tệp; `labs/tests/run.sh` kiểm không tệp nào định nghĩa lại hàm của prelude.
+
+Chênh lệch giữa các bản chép cũ (giữ bản rộng hơn): `run`/`k` nhận `stdin=` (d02, d04) cho mọi tệp; `base-facts.sh` trước đây có `run` trả hai giá trị và `kj` với `--request-timeout=10s`, nay dùng bản chung (ba giá trị, 15s).
+
+Selftest d01–d04 sau khi chuyển sang prelude: chưa đo (xem báo cáo Task 2).

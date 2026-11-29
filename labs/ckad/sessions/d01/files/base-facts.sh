@@ -8,24 +8,14 @@
 # Chạy trên cka-cp bằng user ubuntu (kubectl, helm, python3). Chỉ đọc; mỗi lệnh có timeout.
 python3 - <<'PY'
 import json, subprocess
+#@prelude
 NODES = ("cka-cp", "cka-w1", "cka-w2")
 CRDS = ("shopfeatures.shop.example.com", "certificates.cert-manager.io", "certificaterequests.cert-manager.io",
         "issuers.cert-manager.io", "clusterissuers.cert-manager.io", "orders.acme.cert-manager.io",
         "challenges.acme.cert-manager.io")
 
-def run(*args, timeout=30):
-    try:
-        p = subprocess.run(args, capture_output=True, timeout=timeout)
-        return p.returncode, p.stdout.decode(errors="replace")
-    except Exception:
-        return 99, ""
-def js(rc, out):
-    try: return json.loads(out) if rc == 0 else None
-    except Exception: return None
-def kj(*a): return js(*run("kubectl", "--request-timeout=10s", *a, "-o", "json"))
 def cond(o, t):
     return next((c.get("status") for c in (o.get("status") or {}).get("conditions") or [] if c.get("type") == t), None)
-def say(key, bad): print(f"{key}=" + ("; ".join(bad)[:170] or "đạt"))
 
 # BASE_NODES
 bad = []
@@ -44,7 +34,7 @@ say("BASE_NODES", bad)
 
 # BASE_SHOP
 bad = []
-rc, out = run("helm", "list", "-n", "shop", "-o", "json")
+rc, out, _ = run("helm", "list", "-n", "shop", "-o", "json")
 rel = next((r for r in js(rc, out) or [] if r.get("name") == "shop"), None)
 if rel is None: bad.append("chưa có release shop")
 elif rel.get("status") != "deployed": bad.append(f"release shop {rel.get('status')}")

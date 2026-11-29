@@ -8,6 +8,7 @@
 # journalctl). Chỉ đọc: ngoài vài `kubectl exec` đọc env/tệp và một TokenReview (không lưu gì); mỗi lệnh có timeout.
 python3 - "$HOME" <<'PY'
 import base64, datetime, json, os, re, subprocess, sys
+#@prelude
 home = sys.argv[1]
 IMG = "localhost/shop/hello:1.1"
 NODES = ("cka-cp", "cka-w1", "cka-w2")
@@ -17,48 +18,12 @@ UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 EVICTED = "Evicted"
 EMPTYDIR_MSG = re.compile(r'Usage of EmptyDir volume "([^"]+)" exceeds the limit "([^"]+)"')
 
-def run(*args, timeout=30, stdin=None):
-    try:
-        p = subprocess.run(args, capture_output=True, timeout=timeout, input=stdin)
-        return p.returncode, p.stdout.decode(errors="replace").strip(), p.stderr.decode(errors="replace").strip()
-    except Exception as e:
-        return 99, "", str(e)
-def js(rc, out):
-    try: return json.loads(out) if rc == 0 else None
-    except Exception: return None
-def k(*a, timeout=30, stdin=None): return run("kubectl", "--request-timeout=15s", *a, timeout=timeout, stdin=stdin)
-def kj(*a): return js(*k(*a, "-o", "json")[:2])
-def say(key, bad): print(f"{key}=" + ("; ".join(bad)[:170] or "đạt"))
-def first(s): return (s.splitlines() or [""])[0][:70]
-def cpu_m(q):
-    q = str(q or "")
-    try: return float(q[:-1]) if q.endswith("m") else float(q) * 1000
-    except ValueError: return None
-UNITS = {"Ki": 2**10, "Mi": 2**20, "Gi": 2**30, "K": 10**3, "M": 10**6, "G": 10**9, "": 1}
-def mem_b(q):
-    m = re.fullmatch(r"([0-9.]+)(Ki|Mi|Gi|K|M|G|)", str(q or ""))
-    return float(m.group(1)) * UNITS[m.group(2)] if m else None
-def load_yaml(path):
-    try:
-        import yaml
-        docs = [d for d in yaml.safe_load_all(open(path)) if d]
-    except ImportError:
-        rc, out, err = k("create", "--dry-run=client", "-o", "json", "-f", path)
-        docs = [js(rc, out)] if js(rc, out) else []
-    out = []
-    for d in docs:
-        out += d.get("items", []) if d.get("kind") == "List" else [d]
-    return out
 # Cỡ của busybox dd (bs=, count=): số nguyên + hậu tố tuỳ chọn của busybox: c=1, w=2, b=512, k/K=1024, kB=1000, M=2^20,
 # MB=10^6, G=2^30, GB=10^9. Chữ thường m, g, KiB... busybox từ chối nên không nhận.
 DD_SUF = {"": 1, "c": 1, "w": 2, "b": 512, "k": 1024, "K": 1024, "kB": 1000, "M": 2**20, "MB": 10**6, "G": 2**30, "GB": 10**9}
 def dd_bytes(m):
     mm = re.fullmatch(r"([0-9]+)([A-Za-z]*)", m.group(1)) if m else None
     return int(mm.group(1)) * DD_SUF[mm.group(2)] if mm and mm.group(2) in DD_SUF else None
-def by_name(lst, n): return next((c for c in lst or [] if c.get("name") == n), None)
-def ts(s):
-    try: return datetime.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
-    except Exception: return None
 NOW = datetime.datetime.now(datetime.timezone.utc).timestamp()
 
 pod = kj("-n", "ckad", "get", "pod", "hello-info")

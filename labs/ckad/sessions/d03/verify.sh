@@ -9,11 +9,14 @@
 # trên Mac (bash 3.2).
 # Sau khi VM khởi động lại: chờ như s26 (s26/files/wait.sh, 420 giây), cộng facts.sh (~12 lệnh kubectl, ba lệnh journalctl qua
 # ssh, mỗi lệnh tối đa 30–40 giây) và base-facts.sh: chậm nhất ~16 phút.
+. "$LAB_ROOT/ckad/common/facts.sh"
 cp="$LAB_CP"
 echo "  (chờ apiserver và shop, nếu đang khởi động: tối đa ~16 phút)"
 vm "$cp" "$(cat "$LAB_ROOT/cka/sessions/s26/files/wait.sh")" >/dev/null 2>&1 || true
-facts="$(vm "$cp" "$(cat "$SESSION_DIR/files/facts.sh")" 2>/dev/null)"
-base="$(vm "$cp" "$(cat "$SESSION_DIR/../d01/files/base-facts.sh")" 2>/dev/null)"
+src_facts="$(ckad_facts "$SESSION_DIR/files/facts.sh")" || exit 2
+facts="$(vm "$cp" "$src_facts" 2>/dev/null)"
+src_base="$(ckad_facts "$SESSION_DIR/../d01/files/base-facts.sh")" || exit 2
+base="$(vm "$cp" "$src_base" 2>/dev/null)"
 fact() { printf '%s\n' "$facts" "$base" | sed -n "s/^$1=//p" | head -n1; }
 # Dòng cuối gom PICK và ba khoá gốc: đỏ trên đầu vào (chưa có answers.env), đỏ cả khi buổi làm hỏng shop, node hay CRD.
 pick_base_row() {

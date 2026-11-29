@@ -1149,6 +1149,36 @@ sess_case; MP_SNAPS="$SNAPS_A1"; STRAY_COUNT="$WORK/stray"; rm -f "$STRAY_COUNT"
 [ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" "$NOMUT"; b=$?; trace_is ""; c=$?
 check "gốc in thêm rác ra stdout: base_milestone không phải tên hợp lệ, từ chối" $((a+b+c))
 
+# ---- CKAD: ghép prelude.py vào facts.sh (ckad_facts) ----
+CKAD_COMMON="$LABS/ckad/common"
+. "$CKAD_COMMON/facts.sh"
+PRE_NAMES="$(sed -n 's/^def \([A-Za-z_0-9]*\)(.*/\1/p' "$CKAD_COMMON/prelude.py")"
+for f in "$LABS"/ckad/sessions/*/files/*facts.sh; do
+  rel="${f#$LABS/}"
+  RC=0; ckad_facts "$f" >"$WORK/merged" 2>"$WORK/merr" || RC=$?
+  [ "$RC" -eq 0 ]; a=$?
+  # phần thân Python: giữa <<'PY' và dòng PY, phải là Python hợp lệ
+  sed -n "/<<'PY'/,/^PY\$/p" "$WORK/merged" | sed '1d;$d' >"$WORK/body.py"
+  [ -s "$WORK/body.py" ]; b=$?
+  python3 -c 'import ast,sys; ast.parse(sys.stdin.read())' <"$WORK/body.py" 2>/dev/null; c=$?
+  ! grep -q '^#@prelude' "$WORK/merged"; d=$?
+  check "ckad_facts $rel: ghép xong, Python hợp lệ" $((a+b+c+d))
+  dup=""
+  for n in $PRE_NAMES; do grep -q "^def $n(" "$f" && dup="$dup $n"; done
+  [ -z "$dup" ]; check "$rel: không định nghĩa lại hàm của prelude${dup:+ ($dup )}" $?
+done
+printf 'python3 - <<'"'"'PY'"'"'\nprint(1)\nPY\n' >"$WORK/nomark.sh"
+RC=0; ckad_facts "$WORK/nomark.sh" >"$WORK/o" 2>"$WORK/e" || RC=$?
+[ "$RC" -eq 2 ]; a=$?; [ ! -s "$WORK/o" ]; b=$?; [ -s "$WORK/e" ]; c=$?
+check "ckad_facts: thiếu #@prelude -> mã 2, lỗi ra stderr, stdout rỗng" $((a+b+c))
+printf '#@prelude\n#@prelude\n' >"$WORK/two.sh"
+RC=0; ckad_facts "$WORK/two.sh" >"$WORK/o" 2>"$WORK/e" || RC=$?
+[ "$RC" -eq 2 ]; check "ckad_facts: hai dòng #@prelude -> mã 2" $?
+RC=0; ckad_facts "$WORK/khong-co.sh" >"$WORK/o" 2>"$WORK/e" || RC=$?
+[ "$RC" -eq 2 ]; check "ckad_facts: tệp không tồn tại -> mã 2" $?
+# người gửi: mọi verify.sh/check.sh gửi facts qua ckad_facts, không còn cat trực tiếp
+! grep -n 'cat ".*facts\.sh"' "$LABS"/ckad/sessions/*/*.sh >"$WORK/o" 2>&1; check "verify/check của CKAD không còn gửi facts.sh bằng cat" $?
+
 echo "---"
 echo "$((CASES-FAILS))/$CASES ca đạt"
 [ "$FAILS" -eq 0 ]

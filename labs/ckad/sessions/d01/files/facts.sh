@@ -5,32 +5,12 @@
 # (podman image mount trong podman unshare để tìm javac, rồi unmount); mỗi lệnh có timeout.
 python3 - "$HOME" <<'PY'
 import json, os, re, subprocess, sys, tarfile
+#@prelude
 home = sys.argv[1]
 IMG = "localhost/shop/hello"
 WORKERS = ("cka-w1", "cka-w2")
 REASON = "ErrImageNeverPull"
 
-def run(*args, timeout=30):
-    try:
-        p = subprocess.run(args, capture_output=True, timeout=timeout)
-        return p.returncode, p.stdout.decode(errors="replace").strip(), p.stderr.decode(errors="replace").strip()
-    except Exception as e:
-        return 99, "", str(e)
-def js(rc, out):
-    try: return json.loads(out) if rc == 0 else None
-    except Exception: return None
-def k(*a, timeout=30): return run("kubectl", "--request-timeout=15s", *a, timeout=timeout)
-def kj(*a): return js(*k(*a, "-o", "json")[:2])
-def say(key, bad): print(f"{key}=" + ("; ".join(bad)[:170] or "đạt"))
-def first(s): return (s.splitlines() or [""])[0][:70]
-def cpu_m(q):
-    q = str(q or "")
-    try: return float(q[:-1]) if q.endswith("m") else float(q) * 1000
-    except ValueError: return None
-UNITS = {"Ki": 2**10, "Mi": 2**20, "Gi": 2**30, "K": 10**3, "M": 10**6, "G": 10**9, "": 1}
-def mem_b(q):
-    m = re.fullmatch(r"([0-9.]+)(Ki|Mi|Gi|K|M|G|)", str(q or ""))
-    return float(m.group(1)) * UNITS[m.group(2)] if m else None
 
 # 1. IMAGES: podman có trên cka-cp; :1.0 và :1.1 tồn tại; :1.1 nhỏ hơn :1.0.
 bad = []
