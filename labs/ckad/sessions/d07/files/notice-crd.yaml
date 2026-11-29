@@ -1,0 +1,46 @@
+# CRD Notice của d07 (setup.sh tạo): hai phiên bản cùng schema, conversion None. v1alpha1 còn phục vụ nhưng deprecated
+# (API server gửi deprecationWarning về client trong header Warning của mọi request tới nó); v1 phục vụ và là bản lưu.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: notices.ckad.devprep.io
+spec:
+  group: ckad.devprep.io
+  scope: Namespaced
+  names:
+    plural: notices
+    singular: notice
+    kind: Notice
+    shortNames: [ntc]
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: false
+    deprecated: true
+    deprecationWarning: "ckad.devprep.io/v1alpha1 Notice is deprecated and will be removed in the 2027-01 cluster upgrade; migrate to ckad.devprep.io/v1"
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            required: [message]
+            properties:
+              message: {type: string}
+              audience: {type: string}
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            required: [message]
+            properties:
+              message: {type: string}
+              audience: {type: string}
+    additionalPrinterColumns:
+    - {name: Audience, type: string, jsonPath: .spec.audience}
+    - {name: Message, type: string, jsonPath: .spec.message}

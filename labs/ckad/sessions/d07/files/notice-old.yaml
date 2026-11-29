@@ -1,0 +1,9 @@
+# Notice welcome viết cho bản đầu của CRD (v1alpha1).
+apiVersion: ckad.devprep.io/v1alpha1
+kind: Notice
+metadata:
+  name: welcome
+  namespace: ckad
+spec:
+  audience: developers
+  message: "Chào mừng tới d07"

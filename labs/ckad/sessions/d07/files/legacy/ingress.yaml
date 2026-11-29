@@ -1,0 +1,17 @@
+# legacy-web — Ingress viết cho Kubernetes 1.15 (extensions/v1beta1, chọn controller bằng annotation).
+apiVersion: extensions/v1beta1
+kind: Ingress
+metadata:
+  name: legacy-web
+  namespace: ckad
+  annotations:
+    kubernetes.io/ingress.class: nginx
+spec:
+  rules:
+  - host: legacy.ckad.local
+    http:
+      paths:
+      - path: /
+        backend:
+          serviceName: legacy-web
+          servicePort: 80

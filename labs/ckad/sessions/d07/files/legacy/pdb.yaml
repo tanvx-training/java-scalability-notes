@@ -1,0 +1,11 @@
+# legacy-web — PodDisruptionBudget viết cho Kubernetes 1.20 (policy/v1beta1).
+apiVersion: policy/v1beta1
+kind: PodDisruptionBudget
+metadata:
+  name: legacy-web
+  namespace: ckad
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: legacy-web

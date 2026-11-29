@@ -1,0 +1,13 @@
+# legacy-web — Service (v1 chưa bao giờ đổi).
+apiVersion: v1
+kind: Service
+metadata:
+  name: legacy-web
+  namespace: ckad
+spec:
+  selector:
+    app: legacy-web
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080

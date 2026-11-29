@@ -3,7 +3,7 @@
 Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp này chỉ ghi những gì riêng của chương trình CKAD.
 
 - **Dùng chung VM với CKA.** `ckad` không có VM riêng: nó dùng ba VM `cka-cp`, `cka-w1`, `cka-w2` và image của `cka` (`env.sh` nạp `labs/cka/env.sh`). Trạng thái gốc là cluster CKA sau buổi s42 (`LAB_BASE="cka s42"`, mốc `st8-upgraded`).
-- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`–`d06` đã phát hành; d07–d17 còn là buổi khung, chưa có thư mục.
+- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`–`d07` đã phát hành; d08–d17 còn là buổi khung, chưa có thư mục.
 - **Mốc phải mang tiền tố `ckad-`.** Khi thêm `milestones`, mọi tên snapshot bắt đầu bằng `ckad-` để không đè lên mốc của CKA (`st0-done` … `st9-done`).
 - **Namespace `ckad`.** Mọi buổi CKAD làm trong namespace `ckad` (tạo ở `d01/apply.sh`, nhãn `app.kubernetes.io/part-of=ckad`), không đụng namespace hay release `shop`, NetworkPolicy, PV `postgres`, etcd. Dữ kiện "gốc còn khoẻ" (`BASE_NODES`, `BASE_SHOP`, `BASE_CRDS`) nằm ở `sessions/d01/files/base-facts.sh`; `d01/check.sh` và verify của d01–d04 gọi lại tệp này.
 - **podman chỉ có trên `cka-cp`.** `d01/setup.sh` và `d01/apply.sh` cài nó bằng apt (`files/podman.sh`, chờ khoá dpkg bằng `labs/cka/sessions/s42/files/aptlock.sh`): podman 4.9.3 của Ubuntu 24.04, đo 56–61 giây lần đầu. Mốc `st8-upgraded` của CKA không có podman, nên sau mỗi `restore` chuỗi `apply.sh` cài lại.
@@ -20,6 +20,7 @@ Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp n
 | d05 (`web-blue`, `web-green`, `api-stable`, `api-canary`, hai drill) | `registry.k8s.io/e2e-test-images/agnhost:2.67.0` (`serve-hostname --port 8080`) | registry.k8s.io (image test e2e của Kubernetes), build 2026-11-16; index `sha256:dfdb3dcb0e7e6194b4df12ba3cfdd2ac77ec6260e9f966546ecee7ec2ce0b068`, bản arm64 `sha256:917a7c13f8f26785f08b687115cf8d47aee01600bcbee20ea5566ae4e8c3b4e9`; tag mới nhất lúc đo (2.67.0) | 60.1 MB nén (11 layer), 60.1 MB trong containerd; `crictl pull` 27 giây trên cka-w1 |
 | d06 (`dev-kz-web`, drill 2) | agnhost 2.67.0 như d05 (base Kustomize đặt tag giữ chỗ `set-by-overlay`, overlay đổi bằng `images`) | như d05 | như d05 |
 | d06 (release `ckad-web`, drill 1) | `ghcr.io/stefanprodan/podinfo:6.16.0`, `:6.17.0` (chart `podinfo/podinfo` 6.16.0, 6.17.0; `image.tag` mặc định của mỗi chart) | ghcr.io; repo chart `https://stefanprodan.github.io/podinfo` (thêm ở CKA s37); digest 6.16.0 `sha256:2c88592f2b8f51a9428c8039486fc41abac53c95dbbb884d03bebee0876a6d4d`, 6.17.0 `sha256:fa2f27c1a8561097e5144bfc0853eba6054d743b68b03de4cad4675616ddefb0`; arm64 | 33.6 MB mỗi bản trong containerd; `crictl pull` lần đầu 30–34 giây mỗi image trên mỗi worker |
+| d07 (`legacy-web`, CronJob `legacy-report`) | agnhost 2.67.0 như d05; `busybox:1.37` cho CronJob (`suspend: true`, không chạy Job nào) | như trên | như trên |
 | d01 | `localhost/shop/hello:1.0` (một stage, JDK) | build bằng podman trên `cka-cp` | 370 MB |
 | d01 | `localhost/shop/hello:1.1` (multi-stage, JRE, `USER 10001`) | build trên `cka-cp`, `ctr import` vào `cka-w1`, `cka-w2` | 210 MB; tar oci-archive 73 MB; 76 MB trong containerd |
 
@@ -133,6 +134,40 @@ Image mới: agnhost 2.67.0 (bảng trên). `setup.sh` kéo nó vào containerd 
 | sau `down` + `up`, verify d06 5/5 (1:22, trong cửa sổ khởi động) | 1479 / 1476 | 1254 / 700 | 1538 / 416 |
 
 cka-w2 không xuống dưới 300 MiB available (thấp nhất 416, trong cửa sổ khởi động) nên `setup.sh` không thu nhỏ object của d05. Đĩa cuối buổi: `cka-cp` 8.5G/19G, `cka-w1` 7.2G/14G, `cka-w2` 6.7G/14G.
+
+### d07 — API deprecation, kubectl convert, CRD deprecationWarning
+
+Đo 2026-11-30, Kubernetes 1.37.2 (kubectl client v1.37.2; `stable.txt` lúc đo là v1.37.3). ingress-nginx của CKA s29: controller trên cka-cp, IngressClass `nginx`, Service `ingress-nginx-controller` NodePort http **30080** (https 30443), `externalTrafficPolicy: Cluster`; verify gọi `curl -H 'Host: legacy.ckad.local' http://<InternalIP của cka-w1>:30080/` từ cka-cp và không đụng ingress-nginx hay Ingress `shop`.
+
+- **`kubectl-convert`:** v1.37.2 linux/arm64 từ `https://dl.k8s.io/release/v1.37.2/bin/linux/arm64/kubectl-convert`, sha256 `ace7710e25749a275e742dbdfb0bc510f0c2cdf2d5a207556063c4ecfee561b2` (tệp `.sha256` chính thức), 59 179 170 byte, cài ở `/usr/local/bin` (root, 0755). Lần tải đầu (binary + `.sha256`) 66 giây. `apply.sh` lấy bản theo `kubectl version --client`, luôn tải tệp `.sha256` (64 byte) rồi bỏ qua nếu binary đã có và đúng sha256 (lần hai: 4–5 giây cho cả `apply.sh`). Verify so với bảng sha256 arm64 của v1.37.0–v1.37.3 ghi trong `files/facts.sh` (đo cùng ngày; bản amd64 cũng có trong bảng để báo đúng lý do). v1.38.0 chưa có trên dl.k8s.io lúc đo. Bản amd64 trên VM: `cannot execute binary file: Exec format error`. `kubectl --request-timeout=15s convert` lỗi `flags cannot be placed before plugin name`, nên facts.sh gọi `kubectl convert --help` không qua hàm `k`.
+- **`kubectl convert` trên sáu tệp của `legacy/`** (mỗi tệp một lần, không cờ):
+  - `deployment.yaml` (`extensions/v1beta1`, không selector) → `apps/v1`, có `selector.matchLabels` suy từ nhãn template (defaulting của bản cũ), kèm `revisionHistoryLimit: 2147483647`, `progressDeadlineSeconds: 2147483647`, `maxSurge: 1`, `maxUnavailable: 1`, `replicas: 1`, `status: {}`.
+  - `ingress.yaml` (`extensions/v1beta1`) → `networking.k8s.io/v1`, `backend.service.name`/`port.number: 80`, `pathType: ImplementationSpecific`, annotation `kubernetes.io/ingress.class: nginx` giữ nguyên, `status.loadBalancer: {}`.
+  - `cronjob.yaml` (`batch/v1beta1`) → `batch/v1` cùng các default (`concurrencyPolicy: Allow`, `failedJobsHistoryLimit: 1`, `successfulJobsHistoryLimit: 3`…).
+  - `pdb.yaml` (`policy/v1beta1`) → `policy/v1` (kèm khối `status` số 0).
+  - `service.yaml` (`v1`) → `v1` với default.
+  - `hpa.yaml` (`autoscaling/v2beta2`) → lỗi `error: unable to decode "legacy/hpa.yaml": no kind "HorizontalPodAutoscaler" is registered for version "autoscaling/v2beta2" in scheme "pkg/api/legacyscheme/scheme.go:30"` (mã 1; `--output-version autoscaling/v2` cũng vậy). Phải viết tay; `scaleTargetRef.apiVersion: extensions/v1beta1` không được convert đổi ở bất kỳ tệp nào, và HPA như thế báo `AbleToScale False FailedGetScale … no matches for kind "Deployment" in group "extensions"`.
+  - `kubectl convert -f legacy/` (cả thư mục): chỉ in lỗi của `hpa.yaml`, stdout rỗng, mã 1. Thư mục chép từ macOS bằng `tar` có tệp AppleDouble `._*` làm cả `convert` lẫn `apply -f legacy/` lỗi parse; `setup.sh` chép từng tệp bằng `vm_put`.
+  - Ngoài đề (drill 1): Role `rbac.authorization.k8s.io/v1beta1` → `v1` y nguyên; Ingress `networking.k8s.io/v1beta1` → `v1` với `pathType: ImplementationSpecific`.
+- **Lỗi khi apply bộ cũ:** `kubectl apply -f legacy/` tạo Service `v1` và báo năm dòng `resource mapping not found for name: … no matches for kind "<Kind>" in version "<g/v>"` kèm `ensure CRDs are installed first`. `NOT_SERVED` của lời giải: `autoscaling/v2beta2,batch/v1beta1,extensions/v1beta1,policy/v1beta1` (verify tính lại từ `legacy/` và `kubectl api-versions` lúc chấm).
+- **ingress-nginx dễ dãi hơn đề:** Ingress chỉ có annotation (không `ingressClassName`) vẫn được phục vụ, kèm cảnh báo server `annotation "kubernetes.io/ingress.class" is deprecated, please use 'spec.ingressClassName' instead`; thêm `ingressClassName` bằng `patch` vào Ingress đang có annotation không bị từ chối; `pathType: ImplementationSpecific` với `/` khớp cả `/foo`; backend `port.number: 8080` (targetPort) vẫn trả 200, cổng không có (`8081`, `9999`) trả 503; không có `Host` thì 404. Ngay sau `apply` Ingress mới, curl trả 404 khoảng một giây trước khi controller nạp lại. Verify chấm theo trường của object (`ingressClassName: nginx`, không annotation, `pathType: Prefix`, cổng 80 hay `http`) và gọi HTTP thật.
+- **HPA và `replicas`:** có lần HPA nâng `legacy-web` lên 2 ngay sau khi tạo (`SuccessfulRescale New size: 2`, CPU lúc khởi động vượt 80% của 10m), lần khác giữ 1 (`cpu: 10%/80%`). Tệp còn `replicas: 1` thì `kubectl diff` ra `- replicas: 2 / + replicas: 1` (mã 1). Verify đòi `fixed/` không ghi `spec.replicas`; `scale --replicas=2` trong lúc verify vẫn đạt 6/6 (đo). `kubectl top`: 0–1m CPU, 8–26Mi mỗi Pod.
+- **PDB và `apply`:** `kubectl apply` lần hai luôn in `poddisruptionbudget.policy/legacy-web configured` (patch `selector` không đổi gì: `resourceVersion` giữ nguyên, `diff` 0). Với 1 replica, `minAvailable: 1` cho 0 disruption.
+- **CRD `notices.ckad.devprep.io`:** namespaced, short name `ntc`; `v1alpha1` served, `deprecated: true`, `deprecationWarning` cố định trong `files/notice-crd.yaml`; `v1` served, storage; cùng schema, conversion `None`; `status.storedVersions: ["v1"]` dù Notice được tạo bằng `v1alpha1`. Cảnh báo đi trong header `Warning: 299 - "…"` (đo bằng `-v=8`) ở mọi verb, cả `get`; `--warnings-as-errors` cho `error: 1 warning received`, mã 1. `managedFields` giữ một mục `kubectl-client-side-apply Update` cho mỗi apiVersion đã ghi (`v1alpha1` và `v1`); verify không chấm mục đó, chỉ chấm `last-applied-configuration` ở `v1`. CRD có hai version `storage: false` bị từ chối (`must have exactly one version marked as storage version`).
+- **Đọc qua version khác:** `k get horizontalpodautoscalers.v1.autoscaling legacy-web` trả `autoscaling/v1` với `targetCPUUtilizationPercentage: 80`; viết tắt `hpa.v1.autoscaling` vẫn trả `autoscaling/v2`. `--dry-run=client` bắt `no matches for kind` nhưng bỏ qua trường sai (`port.numbr`), `--dry-run=server` báo `strict decoding error: unknown field …`.
+- **Phép thử qua mặt** (đỏ đúng dòng, đo): `patch` Deployment khác `fixed/` → FIXED; Ingress cổng 8081 → OBJECTS + INGRESS (503); cổng 8080 → OBJECTS (INGRESS vẫn xanh nhờ controller); Ingress đúng như convert in → OBJECTS; HPA chỉ đổi `apiVersion` của object → OBJECTS; `replicas: 1` trong `fixed/` → FIXED; giữ hai default `2147483647` → OBJECTS; Notice chỉ áp `v1alpha1` hay tạo bằng `create` → NOTICE; `NOT_SERVED` thêm `v1` hay thiếu một bản, `DEPRECATION_WARNING` chung chung → hai dòng đáp án; `kubectl-convert` amd64 ở `~/.local/bin` → CONVERT. Đường khác: viết tay cả sáu object (tệp nhiều document, backend bằng tên cổng `http`) và không cài plugin → 5/6, chỉ CONVERT đỏ; plugin arm64 ở `~/.local/bin` thay cho `/usr/local/bin` → CONVERT xanh.
+- **Bộ nhớ:** cka-w2 không xuống dưới 300 MiB available (thấp nhất 398, trong cửa sổ khởi động) nên `setup.sh` không thu nhỏ object của d05. Pod mới: 1–2 Pod agnhost `legacy-web` (requests 10m/16Mi, limits 50m/32Mi); CronJob tạm dừng không tạo Pod.
+
+`free -m` (used/available, MiB), 2026-11-30, một chuỗi: `up` → verify d06 5/5 → `begin ckad d07` → `apply.sh` (bốn lần, kèm phép thử qua mặt, đường khác và hai drill) → `down` + `up`:
+
+| Thời điểm | cka-cp | cka-w1 | cka-w2 |
+|---|---|---|---|
+| trước d07 (6 phút sau `up`, verify d06 5/5) | 1654 / 1301 | 1272 / 682 | 1397 / 557 |
+| giữa buổi (2 Pod `legacy-web`, sau phép thử) | 1560 / 1395 | 1314 / 640 | 1428 / 526 |
+| sau d07 (verify d07 6/6) | 1630 / 1325 | 1330 / 624 | 1447 / 507 |
+| sau `down` + `up`, verify d07 6/6 (1:18, trong cửa sổ khởi động) | 1461 / 1494 | 1253 / 701 | 1557 / 398 |
+
+Đĩa sau d07: `cka-cp` 8.6G/19G, `cka-w1` 7.2G/14G, `cka-w2` 6.7G/14G; đĩa Mac còn 20 GiB.
 
 ## Nghiệm thu đợt 2 (2026-11-29)
 

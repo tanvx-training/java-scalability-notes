@@ -1,0 +1,21 @@
+# legacy-report — CronJob viết cho Kubernetes 1.20 (batch/v1beta1). Tạm dừng: không chạy Job nào.
+apiVersion: batch/v1beta1
+kind: CronJob
+metadata:
+  name: legacy-report
+  namespace: ckad
+spec:
+  schedule: "30 2 * * *"
+  suspend: true
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+          - name: report
+            image: busybox:1.37
+            command: ["sh", "-c", "echo legacy-report $(date)"]
+            resources:
+              requests: {cpu: 10m, memory: 16Mi}
+              limits: {cpu: 50m, memory: 32Mi}
