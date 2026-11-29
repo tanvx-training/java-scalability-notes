@@ -122,4 +122,4 @@ Thời gian `restore ckad d03` 11:58 đo lúc tải Mac 4–6 (một dự án kh
 
 Chênh lệch giữa các bản chép cũ (giữ bản rộng hơn): `run`/`k` nhận `stdin=` (d02, d04) cho mọi tệp; `base-facts.sh` trước đây có `run` trả hai giá trị và `kj` với `--request-timeout=10s`, nay dùng bản chung (ba giá trị, 15s).
 
-Selftest d01–d04 sau khi chuyển sang prelude: chưa đo (xem báo cáo Task 2).
+Selftest d01–d04 sau khi chuyển sang prelude (2026-11-29): `restore cka s42 --yes` rc 0 (3 phút 39 giây), rồi `selftest ckad --from d01` rc 0 trong 6 phút 26 giây: d01 8/8, d02 7/7, d03 7/7, d04 7/7, không chụp snapshot (danh sách snapshot ba VM trước và sau giống hệt). Cùng lần chạy xác nhận trên VM vòng chờ theo đồng hồ của `solve.sh` d01 và `load_yaml`/`dd_bytes` của d04.
