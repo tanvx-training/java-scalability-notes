@@ -52,7 +52,8 @@ k -n ckad rollout status deploy/hello --timeout=180s
 echo "== tình huống hỏng: tag 1.2 không có trong containerd của worker"
 k -n ckad set image deploy/hello hello=$IMG:1.2 >/dev/null
 reason=""
-for i in $(seq 1 60); do
+end=$((SECONDS + 120))   # vòng chờ giới hạn theo đồng hồ (mỗi kubectl có --request-timeout=15s)
+while [ "$SECONDS" -lt "$end" ]; do
   reason=$(k -n ckad get pod -l app=hello -o jsonpath="{range .items[?(@.spec.containers[0].image==\"$IMG:1.2\")]}{.status.containerStatuses[0].state.waiting.reason}{end}" 2>/dev/null)
   case "$reason" in ''|ContainerCreating) sleep 2 ;; *) break ;; esac
 done

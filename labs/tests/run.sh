@@ -233,8 +233,8 @@ sess_case; run_lab "" begin tst a1
 [ "$RC" -eq 0 ]; a=$?; trace_is ""; b=$?; has "$OUT" 'không có setup.sh'; c=$?
 check "begin tst a1: không có setup.sh thì báo, mã 0" $((a+b+c))
 sess_case; run_lab "" begin bse b1
-[ "$RC" -eq 0 ]; a=$?; trace_is "b1/check"; b=$?
-check "begin bse b1 (buổi đầu có check.sh): chạy b1/check, mã 0" $((a+b))
+[ "$RC" -eq 0 ]; a=$?; trace_is "b1/check b1/setup"; b=$?
+check "begin bse b1 (buổi đầu có check.sh): chạy b1/check rồi b1/setup, mã 0" $((a+b))
 sess_case; FAIL=b1/check; export FAIL; run_lab "" begin bse b1
 [ "$RC" -ne 0 ]; a=$?; has "$ERR" 'restore tst a2'; b=$?; trace_is "b1/check"; c=$?
 check "begin bse b1, check.sh hỏng: dừng, gợi ý restore tst a2, không setup/apply" $((a+b+c))

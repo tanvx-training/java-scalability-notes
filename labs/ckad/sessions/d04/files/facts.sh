@@ -38,6 +38,23 @@ UNITS = {"Ki": 2**10, "Mi": 2**20, "Gi": 2**30, "K": 10**3, "M": 10**6, "G": 10*
 def mem_b(q):
     m = re.fullmatch(r"([0-9.]+)(Ki|Mi|Gi|K|M|G|)", str(q or ""))
     return float(m.group(1)) * UNITS[m.group(2)] if m else None
+def load_yaml(path):
+    try:
+        import yaml
+        docs = [d for d in yaml.safe_load_all(open(path)) if d]
+    except ImportError:
+        rc, out, err = k("create", "--dry-run=client", "-o", "json", "-f", path)
+        docs = [js(rc, out)] if js(rc, out) else []
+    out = []
+    for d in docs:
+        out += d.get("items", []) if d.get("kind") == "List" else [d]
+    return out
+# Cỡ của busybox dd (bs=, count=): số nguyên + hậu tố tuỳ chọn của busybox: c=1, w=2, b=512, k/K=1024, kB=1000, M=2^20,
+# MB=10^6, G=2^30, GB=10^9. Chữ thường m, g, KiB... busybox từ chối nên không nhận.
+DD_SUF = {"": 1, "c": 1, "w": 2, "b": 512, "k": 1024, "K": 1024, "kB": 1000, "M": 2**20, "MB": 10**6, "G": 2**30, "GB": 10**9}
+def dd_bytes(m):
+    mm = re.fullmatch(r"([0-9]+)([A-Za-z]*)", m.group(1)) if m else None
+    return int(mm.group(1)) * DD_SUF[mm.group(2)] if mm and mm.group(2) in DD_SUF else None
 def by_name(lst, n): return next((c for c in lst or [] if c.get("name") == n), None)
 def ts(s):
     try: return datetime.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
@@ -219,13 +236,10 @@ path = f"{home}/drills/d04/cache-hog.yaml"
 ev = None
 if not os.path.isfile(path): bad.append("chưa có ~/drills/d04/cache-hog.yaml")
 else:
-    try:
-        import yaml
-        docs = [d for d in yaml.safe_load_all(open(path)) if d]
+    try: items = load_yaml(path)
     except Exception as e:
-        docs = []; bad.append("không đọc được cache-hog.yaml: " + str(e)[:50])
-    items = []
-    for d in docs: items += d.get("items", []) if isinstance(d, dict) and d.get("kind") == "List" else [d]
+        items = []; bad.append("không đọc được cache-hog.yaml: " + str(e)[:50])
+    docs = items
     pods = [d for d in items if isinstance(d, dict) and d.get("kind") == "Pod" and (d.get("metadata") or {}).get("name") == "cache-hog"
             and (d.get("metadata") or {}).get("namespace") == "ckad"]
     if docs and len(pods) != 1: bad.append("cache-hog.yaml không chứa đúng một Pod cache-hog của ckad")
@@ -249,8 +263,8 @@ if ev is not None:
     for c2 in cs:
         dd = re.search(r"\bdd\b[^;&|]*", " ".join((c2.get("command") or []) + (c2.get("args") or [])))
         if dd:
-            bs = re.search(r"\bbs=([0-9]+[KMG]?)\b", dd.group(0)); cnt = re.search(r"\bcount=([0-9]+)\b", dd.group(0))
-            if bs and cnt: wrote = mem_b(bs.group(1).replace("K", "Ki").replace("M", "Mi").replace("G", "Gi")) * int(cnt.group(1))
+            bs = dd_bytes(re.search(r"\bbs=(\S+)", dd.group(0))); cnt = dd_bytes(re.search(r"\bcount=(\S+)", dd.group(0)))
+            if bs and cnt: wrote = bs * cnt
     if wrote != 32 * 2**20: bad.append("lệnh trong tệp không ghi đúng 32Mi bằng dd (bs × count)")
     for c2 in cs:
         r = c2.get("resources") or {}

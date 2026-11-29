@@ -7,6 +7,8 @@ Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp n
 - **Mốc phải mang tiền tố `ckad-`.** Khi thêm `milestones`, mọi tên snapshot bắt đầu bằng `ckad-` để không đè lên mốc của CKA (`st0-done` … `st9-done`).
 - **Namespace `ckad`.** Mọi buổi CKAD làm trong namespace `ckad` (tạo ở `d01/apply.sh`, nhãn `app.kubernetes.io/part-of=ckad`), không đụng namespace hay release `shop`, NetworkPolicy, PV `postgres`, etcd. Dữ kiện "gốc còn khoẻ" (`BASE_NODES`, `BASE_SHOP`, `BASE_CRDS`) nằm ở `sessions/d01/files/base-facts.sh`; `d01/check.sh` và verify của d01–d04 gọi lại tệp này.
 - **podman chỉ có trên `cka-cp`.** `d01/setup.sh` và `d01/apply.sh` cài nó bằng apt (`files/podman.sh`, chờ khoá dpkg bằng `labs/cka/sessions/s42/files/aptlock.sh`): podman 4.9.3 của Ubuntu 24.04, đo 56–61 giây lần đầu. Mốc `st8-upgraded` của CKA không có podman, nên sau mỗi `restore` chuỗi `apply.sh` cài lại.
+- **Mỗi `restore ckad dN` tải lại image và podman.** Mọi đường đó đi qua `restore cka s42`, lệnh này xoá kho podman và containerd của hai worker, nên mỗi lần restore phải kéo lại các image nền `eclipse-temurin` (~255 MB nén) và cài lại podman bằng apt. VM cần mạng tới Docker Hub và mirror apt của Ubuntu; mất mạng thì restore dừng giữa chừng.
+- **multipass 1.16.3 đôi khi thoát mã 139 (segfault) dù việc trong VM đã xong.** Đọc log trước, kiểm trạng thái bằng `./labs/lab verify ckad <id>`, rồi chạy lại đúng bước đó một lần.
 
 ## Image và tài nguyên
 
