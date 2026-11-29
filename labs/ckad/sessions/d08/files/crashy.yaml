@@ -1,0 +1,63 @@
+# d08 — tình huống hỏng (setup.sh chép sang ~/ckad/d08/crashy.yaml và tạo nếu chưa có; đã có thì giữ nguyên): Deployment
+# crashy đọc /config/app.conf từ ConfigMap crashy-config, nhưng ConfigMap ghi key app.cfg. Thiếu tệp thì app in đúng một
+# dòng FATAL rồi thoát mã 3: Pod rơi vào CrashLoopBackOff. Người học đọc events, `logs -p`, tạo bản sao bằng
+# `kubectl debug --copy-to` để xem /config, rồi sửa ConfigMap (không sửa Deployment).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crashy-config
+  namespace: ckad
+  labels:
+    app: crashy
+data:
+  app.cfg: |
+    greeting=xin-chao
+    workers=2
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crashy
+  namespace: ckad
+  labels:
+    app: crashy
+spec:
+  replicas: 1
+  minReadySeconds: 5
+  selector:
+    matchLabels:
+      app: crashy
+  template:
+    metadata:
+      labels:
+        app: crashy
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+      - name: crashy
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - |
+          if [ ! -r /config/app.conf ]; then
+            echo "FATAL: cannot load config /config/app.conf: no such file"
+            exit 3
+          fi
+          echo "crashy: loaded $(grep -c = /config/app.conf) settings from /config/app.conf"
+          trap 'exit 0' TERM
+          while :; do sleep 3600 & wait $!; done
+        volumeMounts:
+        - name: config
+          mountPath: /config
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 50m
+            memory: 32Mi
+      volumes:
+      - name: config
+        configMap:
+          name: crashy-config
