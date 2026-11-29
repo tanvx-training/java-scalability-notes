@@ -627,7 +627,7 @@ Spring Boot Actuator làm sẵn hai nhóm cho đúng việc này: \`/actuator/he
       { id: "t8", text: "Trên Mac: `./labs/lab verify ckad d08` phải đạt 6/6." },
     ],
     hints: [
-      "Strategic merge patch (`k patch`, `--patch-file`) trộn probe mới vào probe cũ: thêm `tcpSocket` vào readinessProbe đang có `httpGet` thì bị từ chối `may not specify more than 1 handler type` (đo). Dùng `k edit` và xoá khối cũ, hay đặt `$patch: replace` trong khối probe của patch.",
+      "Strategic merge patch (`k patch`, `--patch-file`) trộn probe mới vào probe cũ: thêm `tcpSocket` vào readinessProbe đang có `httpGet` thì bị từ chối `may not specify more than 1 handler type` (đo). Dùng `k edit` và xoá khối cũ, hay đặt `$patch: replace` trong khối readinessProbe của patch. Đừng đặt nó trên probe chưa có (startupProbe, livenessProbe): với key chưa có, khối đó bị bỏ luôn, `patched` mà template không có probe (đo).",
       "Sidecar native nằm trong `initContainers`, nên probe của `log-shipper` viết ở đó, ngay dưới `restartPolicy: Always`. Init container thường (như `wait-catalog`) không được có probe: `may not be set for init containers without restartPolicy=Always` (đo).",
       "`failureThreshold × periodSeconds` là thời gian tối đa startupProbe chờ. Mặc định 3 × 10 = 30 giây: verify đòi ít nhất 60.",
       "`kubectl debug` không `-it` vẫn tạo ephemeral container và chạy lệnh rồi thôi (`k -n ckad debug $P --image=busybox:1.37 --target=hello -- ps`, đọc kết quả bằng `k logs $P -c debugger-xxxxx`). Mỗi lần gọi thêm một container mới: một cái là đủ.",
@@ -649,7 +649,6 @@ spec:
       initContainers:
       - name: log-shipper
         livenessProbe:
-          $patch: replace
           exec:
             command: ["pidof", "tail"]
           periodSeconds: 10
@@ -657,14 +656,12 @@ spec:
       containers:
       - name: hello
         startupProbe:
-          $patch: replace
           httpGet:
             path: /healthz
             port: 8080
           periodSeconds: 2
           failureThreshold: 30
         livenessProbe:
-          $patch: replace
           httpGet:
             path: /healthz
             port: 8080
@@ -694,7 +691,7 @@ k -n ckad describe pod -l app=hello | grep -E 'Liveness|Readiness|Startup'
 #   Warning  Unhealthy  2m43s  kubelet  spec.containers{hello}: Startup probe failed: Get "http://10.244.62.140:8080/healthz": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
 \`\`\`
 
-Dòng \`Liveness: exec [pidof tail]\` đầu tiên là của \`log-shipper\`. Container hello chạy lúc 20:34:58, Pod Ready lúc 20:35:03: JVM nghe cổng 8080 sau khoảng 1,5 giây, startupProbe đạt ở lần thử kế tiếp, rồi readiness tcp mở đường cho traffic. Một lần startup thất bại (\`Startup probe failed … context deadline exceeded\`) lúc JVM chưa nghe là bình thường: còn 29 lần nữa mới tới giới hạn, và liveness chưa chạy chừng nào startup chưa đạt. \`patch\` với \`$patch: replace\` chạy lại trên template đã đúng thì in \`patched (no change)\` và không rollout (đo): Pod hiện tại, cùng ephemeral container của nó, được giữ.
+Dòng \`Liveness: exec [pidof tail]\` đầu tiên là của \`log-shipper\`. Container hello chạy lúc 20:34:58, Pod Ready lúc 20:35:03: JVM nghe cổng 8080 sau khoảng 1,5 giây, startupProbe đạt ở lần thử kế tiếp, rồi readiness tcp mở đường cho traffic. Một lần startup thất bại (\`Startup probe failed … context deadline exceeded\`) lúc JVM chưa nghe là bình thường: còn 29 lần nữa mới tới giới hạn, và liveness chưa chạy chừng nào startup chưa đạt. Chỉ readinessProbe mang \`$patch: replace\` (thay nguyên probe httpGet của d02); startupProbe và livenessProbe chưa có nên trộn thường, vì \`$patch: replace\` trên key chưa có làm apiserver bỏ luôn khối đó (đo: \`patched\`, rollout, mà Pod mới không có startupProbe). \`patch\` này chạy lại trên template đã đúng thì in \`patched (no change)\` và không rollout (đo): Pod hiện tại, cùng ephemeral container của nó, được giữ.
 
 **2. Ephemeral container trong Pod hello**
 

@@ -43,16 +43,16 @@ wait_cur_pod() {
 
 echo "== 1. probe cho deploy/hello"
 cat > hello-probes.yaml <<'EOF'
-# strategic merge patch: initContainers và containers trộn theo name. `$patch: replace` thay nguyên cả probe thay vì trộn
-# với probe cũ (trộn thì readinessProbe httpGet của d02 cộng tcpSocket mới bị từ chối: `may not specify more than 1 handler
-# type`, đo).
+# strategic merge patch: initContainers và containers trộn theo name. readinessProbe dùng `$patch: replace` để thay nguyên
+# probe httpGet của d02 thay vì trộn (trộn thì httpGet cộng tcpSocket mới bị từ chối: `may not specify more than 1 handler
+# type`, đo). Probe chưa có trên template (startupProbe, livenessProbe của hello và log-shipper) KHÔNG đặt `$patch: replace`:
+# với key chưa có, apiserver bỏ luôn khối đó và patch thành no-op cho probe ấy (đo trên chuỗi d01–d08 từ gốc, 2026-11-30).
 spec:
   template:
     spec:
       initContainers:
       - name: log-shipper
         livenessProbe:
-          $patch: replace
           exec:
             command: ["pidof", "tail"]
           periodSeconds: 10
@@ -60,14 +60,12 @@ spec:
       containers:
       - name: hello
         startupProbe:
-          $patch: replace
           httpGet:
             path: /healthz
             port: 8080
           periodSeconds: 2
           failureThreshold: 30
         livenessProbe:
-          $patch: replace
           httpGet:
             path: /healthz
             port: 8080
