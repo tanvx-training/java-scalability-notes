@@ -82,3 +82,31 @@ Không có image mới. Pod `hello-info` (`localhost/shop/hello:1.1`): requests 
 | sau `down` + `up`, verify d01–d04 đều đạt | 1539 / 1416 | 1153 / 801 | 1300 / 654 |
 
 Đĩa sau d04: `cka-cp` 8.3G/19G, `cka-w1` 6.7G/14G, `cka-w2` 6.1G/14G.
+
+## Nghiệm thu đợt 2 (2026-11-29)
+
+Chạy trên ba VM `cka-*` thật, đĩa Mac còn 23–24 GiB, tải Mac 2–6 (cổng khởi động: 2.56 / 2.01 / 2.27, 5 phút ≤ 3.2). Đợt này không chụp snapshot nào.
+
+- **Snapshot không đổi.** Mỗi VM có đúng 11 mốc CKA (`st0-done` … `st9-done`, kèm `st8-upgraded`) trước và sau chuỗi dưới đây; `diff` ba danh sách `multipass info --snapshots` trống. Log `restore` không có lệnh `delete`, `launch` hay `purge` nào tới VM.
+- **`selftest ckad --from d01` với d05–d17 chưa có thư mục:** vòng lặp in `bỏ qua 'dNN' (chưa có script)` cho từng buổi khung rồi báo `selftest xong, N buổi đạt`. Không có `milestones` nên không chụp snapshot.
+- **Kết quả:** d02, d03, d04 đạt 7/7 (một lần chạy `selftest --from d02`). d01 đạt 8/8 khi chạy `verify` riêng, nhưng `selftest --from d01` dừng ở verify d01 (7/8, xem lỗi dưới).
+- **Lỗi đã biết (chưa sửa, ngoài phạm vi nhiệm vụ nghiệm thu):** dòng verify d01 "Tag 1.2 đã thử thật … không còn Pod :1.2" đỏ ngay sau `apply.sh` vì Pod `hello-…` dùng `:1.2` còn tồn tại (đang kết thúc) khi verify chạy; `facts.sh` không bỏ qua Pod có `deletionTimestamp`. Hai lần `selftest --from d01` đều dừng ở đó (2:15 và 0:11); `verify ckad d01` chạy lại ngay sau đó đạt 8/8. Đường `restore ckad d03` (chạy `apply.sh` d01 → d03 rồi chỉ verify d03) không gặp lỗi này.
+
+| Lệnh | Thời gian | Kết quả |
+|---|---|---|
+| `up ckad` (ba VM đang Stopped) | 0:57 | rc 0 |
+| `restore cka s42 --yes` (về `st8-upgraded`, áp lại s42) | 3:29 | rc 0, verify s42 7/7 |
+| `selftest ckad --from d01` (lần 1, kèm cài podman) | 2:15 | rc 1, d01 7/8 (lỗi trên) |
+| `selftest ckad --from d01` (lần 2) | 0:11 | rc 1, d01 7/8 (lỗi trên) |
+| `selftest ckad --from d02` | 4:32 | rc 0, d02/d03/d04 đều 7/7 |
+| `restore ckad d03 --yes` (đường gốc: về `st8-upgraded`, áp s42, d01, d02, d03) | 11:58 | rc 0, verify d03 7/7 |
+
+Thời gian `restore ckad d03` 11:58 đo lúc tải Mac 4–6 (một dự án khác trên máy đang chạy), lâu hơn các lần đo 4:02–9:13 của `restore ckad d01`/`d02`; phần lớn là d01 (cài podman, build, `ctr import`) và d03 (đợi TTL của `export-once`).
+
+`free -m` (used/available, MiB) và đĩa sau `restore ckad d03` (verify d03 7/7):
+
+| cka-cp | cka-w1 | cka-w2 |
+|---|---|---|
+| 1477 / 1478 | 1178 / 776 | 1247 / 707 |
+
+Đĩa: `cka-cp` 8.3G/19G, `cka-w1` 6.7G/14G, `cka-w2` 6.2G/14G.
