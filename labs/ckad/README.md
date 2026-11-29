@@ -3,7 +3,7 @@
 Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp này chỉ ghi những gì riêng của chương trình CKAD.
 
 - **Dùng chung VM với CKA.** `ckad` không có VM riêng: nó dùng ba VM `cka-cp`, `cka-w1`, `cka-w2` và image của `cka` (`env.sh` nạp `labs/cka/env.sh`). Trạng thái gốc là cluster CKA sau buổi s42 (`LAB_BASE="cka s42"`, mốc `st8-upgraded`).
-- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`–`d04` đã phát hành; d05–d17 còn là buổi khung, chưa có thư mục.
+- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`–`d05` đã phát hành; d06–d17 còn là buổi khung, chưa có thư mục.
 - **Mốc phải mang tiền tố `ckad-`.** Khi thêm `milestones`, mọi tên snapshot bắt đầu bằng `ckad-` để không đè lên mốc của CKA (`st0-done` … `st9-done`).
 - **Namespace `ckad`.** Mọi buổi CKAD làm trong namespace `ckad` (tạo ở `d01/apply.sh`, nhãn `app.kubernetes.io/part-of=ckad`), không đụng namespace hay release `shop`, NetworkPolicy, PV `postgres`, etcd. Dữ kiện "gốc còn khoẻ" (`BASE_NODES`, `BASE_SHOP`, `BASE_CRDS`) nằm ở `sessions/d01/files/base-facts.sh`; `d01/check.sh` và verify của d01–d04 gọi lại tệp này.
 - **podman chỉ có trên `cka-cp`.** `d01/setup.sh` và `d01/apply.sh` cài nó bằng apt (`files/podman.sh`, chờ khoá dpkg bằng `labs/cka/sessions/s42/files/aptlock.sh`): podman 4.9.3 của Ubuntu 24.04, đo 56–61 giây lần đầu. Mốc `st8-upgraded` của CKA không có podman, nên sau mỗi `restore` chuỗi `apply.sh` cài lại.
@@ -17,6 +17,7 @@ Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp n
 | d01 | `eclipse-temurin:21.0.13_9-jdk-alpine-3.24` | Docker Hub (`docker.io/library`), đẩy 2026-11-05 | 182 MB nén, 370 MB trong podman |
 | d01 | `eclipse-temurin:21.0.13_9-jre-alpine-3.24` | Docker Hub (`docker.io/library`), đẩy 2026-11-05 | 74 MB nén, 210 MB trong podman |
 | d01 (drill 1), d02 (init `wait-catalog`, sidecar `log-shipper`, hai drill), d03 (mọi Job, CronJob, hai drill), d04 (`cache-hog`, hai drill) | `busybox:1.37` | Docker Hub (`docker.io/library`), đẩy 2026-10-28, có arm64 | 1.9 MB nén (arm64v8) |
+| d05 (`web-blue`, `web-green`, `api-stable`, `api-canary`, hai drill) | `registry.k8s.io/e2e-test-images/agnhost:2.67.0` (`serve-hostname --port 8080`) | registry.k8s.io (image test e2e của Kubernetes), build 2026-11-16; index `sha256:dfdb3dcb0e7e6194b4df12ba3cfdd2ac77ec6260e9f966546ecee7ec2ce0b068`, bản arm64 `sha256:917a7c13f8f26785f08b687115cf8d47aee01600bcbee20ea5566ae4e8c3b4e9`; tag mới nhất lúc đo (2.67.0) | 60.1 MB nén (11 layer), 60.1 MB trong containerd; `crictl pull` 27 giây trên cka-w1 |
 | d01 | `localhost/shop/hello:1.0` (một stage, JDK) | build bằng podman trên `cka-cp` | 370 MB |
 | d01 | `localhost/shop/hello:1.1` (multi-stage, JRE, `USER 10001`) | build trên `cka-cp`, `ctr import` vào `cka-w1`, `cka-w2` | 210 MB; tar oci-archive 73 MB; 76 MB trong containerd |
 
@@ -84,6 +85,25 @@ Không có image mới. Pod `hello-info` (`localhost/shop/hello:1.1`): requests 
 | sau `down` + `up`, verify d01–d04 đều đạt | 1539 / 1416 | 1153 / 801 | 1300 / 654 |
 
 Đĩa sau d04: `cka-cp` 8.3G/19G, `cka-w1` 6.7G/14G, `cka-w2` 6.1G/14G.
+
+### d05 — blue/green, canary bằng replica, maxSurge/maxUnavailable, pause/resume
+
+Image mới: agnhost 2.67.0 (bảng trên). `setup.sh` kéo nó vào containerd của cka-w1, cka-w2 (`crictl pull`, bỏ qua nếu đã có); `apply.sh` gọi lại `setup.sh` vì `restore`/`selftest` chỉ chạy `apply.sh`. Không kéo lên cka-cp (taint control-plane, Pod không lên đó). `serve-hostname` trả về hostname, tức tên Pod, cho mọi đường dẫn: verify nhờ đó biết request tới Deployment nào. Mọi container: requests 10m/16Mi, limits 50m/32Mi (`api-stable` sau buổi: CPU limit 40m); `kubectl top` đo 1m CPU, 9Mi mỗi Pod. Sau d05 namespace `ckad` có thêm 9 Pod agnhost (2 `web-blue`, 2 `web-green`, 4 `api-stable`, 1 `api-canary`), chia trên cka-w1 và cka-w2.
+
+- **Tỷ lệ canary.** kube-proxy chạy chế độ `iptables`: mỗi kết nối mới chọn ngẫu nhiên đều một trong 5 endpoint, nên 200 request (mỗi `curl` một kết nối) là Binomial(200, 0.2): kỳ vọng 40, độ lệch chuẩn lý thuyết 5,66 (2,83 điểm %). Đo 23 lần verify (2026-11-30, lần cuối sau `down` + `up`): 46, 37, 36, 43, 29, 29, 43, 34, 37, 53, 40, 40, 37, 42, 31, 50, 34, 34, 43, 44, 41, 39, 35 trên 200; nhỏ nhất 29 (14,5%), lớn nhất 53 (26,5%), trung bình 39,0 (19,5%), độ lệch chuẩn mẫu 6,1 (3,1 điểm %). Khoảng chấm 8–35% (16–70 trên 200) cách 20% hơn 4 độ lệch chuẩn về phía dưới và 5 về phía trên (Review Focus 2 đòi ≥ 3). 50 request của `solve.sh`: 18, 8, 12, 10, 11, 6, 11, 11 lần tới canary.
+- **`kubectl wait pod -l` không dùng được để chờ:** ngay sau một lượt rolling, ReplicaSet cũ còn Pod `Terminating` (agnhost không xử lý SIGTERM, hết 30 giây grace mới bị kill); `kubectl -n ckad wait --for=condition=Ready pod -l 'app in (web,api)' --timeout=180s` chờ đủ 180 giây vì Pod đó bị xoá giữa chừng (đo trên lab). verify chờ bằng vòng lặp theo đồng hồ, bỏ qua Pod có `deletionTimestamp`.
+- **`apply.sh` chạy lại trên đầu ra của chính nó:** `api.yaml` đưa `api-stable` về bản v1/CPU 50m (dùng lại ReplicaSet gốc), rồi pause/`set env`/`set resources`/resume và `set image` tag sai cho ra đúng các template cũ nên Deployment dùng lại ReplicaSet đã có (cùng `pod-template-hash`): sau bốn lần `apply.sh` vẫn đúng ba ReplicaSet của `api-stable` (gốc, v2 + 40m, tag sai). Mỗi lần mất 50–62 giây.
+- **`rollout undo` cảnh báo về `last-applied-configuration`:** annotation vẫn là bản trong `api.yaml` (v1); `apply.sh` không đổi gì vì nó luôn apply lại `api.yaml` trước rồi mới làm lại chuỗi thay đổi.
+
+`free -m` (used/available, MiB), 2026-11-29/30, một chuỗi: `up` → verify d04 7/7 → `begin ckad d05` → `apply.sh` (bốn lần) → 22 lần verify, các phép thử qua mặt và hai drill → `down` + `up`:
+
+| Thời điểm | cka-cp | cka-w1 | cka-w2 |
+|---|---|---|---|
+| trước d05 (sau `up`, verify d04 7/7) | 1557 / 1399 | 1163 / 792 | 1294 / 660 |
+| sau d05 (verify d05 5/5) | 1609 / 1346 | 1302 / 652 | 1418 / 536 |
+| sau `down` + `up`, verify d05 5/5 (1:19, trong cửa sổ khởi động) | 1421 / 1534 | 1224 / 731 | 1500 / 454 |
+
+Đĩa sau d05: `cka-cp` 8.3G/19G, `cka-w1` 6.8G/14G, `cka-w2` 6.4G/14G.
 
 ## Nghiệm thu đợt 2 (2026-11-29)
 

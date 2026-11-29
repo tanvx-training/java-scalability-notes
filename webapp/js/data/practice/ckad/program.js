@@ -113,7 +113,7 @@ export const program = {
     pieces: [
       { id: "image", label: "Image shop tự build" },
       { id: "sidecar", label: "Sidecar ghi log" },
-      { id: "canary", label: "Canary cho catalog" },
+      { id: "canary", label: "Canary bằng tỷ lệ replica" },
       { id: "hardened", label: "Container đã siết SecurityContext" },
       { id: "app-sa", label: "ServiceAccount tối thiểu của app" },
       { id: "exposed", label: "Service, Ingress và NetworkPolicy" },
