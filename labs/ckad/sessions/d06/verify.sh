@@ -1,8 +1,8 @@
 # d06 — kiểm (5 dòng) trong namespace ckad, theo dữ kiện đọc từ cluster (lịch sử và values của release Helm ckad-web,
 # Deployment/ReplicaSet/Pod/ConfigMap/Service), phản hồi thật của podinfo (curl tới ClusterIP từ cka-cp) và hai tệp bài làm
-# (rendered.yaml, overlay Kustomize; `kubectl diff -k` so overlay với cluster): lịch sử Helm đúng 4 revision (install 6.16.0,
-# upgrade 6.17.0, upgrade hỏng tag 6.99.0 failed, rollback về 2) và FAILED_REVISION; bản đang chạy (chart 6.17.0, ui.message,
-# ui.color, image 6.17.0, Pod Ready, tài nguyên nhỏ, GET / trả đúng); rendered.yaml của helm template; overlay dựng được từ
+# (rendered.yaml, overlay Kustomize; `kubectl diff -k` so overlay với cluster): bốn revision cuối của lịch sử Helm (cài 6.16.0,
+# nâng 6.17.0, nâng hỏng tag 6.99.0 failed, rollback về bản nâng) và FAILED_REVISION; bản đang chạy (chart 6.17.0, ui.message,
+# ui.color, image 6.17.0, Pod Ready, resources như đề, GET / trả đúng); rendered.yaml của helm template; overlay dựng được từ
 # base còn nguyên và khớp cluster; dev-kz-web 2/2 đọc ConfigMap có hash của configMapGenerator, HASHED_CM khớp, trạng thái
 # gốc còn khoẻ (d01/files/base-facts.sh). Chỉ đọc. Nạp bởi `lab` trên Mac (bash 3.2).
 # Sau khi VM khởi động lại: chờ như s26 (s26/files/wait.sh, 420 giây) và Pod của ckad-web, dev-kz-web Ready (tối đa 180
@@ -35,14 +35,14 @@ kz_base_row() {
   done
   [ -n "$r" ] && echo "${r#; }" || echo "đạt"
 }
-expect_eq "Lịch sử Helm ckad-web: 1 install 6.16.0, 2 upgrade 6.17.0, 3 failed (tag 6.99.0), 4 rollback về 2; FAILED_REVISION khớp history" \
+expect_eq "Lịch sử Helm ckad-web (bốn revision cuối): cài 6.16.0, nâng 6.17.0, nâng hỏng tag 6.99.0 failed, rollback về bản nâng; FAILED_REVISION khớp" \
   "đạt" echo "$(fact HELM_HIST)"
-expect_eq "ckad-web đang chạy chart podinfo-6.17.0, image 6.17.0, ui.message và ui.color của đề, 1/1 Pod Ready, ≤ 50m/64Mi; GET / trả đúng" \
+expect_eq "ckad-web chạy chart podinfo-6.17.0, image 6.17.0, ui.message và ui.color của đề, 1/1 Pod Ready, 10m/16Mi–50m/64Mi; GET / trả đúng" \
   "đạt" echo "$(fact HELM_NOW)"
-expect_eq "~/ckad/d06/rendered.yaml là helm template của ckad-web: Deployment chart podinfo-6.17.0, image 6.17.0, values từ values.yaml" \
+expect_eq "~/ckad/d06/rendered.yaml là helm template của ckad-web (có hook test): Deployment chart podinfo-6.17.0, image 6.17.0, values.yaml" \
   "đạt" echo "$(fact TEMPLATE)"
-expect_eq "Overlay kz/overlays/dev dựng từ ../../base còn nguyên, sinh dev-kz-web và ConfigMap có hash; kubectl diff -k không khác" \
+expect_eq "Overlay kz/overlays/dev dựng từ ../../base còn nguyên, configMapGenerator kz-config, sinh dev-kz-web; kubectl diff -k không khác" \
   "đạt" echo "$(fact KZ_FILE)"
-expect_eq "dev-kz-web 2/2 với agnhost:2.67.0, ≤ 50m/64Mi, envFrom ConfigMap có hash (GREETING=xin-chao), HASHED_CM khớp; gốc còn khoẻ" \
+expect_eq "dev-kz-web 2/2 với agnhost:2.67.0, limits 50m/32Mi, envFrom ConfigMap có hash (GREETING=xin-chao), HASHED_CM khớp; gốc còn khoẻ" \
   "đạt" kz_base_row
 assert_summary
