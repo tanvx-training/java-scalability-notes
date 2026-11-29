@@ -8,6 +8,8 @@
 #                  template hiện tại, READY 2/2; restartCount của container hello không tăng trong cửa sổ đo (≥ 15 giây)
 #   SIDECAR_PROBE  log-shipper vẫn là sidecar native (initContainers, restartPolicy Always) và có livenessProbe exec chạy
 #                  `pidof tail` hay `pgrep … tail`; trong Pod hiện tại nó đang chạy, restartCount không tăng trong cửa sổ đo
+#                  (PROBES, SIDECAR_PROBE, GRPC còn đòi không có sự kiện Killing "… failed liveness probe" cho chính Pod; không
+#                  đọc được events thì đỏ)
 #   GRPC           Pod trần grpc-health: agnhost 2.67.0 `grpc-health-checking` (cổng gRPC 5000: mặc định hay --port 5000),
 #                  readinessProbe và livenessProbe kiểu grpc cổng 5000, Ready, requests/limits ≤ 50m/64Mi; restartCount
 #                  không tăng trong cửa sổ đo
@@ -16,7 +18,8 @@
 #                  crashy-config có key app.conf; CRASH_EXIT trong answers.env bằng N của template; Pod crashy-debug là bản
 #                  sao của Pod crashy (không có controller, container crashy busybox:1.37 cùng volume configMap ở /config và
 #                  cùng resources với template, lệnh đã thay, đang chạy); ~/drills/d08/crashy.log có đúng dòng FATAL mà lệnh
-#                  của template in; ~/drills/d08/events.txt có sự kiện BackOff của một Pod crashy-
+#                  của template in; ~/drills/d08/events.txt có sự kiện BackOff của một Pod crashy-<pod-template-hash>-… thuộc một ReplicaSet
+#                  thật của Deployment crashy
 #   EPHEMERAL      Pod hello hiện tại có spec.ephemeralContainers với image busybox:1.37 và targetContainerName hello
 #   TOP            TOP_CPU_POD trong answers.env bằng tên Pod bận trong bản ghi của setup.sh; không còn Pod load-* nào (Pod
 #                  đang kết thúc không tính)
@@ -140,7 +143,17 @@ if log is None: bad.append("chưa có ~/drills/d08/crashy.log (log của lần c
 elif fatal and fatal not in [l.strip() for l in log.splitlines()]: bad.append("~/drills/d08/crashy.log không có dòng FATAL mà crashy in")
 ev = read(f"{home}/drills/d08/events.txt")
 if ev is None: bad.append("chưa có ~/drills/d08/events.txt (get events --sort-by)")
-elif not any("BackOff" in l and "crashy-" in l for l in ev.splitlines()): bad.append("~/drills/d08/events.txt không có sự kiện BackOff của Pod crashy")
+else:
+    # BackOff phải nêu một Pod crashy-<pod-template-hash>- của một ReplicaSet thật của Deployment crashy (cũ hay hiện tại).
+    hashes = set()
+    if crashy is not None:
+        for r in (kj("-n", NS, "get", "rs", "-l", "app=crashy") or {}).get("items") or []:
+            h = (r["metadata"].get("labels") or {}).get("pod-template-hash")
+            if h and (ctrl(r) or {}).get("uid") == crashy["metadata"]["uid"]: hashes.add(h)
+    pat = re.compile(r"\bcrashy-(" + "|".join(map(re.escape, sorted(hashes))) + r")-[a-z0-9]{5}\b") if hashes else None
+    if pat is None: bad.append("không đọc được ReplicaSet của crashy để kiểm events.txt")
+    elif not any("BackOff" in l and pat.search(l) for l in ev.splitlines()):
+        bad.append("~/drills/d08/events.txt không có sự kiện BackOff của một Pod crashy thật")
 say("CRASHY", bad)
 
 # 5. EPHEMERAL
@@ -176,7 +189,10 @@ grpc2 = kj("-n", NS, "get", "pod", "grpc-health") if grpc else None
 # Sự kiện Killing "… <container> failed liveness probe" của chính Pod (uid): probe hiện tại đã từng giết container đó
 # (probe đổi thì Pod mới, uid mới; sự kiện sống một giờ). Bắt liveness sai mà cửa sổ 15 giây không kịp thấy.
 KILLED = re.compile(r"(?:Init container|Container) (\S+) failed liveness probe")
-evs = (kj("-n", NS, "get", "events", "--field-selector", "reason=Killing") or {}).get("items") or []
+rc, out, err = k("get", "events", "-n", NS, "--field-selector", "reason=Killing", "-o", "json")
+evs = (js(rc, out) or {}).get("items")
+EV_ERR = None if evs is not None else "không đọc được events (Killing): " + (first(err) or f"mã {rc}")
+evs = evs or []
 def killed(p, n):
     uid = ((p or {}).get("metadata") or {}).get("uid")
     return sum(e.get("count") or 1 for e in evs if (e.get("involvedObject") or {}).get("uid") == uid
@@ -209,6 +225,7 @@ else:
         if ready != "2/2": bad.append(f"Pod hello READY {ready or first(err)}, cần 2/2")
         if hpod2 is None or grew(hpod2, "containerStatuses", "hello", "hello"):
             bad.append(f"container hello khởi động lại trong {WINDOW} giây đo (restartCount {r0['hello']} → {restarts(hpod2, 'containerStatuses', 'hello')}): probe giết app?")
+        elif EV_ERR: bad.append(EV_ERR)
         elif killed(hpod, "hello"): bad.append(f"liveness probe đã giết container hello {killed(hpod, 'hello')} lần trong Pod này (events)")
 say("PROBES", bad)
 
@@ -228,6 +245,7 @@ else:
         if not (cst(hpod2 or hpod, "initContainerStatuses", "log-shipper").get("state") or {}).get("running"): bad.append("log-shipper không chạy trong Pod hiện tại")
         if hpod2 is None or grew(hpod2, "initContainerStatuses", "log-shipper", "log-shipper"):
             bad.append(f"log-shipper khởi động lại trong {WINDOW} giây đo: liveness exec sai?")
+        elif EV_ERR: bad.append(EV_ERR)
         elif killed(hpod, "log-shipper"): bad.append(f"liveness exec đã giết log-shipper {killed(hpod, 'log-shipper')} lần trong Pod này (events)")
 say("SIDECAR_PROBE", bad)
 
@@ -255,6 +273,7 @@ else:
         if cond(grpc2 or grpc, "Ready") != "True": bad.append("Pod grpc-health chưa Ready")
         a0, a1 = cst(grpc, "containerStatuses", n).get("restartCount"), cst(grpc2, "containerStatuses", n).get("restartCount")
         if a0 is None or a1 is None or a1 > a0: bad.append(f"container {n} khởi động lại trong {WINDOW} giây đo")
+        elif EV_ERR: bad.append(EV_ERR)
         elif killed(grpc, n): bad.append(f"liveness grpc đã giết container {n} {killed(grpc, n)} lần (events)")
 say("GRPC", bad)
 PY

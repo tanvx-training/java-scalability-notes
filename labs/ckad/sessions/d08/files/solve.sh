@@ -7,7 +7,8 @@
 #      `kubectl debug` thêm một container mới, không xoá được);
 #   3. Pod grpc-health (apply: unchanged nếu đã đúng);
 #   4. crashy: chưa sửa thì đọc events, log của lần crash, mã thoát, tạo bản sao crashy-debug bằng --copy-to, `ls /config`,
-#      sửa key của ConfigMap (JSON patch `move`), `rollout restart`; đã sửa thì chỉ ghi lại CRASH_EXIT (begin xoá answers.env);
+#      sửa key của ConfigMap (JSON patch `move`), `rollout restart`; đã sửa thì chỉ ghi lại CRASH_EXIT (begin xoá answers.env; thiếu
+#      crash-exit.txt thì lấy `exit N` của template) và tạo lại crashy-debug từ Pod crashy đang chạy nếu nó bị xoá;
 #   5. top: còn Pod load-* thì chờ metrics (theo đồng hồ, tối đa 240 giây), lấy Pod đầu của `top --sort-by=cpu`, lưu bảng vào
 #      ~/ckad/d08/top-cpu.txt, xoá năm Pod; không còn thì đọc lại tên từ tệp đó.
 # Không đụng shop/demo hay object của d01–d07 ngoài deploy/hello. Mọi lệnh có timeout.
@@ -111,8 +112,15 @@ k -n ckad wait --for=condition=Ready pod/grpc-health --timeout=90s
 echo "== 4. crashy"
 if k -n ckad get cm crashy-config -o jsonpath='{.data.app\.conf}' | grep -q .; then
   echo "ConfigMap crashy-config đã có key app.conf: đã sửa ở lần trước"
-  [ -s crash-exit.txt ] || { echo "d08: thiếu ~/ckad/d08/crash-exit.txt của lần chạy trước" >&2; exit 1; }
-  code=$(cat crash-exit.txt)
+  if [ -s crash-exit.txt ]; then
+    code=$(cat crash-exit.txt)
+  else
+    # Không còn ghi chú của lần trước: lấy mã `exit N` trong lệnh của template (cùng nguồn verify dùng).
+    code=$(k -n ckad get deploy crashy -o jsonpath='{.spec.template.spec.containers[?(@.name=="crashy")].command}' | grep -o 'exit [0-9]*' | head -n1 | cut -d' ' -f2)
+    [ -n "$code" ] || { echo "d08: không có crash-exit.txt và không đọc được exit N trong template crashy" >&2; exit 1; }
+    echo "$code" > crash-exit.txt
+    echo "không có crash-exit.txt: mã thoát lấy từ lệnh của template ($code)"
+  fi
 else
   C=$(wait_cur_pod crashy)
   # Chờ (theo đồng hồ) tới khi Pod đã crash và có sự kiện BackOff.
@@ -143,10 +151,23 @@ else
   k -n ckad rollout restart deploy/crashy
 fi
 k -n ckad rollout status deploy/crashy --timeout=120s
+# crashy đã sửa mà bản sao chưa có (bị xoá): sao chép Pod crashy đang chạy cũng cho cùng spec (volume, resources).
+if ! k -n ckad get pod crashy-debug >/dev/null 2>&1; then
+  C=$(wait_cur_pod crashy)
+  timeout 60 kubectl -n ckad debug $C --copy-to=crashy-debug --container=crashy -- sleep 3600
+  k -n ckad wait --for=condition=Ready pod/crashy-debug --timeout=90s
+fi
 k -n ckad get pod crashy-debug
 
 echo "== 5. top"
-if k -n ckad get pod -l app=load -o name | grep -q .; then
+# Pod load-* chưa bị xoá (Pod đang kết thúc không tính, như load.sh).
+live_load() {
+  k -n ckad get pod -o json | python3 -c '
+import json, sys
+for p in json.load(sys.stdin)["items"]:
+    if p["metadata"]["name"].startswith("load-") and not p["metadata"].get("deletionTimestamp"): print(p["metadata"]["name"])'
+}
+if live_load | grep -q .; then
   end=$((SECONDS + 240)); top=""
   while [ "$SECONDS" -lt "$end" ]; do
     # Đủ năm Pod có số liệu và Pod đầu bảng ≥ 10m CPU (Pod vừa tạo cần một chu kỳ scrape của metrics-server).
@@ -157,14 +178,15 @@ if k -n ckad get pod -l app=load -o name | grep -q .; then
     sleep 5
   done
   if [ -n "$top" ]; then
-    k -n ckad top pod -l app=load --sort-by=cpu | tee top-cpu.txt
+    printf '%s\n' "$out" | tee top-cpu.txt     # đúng bảng đã kiểm ở trên (đủ năm Pod, đầu bảng ≥ 10m), không gọi top lần nữa
   else
     echo "d08: metrics-server chưa cho số liệu của năm Pod load-* sau 240 giây" >&2; exit 1
   fi
-  k -n ckad delete pod -l app=load --timeout=60s
+  k -n ckad delete pod $(live_load) --timeout=60s
 else
   [ -s top-cpu.txt ] || { echo "d08: không còn Pod load-* và không có ~/ckad/d08/top-cpu.txt của lần chạy trước" >&2; exit 1; }
-  top=$(awk 'NR==2{print $1}' top-cpu.txt)
+  top=$(grep -m1 '^load-' top-cpu.txt | awk '{print $1}')
+  [ -n "$top" ] || { echo "d08: ~/ckad/d08/top-cpu.txt không có dòng load-*" >&2; exit 1; }
   echo "Pod load-* đã xoá ở lần trước; Pod ngốn CPU nhất (top-cpu.txt): $top"
 fi
 

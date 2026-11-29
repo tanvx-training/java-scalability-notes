@@ -195,7 +195,7 @@ cka-w2 không xuống dưới 300 MiB available (thấp nhất 416, trong cửa 
 | trước d08 (2 phút sau `up`, verify d07 6/6) | 1452 / 1503 | 1228 / 726 | 1553 / 401 |
 | sau d08 (verify d08 6/6) | 1627 / 1328 | 1331 / 623 | 1425 / 529 |
 | cuối buổi (sau phép thử, trước `down`) | 1589 / 1366 | 1328 / 626 | 1480 / 474 |
-FREE- **Sau `down` + `up`** (`down` 03:50–03:53, `up` 03:56:00 → 03:57:19): `verify ckad d07` 6/6 lúc 03:58:47, `verify ckad d08` 6/6 lúc 03:59:05 (18 giây; 1:46 sau `up`, trong cửa sổ khởi động, tải VM 3–4). Pod hello giữ nguyên uid (container khởi động lại, RESTARTS +1), ephemeral container `debugger-f29kd` còn trong spec và `ephemeralContainerStatuses` vẫn ghi `terminated … Completed`; Pod trần `grpc-health`, `crashy-debug` sống qua lần khởi động lại (RESTARTS 1), `crashy` chạy lại với ConfigMap đã sửa. `top` có số 2 phút sau `up`.
+| sau `down` + `up`, verify d07 6/6 và d08 6/6 (2 phút sau `up`) | 1482 / 1474 | 1371 / 583 | 1419 / 535 |
 
 cka-w2 không xuống dưới 300 MiB available (thấp nhất 401, ngay sau `up`) nên `setup.sh` không thu nhỏ object nào của d05–d06. Đĩa cuối buổi: `cka-cp` 8.6G/19G, `cka-w1` 7.3G/14G, `cka-w2` 6.8G/14G; đĩa Mac còn 19 GiB.
 
