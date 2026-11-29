@@ -1,5 +1,4 @@
-// Chặng d2 — Triển khai. d05 đầy đủ (lab ở labs/ckad/sessions/d05/); d06 còn là buổi khung.
-import { skeleton } from "./skeleton.js";
+// Chặng d2 — Triển khai. d05, d06 đầy đủ (lab ở labs/ckad/sessions/d05/, labs/ckad/sessions/d06/).
 
 export const sessions = [
   // ───────────────────────────── d05 ─────────────────────────────
@@ -331,17 +330,380 @@ Verify không phân biệt được hai thứ (đã nói ở lời giải): paus
       { q: "Sau `rollout undo`, `kubectl` cảnh báo về `last-applied-configuration`. Nghĩa là gì với lần `kubectl apply -f api.yaml` tiếp theo?", a: "`undo` sửa `spec.template` trực tiếp, không sửa annotation `last-applied-configuration` (bản apply cuối từ tệp). Lần apply sau, kubectl so tệp với live: tệp vẫn ghi v1/CPU 50m nên Deployment bị đưa về v1. Nếu còn quản lý bằng tệp, sửa `api.yaml` cho khớp trạng thái muốn giữ (hay coi tệp là nguồn sự thật và rollback bằng cách sửa tệp rồi apply)." },
     ],
   },
-  skeleton({
-    id: "d06", stage: "st-d2", domain: "deployment", competencies: ["dp-helm", "dp-kustomize"], requires: "d05",
+  // ───────────────────────────── d06 ─────────────────────────────
+  {
+    id: "d06",
+    stage: "st-d2",
     title: "Helm và Kustomize góc developer, bấm giờ",
+    durationMin: 80,
+    domain: "deployment",
+    competencies: ["dp-helm", "dp-kustomize"],
+    requires: ["d05"],
+    status: "published",
+    pieces: [],
     goals: [
-      "Tìm, cài, nâng cấp, rollback và `template` một chart có sẵn với `--set` và `-f`.",
-      "Viết kustomization với patches, images, configMapGenerator và `apply -k`.",
-      "Làm mỗi câu trong thời gian đề cho, không tra docs quá một lần.",
+      "Tìm, cài, nâng cấp, rollback và `template` một chart có sẵn (`podinfo/podinfo`) với `-f values.yaml` và `--set`, biết values nào Helm giữ lại qua mỗi lần upgrade.",
+      "Đọc một lần upgrade hỏng (`--wait --timeout`): `helm status`, `helm history`, Pod và Service, rồi `helm rollback` về revision tốt.",
+      "Viết overlay Kustomize trên một base có sẵn: `namespace`, `namePrefix`, `images`, `patches`, `configMapGenerator`, xem trước bằng `kubectl kustomize`/`kubectl diff -k` rồi `apply -k`.",
+      "Làm mỗi câu trong thời gian đề cho (Helm khoảng 6 phút, Kustomize khoảng 6 phút), không tra docs quá một lần.",
     ],
-    skills: [["k-helm-install-values", "g"], ["k-helm-rollback-template", "g"], ["k-kustomize-patches", "v"], ["k-kustomize-generator", "v"]],
-    docs: [["CKAD Study Guide, chương 12 (Helm)", "12"]],
-    stateIn: "Đầu ra d05.",
-    stateOut: "Một chart công khai cài và nâng cấp được, một overlay Kustomize cho shop áp được.",
-  }),
+    skills: [
+      { skill: "k-helm-install-values", level: "Gõ được không tra" },
+      { skill: "k-helm-rollback-template", level: "Gõ được không tra" },
+      { skill: "k-kustomize-patches", level: "Viết được không tra" },
+      { skill: "k-kustomize-generator", level: "Viết được không tra" },
+    ],
+    uses: [],
+    foundation: null,
+    mindset: `**Buổi này là bản bấm giờ, không phải bài mới.** [CKA s37](#/practice/cka/s37) đã dạy viết chart riêng cho shop (template, \`helm create\`, nhận lại object đang chạy) và [CKA s38](#/practice/cka/s38) đã dạy base/overlay cho shop. Đề CKAD không bắt bạn viết chart: nó cho một chart có sẵn và hỏi cài, nâng cấp, rollback, xem trước; với Kustomize, nó cho base và bắt viết overlay. d06 luyện đúng hai việc đó, trên release và overlay riêng trong namespace \`ckad\`, cho nhanh và không sai.
+
+**Helm là \`mvn\` của manifest.**
+
+| Maven | Helm |
+|---|---|
+| artifact có phiên bản trong Maven Central | chart có phiên bản (\`version\` trong \`Chart.yaml\`) trong repo (\`helm repo add\`, \`helm search repo --versions\`) |
+| \`<version>6.17.0</version>\` ghim phụ thuộc | \`--version 6.17.0\`: không ghim thì Helm lấy bản mới nhất trong cache của repo |
+| profile (\`-Pdev\`), \`application-dev.yml\` | \`-f values.yaml\` (nhiều \`-f\` thì tệp sau đè tệp trước), \`--set k=v\` đè lên mọi \`-f\` |
+| \`mvn help:effective-pom\` | \`helm get values <rel> -a\` (bỏ \`-a\` chỉ còn phần bạn đưa vào) |
+| \`mvn package\` không deploy | \`helm template\`: render ra YAML, không gửi lên cluster |
+
+Mỗi \`install\`/\`upgrade\`/\`rollback\` là một **revision**, lưu trong Secret \`sh.helm.release.v1.<release>.v<N>\` ở namespace của release (\`k -n ckad get secret -l owner=helm,name=ckad-web\`). Rollback không "quay về" revision cũ mà tạo revision **mới** chép chart và values của revision cũ: sau \`helm rollback ckad-web 2\` lịch sử có 4 dòng, dòng 4 ghi \`Rollback to 2\`.
+
+**Helm nhớ values, và mỗi cờ nhớ một kiểu.** Đo trên lab (Helm v4.3.2): cài chart 6.16.0 với \`--set ui.message=giu-lai\` (và resources), rồi \`helm upgrade … --version 6.17.0\` với từng cách:
+
+| Cách upgrade | Image chạy sau đó | \`ui.message\` |
+|---|---|---|
+| không cờ, không values nào | 6.17.0 | giữ |
+| chỉ \`--set ui.color=red\` (không cờ) | 6.17.0 | **mất** (values chỉ còn \`ui.color\`, resources cũng mất) |
+| \`--reuse-values\` (có hay không \`--set\`) | **6.16.0** | giữ |
+| \`--reset-values\` | 6.17.0 | mất |
+| \`--reset-then-reuse-values\` (có hay không \`--set\`) | 6.17.0 | giữ |
+
+Dòng \`--reuse-values\` là cái bẫy của buổi: nó giữ values của revision trước **cùng với values mặc định của chart cũ**, nên \`image.tag\` mặc định của chart 6.16.0 (\`6.16.0\`) thắng chart mới. \`helm list\` ghi \`podinfo-6.17.0\`, \`curl\` vẫn trả \`"version": "6.16.0"\` (đo). Muốn lên chart mới mà giữ values của mình: \`--reset-then-reuse-values\` (có trong Helm 4.3.2 của lab), hay đưa lại đủ \`-f values.yaml\` cộng \`--set\`. Giống Spring Boot nâng starter mà vẫn ghim cứng \`spring.version\` cũ trong \`application.yml\`: thư viện mới, cấu hình cũ.
+
+**\`--wait --timeout\` báo lỗi, không cứu dịch vụ.** Upgrade với \`image.tag=6.99.0\` (tag không có trên ghcr.io): Pod mới \`ErrImagePull\`, hết 45 giây Helm in \`UPGRADE FAILED: resource Deployment/ckad/ckad-web-podinfo not ready … context deadline exceeded\` và ghi revision đó là \`failed\`. Chart podinfo đặt \`maxUnavailable: 1\` (đọc \`k -n ckad get deploy ckad-web-podinfo -o jsonpath='{.spec.strategy}'\`), nên với 1 replica Pod cũ bị xoá **ngay** lúc bắt đầu rollout: trong lúc chờ, Deployment \`0/1\`, \`curl\` tới Service bị từ chối (mã 7, đo). So với d05: ở đó \`maxUnavailable: 0\` giữ 4 Pod cũ. Helm 4 không tự rollback; \`--rollback-on-failure\` (tên cũ \`--atomic\`) mới làm việc đó (theo \`helm upgrade --help\`). Bạn đọc \`helm status\`, \`helm history\`, rồi \`helm rollback <rel> <revision tốt>\`.
+
+**Helm 4 và server-side apply.** Release mới của Helm 4 được cài bằng server-side apply: \`managedFields\` của \`ckad-web-podinfo\` có \`helm Apply\` (đo). Không object nào của release được tạo trước bằng \`kubectl apply\`, nên không có conflict và không cần \`--force-conflicts\` (khác với shop ở CKA s37, nơi Helm nhận lại object của \`kubectl-client-side-apply\`).
+
+**Kustomize là overlay không template.** Base là YAML hợp lệ, không có \`{{ }}\`; overlay chỉ nói "lấy base, đổi những chỗ này", giống \`application-dev.yml\` đè lên \`application.yml\` mà không sửa nó. Trong một \`kustomization.yaml\` của overlay:
+- \`resources: [../../base]\`: lấy base (không chép);
+- \`namespace\`, \`namePrefix: dev-\`: đổi tên mọi object **và mọi chỗ tham chiếu tới chúng** (\`envFrom\` \`kz-config\` thành \`dev-kz-config-<hash>\`), nhưng không đổi nhãn: \`app: kz-web\` vẫn là \`app: kz-web\`. Đo trong drill: overlay \`prod-\` thứ hai trong cùng namespace làm Service \`dev-kz-web\` (selector \`app=kz-web\`) chọn cả Pod prod;
+- \`images\`: đổi tag theo tên image, không cần patch;
+- \`patches\`: strategic merge patch (một tệp có \`kind\`/\`metadata.name\`) hay JSON 6902 với \`target\`. \`patchesStrategicMerge\` cũ vẫn chạy với Kustomize v5.8.1 của kubectl 1.37, chỉ in \`Warning: 'patchesStrategicMerge' is deprecated. Please use 'patches' instead.\` (đo);
+- \`configMapGenerator\`: sinh ConfigMap có đuôi hash.
+
+**Hash của configMapGenerator làm Pod rollout khi config đổi.** Kubernetes không khởi động lại Pod khi ConfigMap đổi; biến môi trường chỉ đọc lúc container khởi động. Kustomize băm **dữ liệu** của ConfigMap vào tên (\`dev-kz-config-ht2mt4mmcm\`; đo: cùng dữ liệu ra cùng hash dù đổi \`namePrefix\`, \`namespace\` hay dùng \`envs:\` thay cho \`literals:\`) và sửa \`envFrom\` theo. Đổi một literal là đổi tên ConfigMap, tức đổi template của Pod, tức một lượt rolling update như mọi lần đổi image, và \`rollout undo\` cũng quay về ConfigMap cũ. ConfigMap cũ không bị xoá (đo: \`apply -k\` để lại \`prod-kz-config-5gmd4b5k2g\` bên cạnh bản mới). Giống bản build có hash nội dung (\`app.3f9a1c.js\`): đổi nội dung là đổi tên, nên không cache nào trả nhầm bản cũ.
+
+**Chọn cái nào.** Helm khi bạn **dùng** phần mềm người khác đóng gói (chart có values được thiết kế sẵn, phiên bản, rollback có lịch sử); Kustomize khi bạn **sở hữu** YAML và chỉ cần vài biến thể theo môi trường. Hai thứ không loại nhau: \`helm template … > base.yaml\` rồi Kustomize đè lên là cách làm thật ở nhiều đội.`,
+    refs: [
+      { label: "CKAD Study Guide, chương 12 (Helm)", href: "#/docs/ckadbook-12" },
+      { label: "CKA Study Guide, chương 8 (Helm và Kustomize)", href: "#/docs/ckabook-08" },
+      { label: "Bài lộ trình CKAD: Helm — install/upgrade/rollback/uninstall, repo, --set, values.yaml, helm template", href: "#/roadmap/ckad/w7-3" },
+      { label: "Bài lộ trình CKAD: Kustomize — kustomization.yaml, bases/overlays, kubectl apply -k", href: "#/roadmap/ckad/w7-4" },
+      { label: "CKA s37: Helm — cài component và viết chart cho shop", href: "#/practice/cka/s37" },
+      { label: "CKA s38: Kustomize — base và overlay cho shop", href: "#/practice/cka/s38" },
+      { label: "kubernetes.io: Declarative Management of Kubernetes Objects Using Kustomize", href: "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/" },
+      { label: "kubernetes.io: kubectl diff", href: "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_diff/" },
+      { label: "helm.sh: helm upgrade (--reuse-values, --reset-then-reuse-values, --wait, --rollback-on-failure)", href: "https://helm.sh/docs/helm/helm_upgrade/" },
+      { label: "helm.sh: helm rollback", href: "https://helm.sh/docs/helm/helm_rollback/" },
+      { label: "helm.sh: Helm 4 Overview", href: "https://helm.sh/docs/overview/" },
+    ],
+    stateIn: "Đầu ra d05 (`./labs/lab verify ckad d05` đạt 5/5): namespace `ckad` có `hello`, `hello-info`, Job/CronJob của d01–d04, `web-blue`/`web-green`, `api-stable`/`api-canary` của d05; Helm v4.3.2 và repo `podinfo` (`https://stefanprodan.github.io/podinfo`, thêm ở CKA s37) có trên cka-cp. Lab chưa ở đó thì chạy trên Mac `./labs/lab restore ckad d05`. Rồi `./labs/lab begin ckad d06`: verify d05 kiểm đầu vào; `setup.sh` kéo `ghcr.io/stefanprodan/podinfo:6.16.0` và `:6.17.0` vào containerd của cka-w1, cka-w2 (khoảng 30 giây mỗi image lần đầu, đo), tạo `~/ckad/d06` và `~/drills/d06`, xoá `~/drills/d06/answers.env` của lần trước và chép base Kustomize vào `~/ckad/d06/kz/base` (Deployment và Service `kz-web`, image agnhost với tag giữ chỗ `set-by-overlay`, `envFrom` ConfigMap `kz-config` chưa có). `begin` lần hai chỉ chép lại base, không đụng release `ckad-web` hay overlay của bạn. Object của d05 giữ nguyên (đo `free -m` trong và sau buổi: cka-w2 còn ít nhất 416 MiB available, trên ngưỡng 300 MiB, nên không thu nhỏ gì).",
+    stateOut: "Namespace `ckad` có thêm release Helm `ckad-web` (chart `podinfo-6.17.0`, 4 revision: install 6.16.0, upgrade 6.17.0, upgrade hỏng tag 6.99.0 `failed`, rollback về 2 đang `deployed`) với Deployment và Service `ckad-web-podinfo` (1 Pod, `ui.message` và `ui.color` của đề); Deployment `dev-kz-web` (2 Pod agnhost 2.67.0), Service `dev-kz-web` và ConfigMap `dev-kz-config-<hash>` áp từ overlay `~/ckad/d06/kz/overlays/dev`; `~/ckad/d06/values.yaml`, `~/ckad/d06/rendered.yaml`; `FAILED_REVISION` và `HASHED_CM` trong `~/drills/d06/answers.env`. Object của d01–d05 không đổi.",
+    tasks: [
+      { id: "t1", text: "Trên Mac: `./labs/lab begin ckad d06` (verify d05 phải đạt 5/5). Trên cka-cp: `helm repo list` (có `podinfo` từ CKA s37; không có thì `helm repo add podinfo https://stefanprodan.github.io/podinfo && helm repo update`), `helm search repo podinfo/podinfo --versions | head -4`, rồi `helm show values podinfo/podinfo --version 6.16.0` và tìm các khoá `replicaCount`, `ui.message`, `ui.color`, `image.tag`, `resources`. Bước tra cứu này không để lại dấu vết trên cluster nên verify không chấm." },
+      { id: "t2", text: "Viết `~/ckad/d06/values.yaml`: `replicaCount: 1`, `ui.message: \"Xin chào từ d06\"`, resources requests `10m`/`16Mi`, limits `50m`/`64Mi`. Cài release `ckad-web` của chart `podinfo/podinfo` bản **6.16.0** vào namespace `ckad` với `-f ~/ckad/d06/values.yaml --wait`. Gọi Service từ cka-cp: `ip=$(k -n ckad get svc ckad-web-podinfo -o jsonpath='{.spec.clusterIP}'); curl -s $ip:9898/` và đọc `version`, `color`, `message`." },
+      { id: "t3", text: "Nâng `ckad-web` lên chart **6.17.0**, giữ mọi values đã đưa ở t2 và thêm `ui.color` = `#2e8b57`. Sau lần nâng, ứng dụng phải chạy **6.17.0** (`curl` trả `\"version\": \"6.17.0\"`). Đọc bảng \"Helm nhớ values\" ở phần Tư duy trước khi chọn cờ: `--reuse-values` ở bước này giữ image 6.16.0. Xem `helm get values ckad-web -n ckad` và thêm `-a`: khác nhau chỗ nào?" },
+      { id: "t4", text: "Tình huống hỏng: `helm upgrade ckad-web podinfo/podinfo --version 6.17.0 -n ckad --reuse-values --set image.tag=6.99.0 --wait --timeout 45s`. Trong lúc chờ và sau khi lỗi: `k -n ckad get deploy,pod -l app.kubernetes.io/name=ckad-web-podinfo`, `curl` lại Service (còn trả lời không? vì sao?), `helm status ckad-web -n ckad`, `helm history ckad-web -n ckad`. Ghi `FAILED_REVISION=<số revision failed>` vào `~/drills/d06/answers.env`. Rồi `helm rollback ckad-web <revision tốt> -n ckad --wait` về revision 2 và xem `helm history` lần nữa. Lịch sử cuối phải đúng 4 revision (install, upgrade, hỏng, rollback); lỡ upgrade thêm hay sai một bước thì `helm uninstall ckad-web -n ckad` và làm lại t2–t4 (khoảng 3 phút)." },
+      { id: "t5", text: "Xem trước không cài: `helm template ckad-web podinfo/podinfo --version 6.17.0 -n ckad -f ~/ckad/d06/values.yaml > ~/ckad/d06/rendered.yaml`. Tìm Deployment và image trong tệp (`grep -n 'kind:\\|image:' ~/ckad/d06/rendered.yaml`). Ba Pod có annotation `helm.sh/hook: test-success` là gì, và vì sao `helm get manifest ckad-web -n ckad` không có chúng?" },
+      { id: "t6", text: "Kustomize: đọc `~/ckad/d06/kz/base` (`cat`, `k kustomize ~/ckad/d06/kz/base`) và **không sửa base**. Viết `~/ckad/d06/kz/overlays/dev/kustomization.yaml`: `namespace: ckad`, `namePrefix: dev-`, `resources: [../../base]`, `images` đặt tag `2.67.0` cho `registry.k8s.io/e2e-test-images/agnhost`, `patches` (2 replica, limits `50m`/`32Mi` cho container `web`), `configMapGenerator` `kz-config` với literal `GREETING=xin-chao`. Xem trước bằng `k kustomize ~/ckad/d06/kz/overlays/dev` và `k diff -k ~/ckad/d06/kz/overlays/dev`, rồi `k apply -k ~/ckad/d06/kz/overlays/dev` và chờ `deploy/dev-kz-web` 2/2." },
+      { id: "t7", text: "Ghi `HASHED_CM=<tên ConfigMap mà dev-kz-web đang đọc>` vào `~/drills/d06/answers.env` (lấy từ `envFrom` của Deployment, không gõ lại bằng tay). Kiểm trong container: `k -n ckad exec deploy/dev-kz-web -- printenv GREETING`. Chạy lại `k diff -k ~/ckad/d06/kz/overlays/dev`: không in gì và `echo $?` là 0." },
+      { id: "t8", text: "Trên Mac: `./labs/lab verify ckad d06` phải đạt 5/5." },
+    ],
+    hints: [
+      "Tên object của chart podinfo là `<release>-podinfo` (`ckad-web-podinfo`), nhãn Pod `app.kubernetes.io/name=ckad-web-podinfo`, cổng HTTP 9898. Không nhớ thì `helm get manifest ckad-web -n ckad | grep -A3 '^kind:'` hay `helm status ckad-web -n ckad --show-resources`.",
+      "`helm get values <rel>` chỉ in values bạn đưa vào (USER-SUPPLIED); thêm `-a` (`--all`) mới thấy values đã gộp với mặc định của chart, gồm `image.tag`. Sau upgrade mà `-a` vẫn ghi `tag: 6.16.0` là bạn đã dùng `--reuse-values`.",
+      "`--set ui.color=#2e8b57` không cần nháy (dấu `#` giữa từ không phải chú thích của shell), nhưng viết `--set ui.color='#2e8b57'` cho chắc. Giá trị có dấu phẩy phải thoát (`\\,`) vì `--set` dùng phẩy để tách nhiều khoá.",
+      "`FAILED_REVISION` là số trong cột REVISION của dòng `failed` trong `helm history`, không phải số của rollback. `helm list -n ckad --failed` cũng thấy release khi revision hiện tại là failed.",
+      "`k kustomize` báo `no resource matches strategic merge patch \"Deployment.v1.apps/dev-kz-web.[noNs]\"` (đo): patch phải dùng tên **trong base** (`kz-web`), không phải tên sau `namePrefix` (`dev-kz-web`). Container trong patch cũng theo tên `web` của base.",
+      "`images[].name` khớp phần tên image **không có tag** (`registry.k8s.io/e2e-test-images/agnhost`). Để `newTag` trong nháy: `newTag: 2.70` (không nháy) là số với YAML và kustomize báo `cannot unmarshal number into Go struct field Image.images.newTag of type string` (đo); `2.67.0` có hai dấu chấm nên tình cờ vẫn là chuỗi.",
+      "`k diff -k` thoát mã 1 khi có khác biệt (không phải lỗi), mã 0 khi khớp, lớn hơn 1 khi lỗi thật. Ngay sau `apply -k` mà vẫn mã 1: có ai đó (hay một lệnh `k scale`/`k edit`) đã đổi object trên cluster.",
+    ],
+    solution: `Output là của máy soạn bài (2026-11-30, Kubernetes 1.37.2, Helm v4.3.2, Kustomize v5.8.1 trong kubectl, sau \`begin ckad d06\`); tên Pod, hash và giờ của bạn sẽ khác (trừ hash của ConfigMap và \`pod-template-hash\`: cùng nội dung thì cùng hash). Output \`curl\` của bước 2 và của lúc đang chờ ở bước 4 lấy từ một lần chạy thử với release \`x-web\` (cùng chart, cùng \`values.yaml\`), vì lần chạy chính không gọi Service ở hai thời điểm đó. Mọi lệnh chạy trên cka-cp, trong \`~/ckad/d06\`.
+
+**1. Repo và values của chart**
+
+\`\`\`bash
+helm repo list
+# NAME    	URL
+# podinfo 	https://stefanprodan.github.io/podinfo
+# jetstack	https://charts.jetstack.io
+helm search repo podinfo/podinfo --versions | head -4
+# NAME           	CHART VERSION	APP VERSION	DESCRIPTION
+# podinfo/podinfo	6.17.0       	6.17.0     	Podinfo Helm chart for Kubernetes
+# podinfo/podinfo	6.16.0       	6.16.0     	Podinfo Helm chart for Kubernetes
+# podinfo/podinfo	6.15.0       	6.15.0     	Podinfo Helm chart for Kubernetes
+helm show values podinfo/podinfo --version 6.16.0 | grep -A2 '^ui:'
+# ui:
+#   color: "#34577c"
+#   message: ""
+\`\`\`
+
+\`helm search repo\` đọc cache trên máy (\`~/.cache/helm/repository/podinfo-index.yaml\`), không gọi mạng; bản mới vừa phát hành mà không thấy thì \`helm repo update\`.
+
+**2. Cài chart 6.16.0 bằng values.yaml**
+
+\`\`\`yaml
+# ~/ckad/d06/values.yaml
+replicaCount: 1
+ui:
+  message: "Xin chào từ d06"
+resources:
+  requests: {cpu: 10m, memory: 16Mi}
+  limits: {cpu: 50m, memory: 64Mi}
+\`\`\`
+
+\`\`\`bash
+helm install ckad-web podinfo/podinfo --version 6.16.0 -n ckad -f values.yaml --wait
+# NAME: ckad-web
+# LAST DEPLOYED: Mon Nov 30 01:03:43 2026
+# NAMESPACE: ckad
+# STATUS: deployed
+# REVISION: 1
+# DESCRIPTION: Install complete
+ip=$(k -n ckad get svc ckad-web-podinfo -o jsonpath='{.spec.clusterIP}')
+curl -s $ip:9898/ | grep -E '"(version|color|message)"'
+#   "version": "6.16.0",
+#   "color": "#34577c",
+#   "message": "Xin chào từ d06",
+\`\`\`
+
+Cài xong trong 3,5–6,4 giây vì \`setup.sh\` đã kéo image vào hai worker; kéo lần đầu từ ghcr.io mất ~30 giây mỗi image (đo).
+
+**3. Lên chart 6.17.0, giữ values, thêm ui.color**
+
+\`\`\`bash
+helm upgrade ckad-web podinfo/podinfo --version 6.17.0 -n ckad --reset-then-reuse-values --set ui.color='#2e8b57' --wait
+# Release "ckad-web" has been upgraded. Happy Helming!
+# …
+# REVISION: 2
+helm get values ckad-web -n ckad
+# USER-SUPPLIED VALUES:
+# replicaCount: 1
+# resources:
+#   limits:
+#     cpu: 50m
+#     memory: 64Mi
+#   requests:
+#     cpu: 10m
+#     memory: 16Mi
+# ui:
+#   color: '#2e8b57'
+#   message: Xin chào từ d06
+curl -s $ip:9898/ | grep -E '"(version|color|message)"'
+#   "version": "6.17.0",
+#   "color": "#2e8b57",
+#   "message": "Xin chào từ d06",
+\`\`\`
+
+\`--reset-then-reuse-values\` lấy values mặc định của chart **mới**, gộp values bạn đã đưa (revision 1), rồi \`--set\`. Cách khác cho cùng kết quả: \`helm upgrade … --version 6.17.0 -f values.yaml --set ui.color='#2e8b57'\` (đo: verify đạt). Với \`--reuse-values\` thì \`helm get values -a\` ghi \`tag: 6.16.0\`, Deployment vẫn chạy \`podinfo:6.16.0\` và verify đỏ \`image.tag 6.16.0, cần 6.17.0 (--reuse-values giữ default của chart cũ)\` (đo); lịch sử Helm không sửa được, nên phải \`helm uninstall\` và làm lại.
+
+**4. Upgrade hỏng, đọc, rollback**
+
+\`\`\`bash
+helm upgrade ckad-web podinfo/podinfo --version 6.17.0 -n ckad --reuse-values --set image.tag=6.99.0 --wait --timeout 45s
+# level=WARN msg="upgrade failed" name=ckad-web error="resource Deployment/ckad/ckad-web-podinfo not ready. status: InProgress, message: Available: 0/1\\ncontext deadline exceeded"
+# Error: UPGRADE FAILED: resource Deployment/ckad/ckad-web-podinfo not ready. status: InProgress, message: Available: 0/1
+# context deadline exceeded
+\`\`\`
+
+Trong 45 giây đó, ở terminal thứ hai (output của lần chạy thử với release \`x-web\`, nên tên là \`x-web-podinfo\`; với \`ckad-web\` thay bằng \`ckad-web-podinfo\`):
+
+\`\`\`bash
+k -n ckad get pod -l app.kubernetes.io/name=x-web-podinfo      # 15 giây sau lệnh upgrade
+# NAME                             READY   STATUS         RESTARTS   AGE
+# x-web-podinfo-754fdd98cc-t4tz6   0/1     ErrImagePull   0          15s
+curl -s -m 3 $ip:9898/; echo "curl rc=$?"
+# curl rc=7
+k -n ckad get deploy x-web-podinfo
+# NAME            READY   UP-TO-DATE   AVAILABLE   AGE
+# x-web-podinfo   0/1     1            0           25s
+\`\`\`
+
+Không còn Pod nào phục vụ: chart đặt \`rollingUpdate.maxUnavailable: 1\`, nên với 1 replica controller xoá Pod 6.17.0 ngay khi rollout bắt đầu (mã 7 của curl: kết nối bị từ chối, Service không có endpoint Ready). \`--wait\` chỉ làm Helm chờ rồi báo lỗi.
+
+\`\`\`bash
+helm status ckad-web -n ckad | head -6
+# NAME: ckad-web
+# LAST DEPLOYED: Mon Nov 30 01:04:10 2026
+# NAMESPACE: ckad
+# STATUS: failed
+# REVISION: 3
+# DESCRIPTION: Upgrade "ckad-web" failed: resource Deployment/ckad/ckad-web-podinfo not ready. status: InProgress, message: Available: 0/1
+helm history ckad-web -n ckad
+# REVISION	UPDATED                 	STATUS    	CHART         	APP VERSION	DESCRIPTION
+# 1       	Mon Nov 30 01:03:43 2026	superseded	podinfo-6.16.0	6.16.0     	Install complete
+# 2       	Mon Nov 30 01:03:57 2026	deployed  	podinfo-6.17.0	6.17.0     	Upgrade complete
+# 3       	Mon Nov 30 01:04:10 2026	failed    	podinfo-6.17.0	6.17.0     	Upgrade "ckad-web" failed: resource Deployment/ckad/ckad-web-podinfo not ready. status: InProgress, message: Available: ...
+echo FAILED_REVISION=3 > ~/drills/d06/answers.env
+helm rollback ckad-web 2 -n ckad --wait
+# Rollback was a success! Happy Helming!
+helm history ckad-web -n ckad
+# REVISION	UPDATED                 	STATUS    	CHART         	APP VERSION	DESCRIPTION
+# 1       	Mon Nov 30 01:03:43 2026	superseded	podinfo-6.16.0	6.16.0     	Install complete
+# 2       	Mon Nov 30 01:03:57 2026	superseded	podinfo-6.17.0	6.17.0     	Upgrade complete
+# 3       	Mon Nov 30 01:04:10 2026	failed    	podinfo-6.17.0	6.17.0     	Upgrade "ckad-web" failed: …
+# 4       	Mon Nov 30 01:04:55 2026	deployed  	podinfo-6.17.0	6.17.0     	Rollback to 2
+k -n ckad get rs -l app.kubernetes.io/name=ckad-web-podinfo -o wide
+# NAME                          DESIRED   CURRENT   READY   …   IMAGES
+# ckad-web-podinfo-5bf8df7f98   1         1         1       …   ghcr.io/stefanprodan/podinfo:6.17.0
+# ckad-web-podinfo-6fbf7cb444   0         0         0       …   ghcr.io/stefanprodan/podinfo:6.99.0
+# ckad-web-podinfo-c5857b6c5    0         0         0       …   ghcr.io/stefanprodan/podinfo:6.16.0
+\`\`\`
+
+Lúc lỗi, revision 2 vẫn ghi \`deployed\` (Helm chỉ đánh dấu revision hỏng là \`failed\`), nhưng cluster đang chạy template của revision 3. Rollback mất 3,6 giây và ghi revision 4 = chart + values của 2 (\`Rollback to 2\`). Mỗi revision là một Secret \`sh.helm.release.v1.ckad-web.v1\` … \`v4\` trong \`ckad\`. Muốn Helm tự rollback khi \`--wait\` hết giờ: \`--rollback-on-failure\` (Helm 4; Helm 3 là \`--atomic\`).
+
+**5. helm template ra tệp**
+
+\`\`\`bash
+helm template ckad-web podinfo/podinfo --version 6.17.0 -n ckad -f values.yaml > rendered.yaml
+grep -n 'kind:\\|image:' rendered.yaml
+# 4:kind: Service
+# 30:kind: Deployment
+# 59:          image: "ghcr.io/stefanprodan/podinfo:6.17.0"
+# 127:kind: Pod
+# 145:      image: ghcr.io/grpc-ecosystem/grpc-health-probe:v0.4.56
+# 152:kind: Pod
+# 170:      image: giantswarm/tiny-tools
+# 185:kind: Pod
+# 203:      image: curlimages/curl:7.69.0
+\`\`\`
+
+Ba Pod cuối là hook \`helm.sh/hook: test-success\` của \`helm test\`: \`helm template\` in cả hook, còn \`helm get manifest\` chỉ có object của release (hook lưu riêng, \`helm get hooks\`). \`helm template\` không đọc release đang chạy nên không biết \`ui.color\` của t3: tệp chỉ có values từ \`-f\`.
+
+**6. Overlay dev**
+
+\`\`\`yaml
+# ~/ckad/d06/kz/overlays/dev/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ckad
+namePrefix: dev-
+resources:
+- ../../base
+images:
+- name: registry.k8s.io/e2e-test-images/agnhost
+  newTag: "2.67.0"
+patches:
+- path: web-patch.yaml
+configMapGenerator:
+- name: kz-config
+  literals:
+  - GREETING=xin-chao
+\`\`\`
+
+\`\`\`yaml
+# ~/ckad/d06/kz/overlays/dev/web-patch.yaml  (tên theo base: kz-web, container web)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kz-web
+spec:
+  replicas: 2
+  template:
+    spec:
+      containers:
+      - name: web
+        resources:
+          limits: {cpu: 50m, memory: 32Mi}
+\`\`\`
+
+\`\`\`bash
+cd ~/ckad/d06/kz
+k kustomize overlays/dev | grep -E '^kind:|^  name:|image:'
+# kind: ConfigMap
+#   name: dev-kz-config-ht2mt4mmcm
+# kind: Service
+#   name: dev-kz-web
+# kind: Deployment
+#   name: dev-kz-web
+#         image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+k apply -k overlays/dev
+# configmap/dev-kz-config-ht2mt4mmcm created
+# service/dev-kz-web created
+# deployment.apps/dev-kz-web created
+k -n ckad rollout status deploy/dev-kz-web
+# …
+# deployment "dev-kz-web" successfully rolled out
+\`\`\`
+
+Trước \`apply\`, \`k diff -k overlays/dev\` in toàn bộ object mới (dòng \`+\`) và thoát mã 1. \`namePrefix\` đổi \`kz-config\` trong \`envFrom\` thành tên có hash; tag \`set-by-overlay\` của base không bao giờ tới cluster. Cách khác cho cùng kết quả: \`patchesStrategicMerge: [web-patch.yaml]\` (cũ) in cảnh báo deprecated rồi ra đúng YAML như \`patches\` (đo: \`diff\` hai bản render rỗng, verify đạt); patch JSON 6902 với \`target: {kind: Deployment, name: kz-web}\` cũng được (drill 2).
+
+**7. HASHED_CM và kiểm**
+
+\`\`\`bash
+cm=$(k -n ckad get deploy dev-kz-web -o jsonpath='{.spec.template.spec.containers[0].envFrom[0].configMapRef.name}')
+echo HASHED_CM=$cm >> ~/drills/d06/answers.env
+cat ~/drills/d06/answers.env
+# FAILED_REVISION=3
+# HASHED_CM=dev-kz-config-ht2mt4mmcm
+k -n ckad exec deploy/dev-kz-web -- printenv GREETING
+# xin-chao
+k diff -k overlays/dev; echo $?
+# 0
+\`\`\`
+
+\`managedFields\` của \`dev-kz-web\` có \`kubectl-client-side-apply\` (\`apply -k\` là \`kubectl apply\` thường, ghi \`last-applied-configuration\`), còn của \`ckad-web-podinfo\` là \`helm Apply\` (server-side apply của Helm 4).
+
+Lời giải tự động: \`labs/ckad/sessions/d06/apply.sh\` (chạy \`setup.sh\` rồi \`files/solve.sh\`; base ở \`labs/ckad/sessions/d06/files/kz-base/\`).`,
+    exam: {
+      patterns: [
+        "\"Cài chart X bản Y từ repo R thành release Z ở namespace N, đặt key=value\" — `helm repo add R <url>` (nếu chưa có), `helm search repo R/X --versions`, `helm show values R/X --version Y | grep -n key`, `helm install Z R/X --version Y -n N --set key=value` (thêm `--create-namespace` nếu namespace chưa có).",
+        "\"Nâng release Z lên bản Y2, giữ cấu hình hiện tại và đổi một giá trị\" — `helm upgrade Z R/X --version Y2 -n N --reset-then-reuse-values --set key=value`; kiểm `helm get values Z -n N -a` và image thật của Deployment. Không có cờ đó (Helm cũ) thì `helm get values Z -n N -o yaml > cur.yaml` rồi `-f cur.yaml --set …`.",
+        "\"Release Z đang lỗi sau lần upgrade gần nhất, đưa về bản chạy được và ghi số revision lỗi vào tệp F\" — `helm history Z -n N` (dòng `failed`), `helm rollback Z <revision deployed/superseded trước đó> -n N`, `helm list -n N`.",
+        "\"Ghi manifest mà chart X bản Y sinh ra với values V vào tệp F, không cài\" — `helm template Z R/X --version Y -n N -f V > F` (hay `--set`); đề hỏi image hay số replica thì `grep` trong F.",
+        "\"Thư mục D có base; tạo overlay ở D/overlays/O đặt namespace, tiền tố tên, tag image, số replica và một ConfigMap sinh từ literal, rồi áp\" — `namespace`, `namePrefix`, `resources: [../../base]`, `images`, `patches` (hay `replicas:`), `configMapGenerator`; `k kustomize`, `k apply -k D/overlays/O`.",
+      ],
+      timeTargetMin: 6,
+      drills: [
+        {
+          text: "Trong 6 phút, namespace `ckad`: cài release `drill-web` của `podinfo/podinfo` bản 6.16.0 chỉ bằng `--set` (1 replica, `ui.message=drill`, requests `10m`/`16Mi`, limits `50m`/`64Mi`). Nâng lên 6.17.0 giữ nguyên các values đó, kiểm image thật của Deployment. Quay về revision 1 và kiểm image lần nữa. Xem `helm history` (bao nhiêu revision?), rồi gỡ release.",
+          timeLimitMin: 6,
+          solution: "```bash\nhelm install drill-web podinfo/podinfo --version 6.16.0 -n ckad --set replicaCount=1,ui.message=drill \\\n  --set resources.requests.cpu=10m,resources.requests.memory=16Mi,resources.limits.cpu=50m,resources.limits.memory=64Mi --wait\nhelm upgrade drill-web podinfo/podinfo --version 6.17.0 -n ckad --reset-then-reuse-values --wait\nhelm get values drill-web -n ckad\n# USER-SUPPLIED VALUES:\n# replicaCount: 1\n# resources:\n#   limits:\n#     cpu: 50m\n#     memory: 64Mi\n#   requests:\n#     cpu: 10m\n#     memory: 16Mi\n# ui:\n#   message: drill\nk -n ckad get deploy drill-web-podinfo -o jsonpath='{.spec.template.spec.containers[0].image}'; echo\n# ghcr.io/stefanprodan/podinfo:6.17.0\nhelm rollback drill-web 1 -n ckad --wait\nk -n ckad get deploy drill-web-podinfo -o jsonpath='{.spec.template.spec.containers[0].image}'; echo\n# ghcr.io/stefanprodan/podinfo:6.16.0\nhelm history drill-web -n ckad\n# REVISION\tUPDATED                 \tSTATUS    \tCHART         \tAPP VERSION\tDESCRIPTION\n# 1       \tMon Nov 30 01:12:24 2026\tsuperseded\tpodinfo-6.16.0\t6.16.0     \tInstall complete\n# 2       \tMon Nov 30 01:12:28 2026\tsuperseded\tpodinfo-6.17.0\t6.17.0     \tUpgrade complete\n# 3       \tMon Nov 30 01:12:33 2026\tdeployed  \tpodinfo-6.16.0\t6.16.0     \tRollback to 1\nhelm uninstall drill-web -n ckad --wait\n```\nMột `--set` nhận nhiều khoá cách nhau bằng dấu phẩy; khoá lồng nhau viết bằng dấu chấm. Upgrade không có `--set` nào mà vẫn giữ values thì `--reset-then-reuse-values` (đo: image 6.17.0, values còn nguyên); bỏ cờ cũng giữ được values khi không đưa values mới (đo), nhưng chỉ cần thêm một `--set` là mất hết phần còn lại. Rollback về 1 tạo revision 3 mang chart 6.16.0: lịch sử chỉ thêm, không lùi.",
+        },
+        {
+          text: "Trong 6 phút, từ base `~/ckad/d06/kz/base` (không sửa base): overlay `~/ckad/d06/kz/overlays/prod` với `namespace: ckad`, `namePrefix: prod-`, tag agnhost `2.67.0`, limits `50m`/`32Mi` bằng một patch JSON 6902 (`target`), nhãn `env: prod` gắn cả vào selector, `configMapGenerator` `kz-config` với `GREETING=chao-prod`. Apply, xem ReplicaSet. Đổi literal thành `GREETING=chao-prod-v2`, apply lại: Pod có được thay không, ConfigMap cũ còn không? Dọn sạch overlay prod (cả ConfigMap cũ).",
+          timeLimitMin: 6,
+          solution: "```yaml\n# ~/ckad/d06/kz/overlays/prod/kustomization.yaml\nnamespace: ckad\nnamePrefix: prod-\nresources:\n- ../../base\nimages:\n- name: registry.k8s.io/e2e-test-images/agnhost\n  newTag: \"2.67.0\"\npatches:\n- target: {kind: Deployment, name: kz-web}\n  patch: |-\n    - op: add\n      path: /spec/template/spec/containers/0/resources/limits\n      value: {cpu: 50m, memory: 32Mi}\nlabels:\n- pairs: {env: prod}\n  includeSelectors: true\nconfigMapGenerator:\n- name: kz-config\n  literals:\n  - GREETING=chao-prod\n```\n```bash\ncd ~/ckad/d06/kz/overlays/prod\nk apply -k . && k -n ckad rollout status deploy/prod-kz-web\n# configmap/prod-kz-config-5gmd4b5k2g created\n# service/prod-kz-web created\n# deployment.apps/prod-kz-web created\nk -n ckad get rs -l env=prod\n# NAME                     DESIRED   CURRENT   READY   AGE\n# prod-kz-web-5c679f5d57   1         1         1       9s\nsed -i 's/GREETING=chao-prod/GREETING=chao-prod-v2/' kustomization.yaml\nk apply -k . && k -n ckad rollout status deploy/prod-kz-web\n# configmap/prod-kz-config-b7988748k8 created\n# service/prod-kz-web unchanged\n# deployment.apps/prod-kz-web configured\nk -n ckad get rs -l env=prod\n# NAME                     DESIRED   CURRENT   READY   AGE\n# prod-kz-web-5c679f5d57   0         0         0       17s\n# prod-kz-web-67d9d6b4c7   1         1         1       8s\nk -n ckad get cm | grep prod-kz\n# prod-kz-config-5gmd4b5k2g   1      17s\n# prod-kz-config-b7988748k8   1      8s\nk delete -k .\nk -n ckad delete cm -l env=prod      # ConfigMap cũ: delete -k chỉ biết bản hiện tại\ncd .. && rm -rf prod\n```\nĐổi literal là đổi hash, tức đổi tên ConfigMap trong template của Pod: một ReplicaSet mới, Pod được thay như khi đổi image. `apply -k` không xoá ConfigMap cũ (`prune` không bật), nên dọn bằng nhãn `env=prod`. `labels` với `includeSelectors: true` thêm `env: prod` vào cả selector của Deployment và Service prod, nhưng Service `dev-kz-web` vẫn chỉ chọn `app=kz-web`: trong lúc overlay prod chạy, EndpointSlice của `dev-kz-web` có cả Pod prod (đo). Hai overlay trong cùng namespace cần nhãn phân biệt ở **cả hai**. Dọn overlay prod trước khi verify: lúc nó còn chạy, dòng cuối của verify d06 đỏ `Service dev-kz-web chưa có đúng hai Pod của dev-kz-web làm endpoint` (đo).",
+        },
+      ],
+    },
+    tips: [
+      "Tra cứu trong đề không cần mạng: `helm show values R/X --version Y | grep -n -A3 <khoá>`, `helm get values Z -n N -a`, `helm status Z -n N --show-resources`, `helm history Z -n N`. `helm get manifest Z -n N` là YAML đang áp; so với `helm template` để thấy khác.",
+      "`helm install … --dry-run=client` không tạo release nhưng in kèm `STATUS: pending-install`, `HOOKS:` và `MANIFEST:` (đo); muốn đúng YAML để `grep` hay ghi tệp thì `helm template` gọn hơn.",
+      "`helm list -n N` chỉ hiện revision mới nhất của mỗi release; `--failed`, `--pending` lọc theo trạng thái. Helm 4 bỏ `helm list -a`.",
+      "Viết overlay nhanh: lệnh `kustomize` riêng không có trên cka-cp (nên không có `kustomize edit`), nhưng `k kustomize <dir>` có (Kustomize v5.8.1 trong kubectl 1.37). Xem trước bằng `k kustomize <dir> | less`, so với cluster bằng `k diff -k <dir>`, áp bằng `k apply -k <dir>`, gỡ bằng `k delete -k <dir>`.",
+      "Trường `replicas:` của kustomization (`replicas: [{name: kz-web, count: 2}]`, tên theo base) đổi số replica không cần patch (đo); `patches` dùng cho trường khác (resources, env, probe).",
+    ],
+    outcome: {
+      md: `Namespace \`ckad\` có release \`ckad-web\` (podinfo) đã đi đủ vòng install → upgrade → upgrade hỏng → rollback, một tệp \`rendered.yaml\` xem trước, và \`dev-kz-web\` áp từ overlay Kustomize trên base có sẵn. Trên Mac:
+
+\`\`\`bash
+./labs/lab verify ckad d06
+\`\`\`
+
+Verify đọc lịch sử và values thật của release (\`helm history\`, \`helm get values --revision N -a\`): đúng 4 revision, revision 1 chart \`podinfo-6.16.0\` với \`ui.message\` của đề, revision 2 chart \`podinfo-6.17.0\` có \`ui.color\` và vẫn giữ \`ui.message\`, revision 3 \`failed\` với \`image.tag\` 6.99.0, revision 4 \`deployed\` là rollback về 2; \`FAILED_REVISION\` so với dòng \`failed\` trong history (đoán \`2\` thì đỏ, đo). Release thứ hai cũng dùng chart podinfo (tên khác) không làm lẫn phần chấm (đo). Bản đang chạy: chart 6.17.0, values và Deployment mang image 6.17.0 (\`--reuse-values\` ở bước nâng thì đỏ, đo), env \`PODINFO_UI_MESSAGE\`/\`PODINFO_UI_COLOR\`, 1/1 Pod Ready, requests/limits ≤ 50m/64Mi, và \`curl\` tới Service trả \`version\`, \`message\`, \`color\` đúng. \`rendered.yaml\` phải có Deployment \`ckad-web-podinfo\` nhãn \`helm.sh/chart: podinfo-6.17.0\`, image 6.17.0 và \`ui.message\`, resources từ \`values.yaml\` (render bằng \`--version 6.16.0\` thì đỏ, đo). Với Kustomize: overlay dựng được, lấy \`../../base\` làm resources, base còn nguyên (đặt tag trong base thì đỏ, đo), sinh \`dev-kz-web\` và ConfigMap \`dev-kz-config-<hash>\` trong \`ckad\`, và \`kubectl diff -k\` không thấy khác (sửa overlay mà chưa \`apply -k\` thì đỏ, đo). Dòng cuối: \`dev-kz-web\` 2/2 với agnhost 2.67.0 và limits nhỏ, \`envFrom\` trỏ ConfigMap mà verify **tính lại hash** từ chính dữ liệu của nó bằng kustomize (áp YAML thường với ConfigMap \`dev-kz-config\` không hash, hay ConfigMap tự đặt \`dev-kz-config-abcde12345\`, đều đỏ, đo), \`printenv GREETING\` trong container là \`xin-chao\`, Service \`dev-kz-web\` có đúng hai Pod đó làm endpoint, \`HASHED_CM\` khớp, và trạng thái gốc (node, shop, CRD) còn khoẻ.
+
+Verify không phân biệt được: \`helm get manifest ckad-web -n ckad > rendered.yaml\` với \`helm template\` (cả hai có Deployment 6.17.0, đo: đạt), \`--reset-then-reuse-values\` với \`-f values.yaml --set ui.color=…\` ở bước nâng (cùng values, cùng image), \`patches\` với \`patchesStrategicMerge\` (cùng output). Bước \`helm search repo\`/\`helm show values\` không để lại dấu vết nên không chấm.`,
+      verifyOutput: "lab: kiểm d06\n  (chờ apiserver, shop và Pod của ckad-web, dev-kz-web, nếu đang khởi động: tối đa ~11 phút)\n  ✓ Lịch sử Helm ckad-web: 1 install 6.16.0, 2 upgrade 6.17.0, 3 failed (tag 6.99.0), 4 rollback về 2; FAILED_REVISION khớp history\n  ✓ ckad-web đang chạy chart podinfo-6.17.0, image 6.17.0, ui.message và ui.color của đề, 1/1 Pod Ready, ≤ 50m/64Mi; GET / trả đúng\n  ✓ ~/ckad/d06/rendered.yaml là helm template của ckad-web: Deployment chart podinfo-6.17.0, image 6.17.0, values từ values.yaml\n  ✓ Overlay kz/overlays/dev dựng từ ../../base còn nguyên, sinh dev-kz-web và ConfigMap có hash; kubectl diff -k không khác\n  ✓ dev-kz-web 2/2 với agnhost:2.67.0, ≤ 50m/64Mi, envFrom ConfigMap có hash (GREETING=xin-chao), HASHED_CM khớp; gốc còn khoẻ\n  → 5/5 đạt",
+      projectDelta: "Không thêm mảnh project mới: d06 đóng gói các Deployment kiểu d05 bằng hai cách mà dự án thật dùng (chart có sẵn cài bằng Helm có lịch sử rollback; YAML của mình biến thể theo môi trường bằng overlay Kustomize với ConfigMap có hash). Buổi d07 làm việc với manifest cũ dùng API đã bị gỡ.",
+    },
+    review: [
+      { q: "Release cài từ chart 6.16.0. Bạn chạy `helm upgrade R repo/chart --version 6.17.0 --reuse-values --set ui.color=red`. `helm list` ghi chart 6.17.0 nhưng ứng dụng báo 6.16.0. Vì sao, và lệnh đúng là gì?", a: "`--reuse-values` giữ values của revision trước cùng với values mặc định của chart cũ, nên `image.tag: 6.16.0` (mặc định của chart 6.16.0) đè mặc định của chart mới (đo trên lab: `helm get values -a` ghi `tag: 6.16.0`, Deployment chạy `podinfo:6.16.0`). Dùng `--reset-then-reuse-values --set ui.color=red` (mặc định của chart mới, rồi values bạn đã đưa, rồi `--set`), hay đưa lại đủ `-f values.yaml --set ui.color=red`." },
+      { q: "`helm upgrade … --set image.tag=6.99.0 --wait --timeout 45s` thất bại. Trạng thái của release và của cluster lúc đó là gì, và vì sao Service podinfo không trả lời?", a: "Helm ghi revision mới là `failed`, revision trước vẫn ghi `deployed`, nhưng cluster đang chạy template của revision hỏng: Deployment `0/1`, Pod mới `ErrImagePull`. Chart podinfo đặt `maxUnavailable: 1`, nên với 1 replica controller xoá Pod cũ ngay khi rollout bắt đầu: Service không còn endpoint Ready (curl mã 7, đo). Helm 4 không tự rollback trừ khi có `--rollback-on-failure`; bạn `helm rollback R <revision tốt>`, tạo revision mới chép revision đó." },
+      { q: "`helm template` và `helm get manifest` đều in YAML của release. Khác nhau ở đâu?", a: "`helm template` render từ chart và values bạn đưa trên dòng lệnh, không cần release và không đọc values đã lưu (không biết `ui.color` đặt ở lần upgrade); nó in cả hook (Pod `helm.sh/hook: test-success` của podinfo). `helm get manifest` đọc manifest đã lưu trong Secret của revision hiện tại (đúng thứ đang áp), không có hook. Đề hỏi \"sinh manifest mà không cài\" là `helm template`." },
+      { q: "Overlay có `namePrefix: dev-` và `configMapGenerator` `kz-config`. Deployment trong base đọc `envFrom` ConfigMap `kz-config`. Trên cluster, Deployment đọc ConfigMap tên gì, và chuyện gì xảy ra khi bạn đổi literal rồi `apply -k`?", a: "Kustomize đổi tên ConfigMap thành `dev-kz-config-<hash của dữ liệu>` và sửa mọi chỗ tham chiếu, kể cả `envFrom` trong template của Pod. Đổi literal là đổi hash, tức đổi tên trong template: Deployment ra ReplicaSet mới và Pod được thay (biến môi trường chỉ đọc lúc khởi động, nên không có hash thì Pod giữ giá trị cũ). ConfigMap cũ còn lại trên cluster; `rollout undo` quay về nó." },
+      { q: "Vì sao patch của overlay phải ghi `name: kz-web` chứ không phải `dev-kz-web`, và vì sao hai overlay `dev-`, `prod-` trong cùng namespace có thể giẫm lên nhau?", a: "Patch được khớp với resource của base trước khi `namePrefix` đổi tên, nên dùng tên trong base (`kz-web`); ghi `dev-kz-web` thì kustomize báo không tìm thấy. `namePrefix` chỉ đổi tên, không đổi nhãn: cả hai bản đều có `app: kz-web`, nên Service `dev-kz-web` (selector `app=kz-web`) chọn cả Pod prod (đo trong drill). Cần nhãn phân biệt (`labels` với `includeSelectors: true`) ở cả hai overlay, hay hai namespace." },
+    ],
+  },
 ];

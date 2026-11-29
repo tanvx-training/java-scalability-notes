@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kz-web
+  labels: {app: kz-web}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: kz-web}
+  template:
+    metadata:
+      labels: {app: kz-web}
+    spec:
+      containers:
+      - name: web
+        image: registry.k8s.io/e2e-test-images/agnhost:set-by-overlay
+        args: ["serve-hostname", "--port", "8080"]
+        envFrom:
+        - configMapRef:
+            name: kz-config
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet: {path: /, port: 8080}
+          periodSeconds: 5
+        resources:
+          requests: {cpu: 10m, memory: 16Mi}

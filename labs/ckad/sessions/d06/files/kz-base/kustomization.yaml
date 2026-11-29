@@ -1,0 +1,8 @@
+# Base của d06 (đặt vào ~/ckad/d06/kz/base bởi setup.sh; đừng sửa): Deployment kz-web + Service kz-web, chưa có namespace.
+# Tag image là chỗ giữ, không kéo được: overlay đặt tag thật bằng `images`. ConfigMap kz-config mà Deployment đọc qua envFrom
+# không có ở đây: overlay sinh nó bằng configMapGenerator.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- deployment.yaml
+- service.yaml

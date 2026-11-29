@@ -3,7 +3,7 @@
 Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp này chỉ ghi những gì riêng của chương trình CKAD.
 
 - **Dùng chung VM với CKA.** `ckad` không có VM riêng: nó dùng ba VM `cka-cp`, `cka-w1`, `cka-w2` và image của `cka` (`env.sh` nạp `labs/cka/env.sh`). Trạng thái gốc là cluster CKA sau buổi s42 (`LAB_BASE="cka s42"`, mốc `st8-upgraded`).
-- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`–`d05` đã phát hành; d06–d17 còn là buổi khung, chưa có thư mục.
+- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`–`d06` đã phát hành; d07–d17 còn là buổi khung, chưa có thư mục.
 - **Mốc phải mang tiền tố `ckad-`.** Khi thêm `milestones`, mọi tên snapshot bắt đầu bằng `ckad-` để không đè lên mốc của CKA (`st0-done` … `st9-done`).
 - **Namespace `ckad`.** Mọi buổi CKAD làm trong namespace `ckad` (tạo ở `d01/apply.sh`, nhãn `app.kubernetes.io/part-of=ckad`), không đụng namespace hay release `shop`, NetworkPolicy, PV `postgres`, etcd. Dữ kiện "gốc còn khoẻ" (`BASE_NODES`, `BASE_SHOP`, `BASE_CRDS`) nằm ở `sessions/d01/files/base-facts.sh`; `d01/check.sh` và verify của d01–d04 gọi lại tệp này.
 - **podman chỉ có trên `cka-cp`.** `d01/setup.sh` và `d01/apply.sh` cài nó bằng apt (`files/podman.sh`, chờ khoá dpkg bằng `labs/cka/sessions/s42/files/aptlock.sh`): podman 4.9.3 của Ubuntu 24.04, đo 56–61 giây lần đầu. Mốc `st8-upgraded` của CKA không có podman, nên sau mỗi `restore` chuỗi `apply.sh` cài lại.
@@ -18,6 +18,8 @@ Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp n
 | d01 | `eclipse-temurin:21.0.13_9-jre-alpine-3.24` | Docker Hub (`docker.io/library`), đẩy 2026-11-05 | 74 MB nén, 210 MB trong podman |
 | d01 (drill 1), d02 (init `wait-catalog`, sidecar `log-shipper`, hai drill), d03 (mọi Job, CronJob, hai drill), d04 (`cache-hog`, hai drill) | `busybox:1.37` | Docker Hub (`docker.io/library`), đẩy 2026-10-28, có arm64 | 1.9 MB nén (arm64v8) |
 | d05 (`web-blue`, `web-green`, `api-stable`, `api-canary`, hai drill) | `registry.k8s.io/e2e-test-images/agnhost:2.67.0` (`serve-hostname --port 8080`) | registry.k8s.io (image test e2e của Kubernetes), build 2026-11-16; index `sha256:dfdb3dcb0e7e6194b4df12ba3cfdd2ac77ec6260e9f966546ecee7ec2ce0b068`, bản arm64 `sha256:917a7c13f8f26785f08b687115cf8d47aee01600bcbee20ea5566ae4e8c3b4e9`; tag mới nhất lúc đo (2.67.0) | 60.1 MB nén (11 layer), 60.1 MB trong containerd; `crictl pull` 27 giây trên cka-w1 |
+| d06 (`dev-kz-web`, drill 2) | agnhost 2.67.0 như d05 (base Kustomize đặt tag giữ chỗ `set-by-overlay`, overlay đổi bằng `images`) | như d05 | như d05 |
+| d06 (release `ckad-web`, drill 1) | `ghcr.io/stefanprodan/podinfo:6.16.0`, `:6.17.0` (chart `podinfo/podinfo` 6.16.0, 6.17.0; `image.tag` mặc định của mỗi chart) | ghcr.io; repo chart `https://stefanprodan.github.io/podinfo` (thêm ở CKA s37); digest 6.16.0 `sha256:2c88592f2b8f51a9428c8039486fc41abac53c95dbbb884d03bebee0876a6d4d`, 6.17.0 `sha256:fa2f27c1a8561097e5144bfc0853eba6054d743b68b03de4cad4675616ddefb0`; arm64 | 33.6 MB mỗi bản trong containerd; `crictl pull` lần đầu 30–34 giây mỗi image trên mỗi worker |
 | d01 | `localhost/shop/hello:1.0` (một stage, JDK) | build bằng podman trên `cka-cp` | 370 MB |
 | d01 | `localhost/shop/hello:1.1` (multi-stage, JRE, `USER 10001`) | build trên `cka-cp`, `ctr import` vào `cka-w1`, `cka-w2` | 210 MB; tar oci-archive 73 MB; 76 MB trong containerd |
 
@@ -104,6 +106,30 @@ Image mới: agnhost 2.67.0 (bảng trên). `setup.sh` kéo nó vào containerd 
 | sau `down` + `up`, verify d05 5/5 (1:19, trong cửa sổ khởi động) | 1421 / 1534 | 1224 / 731 | 1500 / 454 |
 
 Đĩa sau d05: `cka-cp` 8.3G/19G, `cka-w1` 6.8G/14G, `cka-w2` 6.4G/14G.
+
+### d06 — Helm và Kustomize góc developer, bấm giờ
+
+Đo 2026-11-30, Kubernetes 1.37.2, Helm v4.3.2, Kustomize v5.8.1 (trong kubectl; lệnh `kustomize` riêng không có trên cka-cp). Repo `podinfo` có sẵn trên cka-cp từ CKA s37 (`helm repo list`: `podinfo`, `jetstack`), cache index (`~/.cache/helm/repository/podinfo-index.yaml`, ngày 2026-11-24) đã có chart 6.17.0 nên không cần `helm repo update`; `solve.sh` chỉ `repo add`/`repo update` khi thiếu. `setup.sh` kéo podinfo 6.16.0 và 6.17.0 vào hai worker (không kéo lên cka-cp: Pod không lên đó).
+
+- **Pod mới:** `ckad-web-podinfo` (1 Pod, requests 10m/16Mi, limits 50m/64Mi; `kubectl top` 2m, 17Mi), `dev-kz-web` (2 Pod agnhost, requests 10m/16Mi, limits 50m/32Mi; 1–2m, 11–23Mi). Pod tag 6.99.0 của tình huống hỏng chỉ sống tới lúc rollback.
+- **Thời gian Helm** (image đã có trên worker): `install --wait` 3,5–6,4 giây; `upgrade --wait` 4,0–4,2 giây; upgrade tag 6.99.0 `--wait --timeout 45s` thất bại sau 45,3 giây (`UPGRADE FAILED: resource Deployment/ckad/ckad-web-podinfo not ready. status: InProgress, message: Available: 0/1 … context deadline exceeded`); `rollback --wait` 3,6 giây; `uninstall --wait` 0,3 giây. `apply.sh` lần đầu 1 phút 36 giây (phần lớn là 45 giây của upgrade hỏng).
+- **`--reuse-values` khi đổi phiên bản chart:** giữ values của revision trước **cùng values mặc định của chart cũ**. Cài chart 6.16.0 rồi `upgrade --version 6.17.0 --reuse-values` (có hay không `--set`): Deployment vẫn chạy `podinfo:6.16.0`, `helm get values -a` ghi `tag: 6.16.0`, `helm list` ghi chart `podinfo-6.17.0`. Các cách khác đo cùng lúc: không cờ và không values → 6.17.0, giữ `ui.message`; chỉ `--set ui.color=red` (không cờ) → 6.17.0 nhưng values chỉ còn `ui.color`; `--reset-values` → 6.17.0, mất `ui.message`; `--reset-then-reuse-values` (có hay không `--set`) → 6.17.0, giữ `ui.message`. Vì vậy bước nâng của d06 dùng `--reset-then-reuse-values` (hay `-f values.yaml --set`), và verify đỏ khi bản chạy là 6.16.0.
+- **Upgrade hỏng mất phục vụ:** chart podinfo đặt `rollingUpdate.maxUnavailable: 1`; với 1 replica, Pod cũ bị xoá ngay khi rollout bắt đầu: trong lúc chờ Deployment `0/1`, `curl` tới Service thoát mã 7. Helm ghi revision hỏng `failed`, revision trước vẫn `deployed` cho tới rollback. `helm list -n ckad --failed` thấy release khi revision mới nhất là failed.
+- **Helm 4 và SSA:** `managedFields` của `ckad-web-podinfo` có `helm Apply`; release mới, không có object nào tạo trước bằng `kubectl apply`, nên không cần `--force-conflicts` (đo: cả bốn bước không conflict). `dev-kz-web` (`kubectl apply -k`) có `kubectl-client-side-apply`.
+- **Kustomize:** hash của `configMapGenerator` chỉ phụ thuộc dữ liệu (đo: cùng `dev-kz-config-ht2mt4mmcm` với `literals` hay `envs`, có hay không `namespace`, `generatorOptions` labels/annotations; `nameSuffix` cũng giữ đúng đuôi hash). Verify dựa vào đó để tính lại hash từ dữ liệu của ConfigMap trên cluster (thư mục tạm trong `/tmp` của cka-cp) và bắt ConfigMap tự đặt tên. `patchesStrategicMerge` vẫn chạy, in `# Warning: 'patchesStrategicMerge' is deprecated. Please use 'patches' instead. Run 'kustomize edit fix' to update your Kustomization automatically.`; output giống hệt `patches`. `kubectl diff -k` trả 0 khi khớp, 1 khi khác. `newTag` không nháy kiểu số (`2.70`) làm kustomize báo `cannot unmarshal number into Go struct field Image.images.newTag of type string`. Đổi literal rồi `apply -k` tạo ConfigMap mới và ReplicaSet mới, ConfigMap cũ ở lại.
+- **Hai overlay cùng namespace:** `namePrefix` không đổi nhãn; trong drill 2, Service `dev-kz-web` (selector `app=kz-web`) có cả Pod `prod-kz-web` trong EndpointSlice. Verify của d06 đỏ trong lúc overlay prod của drill còn chạy (đo: dòng cuối `Service dev-kz-web chưa có đúng hai Pod của dev-kz-web làm endpoint`), xanh lại khi dọn.
+- **`apply.sh` chạy lại:** release đã đúng lịch sử của đề thì giữ (lần 2: 3,2 giây, overlay `unchanged`); lịch sử khác (đo: thêm một upgrade thành 5 revision) thì `helm uninstall` rồi làm lại bốn bước (1 phút 02 giây) → verify 5/5.
+
+`free -m` (used/available, MiB), 2026-11-30, một chuỗi: `up` → verify d05 5/5 → `begin ckad d06` → `apply.sh` (năm lần, kèm phép thử qua mặt, đường khác và hai drill) → `down` + `up`:
+
+| Thời điểm | cka-cp | cka-w1 | cka-w2 |
+|---|---|---|---|
+| trước d06 (2 phút sau `up`, verify d05 5/5) | 1438 / 1518 | 1195 / 759 | 1516 / 438 |
+| sau d06 (verify d06 5/5, 15 phút sau `up`) | 1523 / 1432 | 1285 / 669 | 1424 / 530 |
+| cuối buổi (sau drill, verify 5/5) | 1533 / 1422 | 1323 / 631 | 1457 / 497 |
+| sau `down` + `up`, verify d06 5/5 (1:22, trong cửa sổ khởi động) | 1479 / 1476 | 1254 / 700 | 1538 / 416 |
+
+cka-w2 không xuống dưới 300 MiB available (thấp nhất 416, trong cửa sổ khởi động) nên `setup.sh` không thu nhỏ object của d05. Đĩa cuối buổi: `cka-cp` 8.5G/19G, `cka-w1` 7.2G/14G, `cka-w2` 6.7G/14G.
 
 ## Nghiệm thu đợt 2 (2026-11-29)
 
