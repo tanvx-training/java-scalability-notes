@@ -89,16 +89,19 @@ Chạy trên ba VM `cka-*` thật, đĩa Mac còn 23–24 GiB, tải Mac 2–6 (
 
 - **Snapshot không đổi.** Mỗi VM có đúng 11 mốc CKA (`st0-done` … `st9-done`, kèm `st8-upgraded`) trước và sau chuỗi dưới đây; `diff` ba danh sách `multipass info --snapshots` trống. Log `restore` không có lệnh `delete`, `launch` hay `purge` nào tới VM.
 - **`selftest ckad --from d01` với d05–d17 chưa có thư mục:** vòng lặp in `bỏ qua 'dNN' (chưa có script)` cho từng buổi khung rồi báo `selftest xong, N buổi đạt`. Không có `milestones` nên không chụp snapshot.
-- **Kết quả:** d02, d03, d04 đạt 7/7 (một lần chạy `selftest --from d02`). d01 đạt 8/8 khi chạy `verify` riêng, nhưng `selftest --from d01` dừng ở verify d01 (7/8, xem lỗi dưới).
-- **Lỗi đã biết (chưa sửa, ngoài phạm vi nhiệm vụ nghiệm thu):** dòng verify d01 "Tag 1.2 đã thử thật … không còn Pod :1.2" đỏ ngay sau `apply.sh` vì Pod `hello-…` dùng `:1.2` còn tồn tại (đang kết thúc) khi verify chạy; `facts.sh` không bỏ qua Pod có `deletionTimestamp`. Hai lần `selftest --from d01` đều dừng ở đó (2:15 và 0:11); `verify ckad d01` chạy lại ngay sau đó đạt 8/8. Đường `restore ckad d03` (chạy `apply.sh` d01 → d03 rồi chỉ verify d03) không gặp lỗi này.
+- **Kết quả:** `selftest ckad --from d01` đạt trọn: d01 8/8, d02, d03, d04 đều 7/7, d05–d17 bỏ qua, `selftest xong, 4 buổi đạt` (rc 0, 6:22, đo lại sau khi sửa lỗi dưới; snapshot trước và sau vẫn y hệt).
+- **Lỗi đã sửa (commit sửa d01 sau nghiệm thu):** lần nghiệm thu đầu, dòng verify d01 "Tag 1.2 đã thử thật … không còn Pod :1.2" đỏ ngay sau `apply.sh` vì Pod `hello-…` dùng `:1.2` còn tồn tại (đang kết thúc) khi verify chạy; `facts.sh` không bỏ qua Pod có `deletionTimestamp`. Hai lần `selftest --from d01` khi đó đều dừng ở đó (2:15 và 0:11, rc 1, d01 7/8); `verify ckad d01` chạy lại ngay sau đó đạt 8/8, và đường `restore ckad d03` không gặp. Sửa: `facts.sh` bỏ qua Pod đang kết thúc (verify không phụ thuộc thời điểm), `solve.sh` chờ có giới hạn (60 giây) tới khi Pod `:1.2` biến hẳn.
 
 | Lệnh | Thời gian | Kết quả |
 |---|---|---|
 | `up ckad` (ba VM đang Stopped) | 0:57 | rc 0 |
 | `restore cka s42 --yes` (về `st8-upgraded`, áp lại s42) | 3:29 | rc 0, verify s42 7/7 |
-| `selftest ckad --from d01` (lần 1, kèm cài podman) | 2:15 | rc 1, d01 7/8 (lỗi trên) |
-| `selftest ckad --from d01` (lần 2) | 0:11 | rc 1, d01 7/8 (lỗi trên) |
+| `selftest ckad --from d01` (lần 1, kèm cài podman, trước khi sửa) | 2:15 | rc 1, d01 7/8 (lỗi đã sửa ở trên) |
+| `selftest ckad --from d01` (lần 2, trước khi sửa) | 0:11 | rc 1, d01 7/8 (lỗi đã sửa ở trên) |
 | `selftest ckad --from d02` | 4:32 | rc 0, d02/d03/d04 đều 7/7 |
+| `restore cka s42 --yes` (đo lại sau khi sửa, lần 1) | 1:54 | rc 1: verify s42 6/7 ngay sau khi VM bật (`catalog <2 Pod sẵn sàng`, Pod catalog vừa khởi động lại), không chạy selftest |
+| `restore cka s42 --yes` (lần 2) | 6:36 | rc 0, verify s42 7/7 |
+| `selftest ckad --from d01` (sau khi sửa) | 6:22 | rc 0, d01 8/8, d02/d03/d04 đều 7/7 |
 | `restore ckad d03 --yes` (đường gốc: về `st8-upgraded`, áp s42, d01, d02, d03) | 11:58 | rc 0, verify d03 7/7 |
 
 Thời gian `restore ckad d03` 11:58 đo lúc tải Mac 4–6 (một dự án khác trên máy đang chạy), lâu hơn các lần đo 4:02–9:13 của `restore ckad d01`/`d02`; phần lớn là d01 (cài podman, build, `ctr import`) và d03 (đợi TTL của `export-once`).

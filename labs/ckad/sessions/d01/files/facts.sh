@@ -162,7 +162,9 @@ if ans:
 pods = (kj("-n", "ckad", "get", "pod") or {}).get("items")
 if pods is None: bad.append("không đọc được Pod ở ckad")
 else:
-    left = [p["metadata"]["name"] for p in pods if any(c.get("image", "").endswith(":1.2") for c in p["spec"].get("containers") or [])]
+    # Pod :1.2 đang kết thúc (deletionTimestamp, ReplicaSet :1.2 vừa về 0) không tính: nó tự biến mất, verify không phụ thuộc thời điểm.
+    left = [p["metadata"]["name"] for p in pods if not p["metadata"].get("deletionTimestamp")
+            and any(c.get("image", "").endswith(":1.2") for c in p["spec"].get("containers") or [])]
     if left: bad.append("còn Pod dùng :1.2: " + ", ".join(left)[:60])
 say("ANS", bad)
 

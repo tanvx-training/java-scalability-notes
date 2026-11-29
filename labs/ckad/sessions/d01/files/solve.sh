@@ -59,6 +59,10 @@ done
 k -n ckad get pod -l app=hello
 k -n ckad apply -f $D/hello.yaml >/dev/null
 k -n ckad rollout status deploy/hello --timeout=180s
+# Chờ Pod :1.2 (đang kết thúc) biến hẳn, tối đa 60 giây theo đồng hồ, để trạng thái sau apply sạch.
+end=$(($(date +%s) + 60))
+while k -n ckad get pod -l app=hello -o jsonpath='{range .items[*]}{.spec.containers[0].image}{"\n"}{end}' 2>/dev/null | grep -q ':1\.2$' \
+  && [ "$(date +%s)" -lt "$end" ]; do sleep 2; done
 [ "$reason" = ErrImageNeverPull ] || { echo "d01: Pod dùng tag 1.2 không báo ErrImageNeverPull mà '$reason'" >&2; exit 1; }
 printf 'BROKEN_IMAGE_REASON=%s\n' "$reason" > ~/drills/d01/answers.env
 cat ~/drills/d01/answers.env
