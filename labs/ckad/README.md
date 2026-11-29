@@ -4,10 +4,10 @@ Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp n
 
 - **Dùng chung VM với CKA.** `ckad` không có VM riêng: nó dùng ba VM `cka-cp`, `cka-w1`, `cka-w2` và image của `cka` (`env.sh` nạp `labs/cka/env.sh`). Trạng thái gốc là cluster CKA sau buổi s42 (`LAB_BASE="cka s42"`, mốc `st8-upgraded`).
 - **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`–`d08` đã phát hành; d09–d17 còn là buổi khung, chưa có thư mục.
-- **Mốc phải mang tiền tố `ckad-`.** Khi thêm `milestones`, mọi tên snapshot bắt đầu bằng `ckad-` để không đè lên mốc của CKA (`st0-done` … `st9-done`).
+- **Mốc `ckad-mid` (sau d08).** `labs/ckad/milestones` có đúng một dòng `d08 ckad-mid`: `selftest` chụp snapshot `ckad-mid` trên ba VM ngay sau khi verify d08 đạt (cần ≥ 10 GiB trống trên Mac, code ép). `restore ckad dN` với N ≥ d08 khôi phục `ckad-mid` rồi chạy lại `d08/apply.sh` trên chính đầu ra của nó; `restore ckad d01`…`d07` vẫn đi đường gốc (`restore cka s42` rồi áp d01…dN). Mọi tên mốc của `ckad` bắt đầu bằng `ckad-` (code ép) để không đè lên mốc của CKA (`st0-done` … `st9-done`, `st8-upgraded`).
 - **Namespace `ckad`.** Mọi buổi CKAD làm trong namespace `ckad` (tạo ở `d01/apply.sh`, nhãn `app.kubernetes.io/part-of=ckad`), không đụng namespace hay release `shop`, NetworkPolicy, PV `postgres`, etcd. Dữ kiện "gốc còn khoẻ" (`BASE_NODES`, `BASE_SHOP`, `BASE_CRDS`) nằm ở `sessions/d01/files/base-facts.sh`; `d01/check.sh` và verify của d01–d04 gọi lại tệp này.
 - **podman chỉ có trên `cka-cp`.** `d01/setup.sh` và `d01/apply.sh` cài nó bằng apt (`files/podman.sh`, chờ khoá dpkg bằng `labs/cka/sessions/s42/files/aptlock.sh`): podman 4.9.3 của Ubuntu 24.04, đo 56–61 giây lần đầu. Mốc `st8-upgraded` của CKA không có podman, nên sau mỗi `restore` chuỗi `apply.sh` cài lại.
-- **Mỗi `restore ckad dN` tải lại image và podman.** Mọi đường đó đi qua `restore cka s42`, lệnh này xoá kho podman và containerd của hai worker, nên mỗi lần restore phải kéo lại các image nền `eclipse-temurin` (~255 MB nén) và cài lại podman bằng apt. VM cần mạng tới Docker Hub và mirror apt của Ubuntu; mất mạng thì restore dừng giữa chừng.
+- **Mỗi `restore ckad dN` đi đường gốc (N ≤ d07) tải lại image và podman.** Đường đó đi qua `restore cka s42`, lệnh này xoá kho podman và containerd của hai worker, nên mỗi lần restore phải kéo lại các image nền `eclipse-temurin` (~255 MB nén) và cài lại podman bằng apt. VM cần mạng tới Docker Hub và mirror apt của Ubuntu; mất mạng thì restore dừng giữa chừng.
 - **multipass 1.16.3 đôi khi thoát mã 139 (segfault) dù việc trong VM đã xong.** Đọc log trước, kiểm trạng thái bằng `./labs/lab verify ckad <id>`, rồi chạy lại đúng bước đó một lần.
 
 ## Image và tài nguyên
@@ -239,3 +239,33 @@ Chênh lệch giữa các bản chép cũ (giữ bản rộng hơn): `run`/`k` n
 Selftest d01–d04 sau khi chuyển sang prelude (2026-11-29): `restore cka s42 --yes` rc 0 (3 phút 39 giây), rồi `selftest ckad --from d01` rc 0 trong 6 phút 26 giây: d01 8/8, d02 7/7, d03 7/7, d04 7/7, không chụp snapshot (danh sách snapshot ba VM trước và sau giống hệt). Cùng lần chạy xác nhận trên VM vòng chờ theo đồng hồ của `solve.sh` d01 và `load_yaml`/`dd_bytes` của d04.
 
 `load_answers(path)` (vòng sửa Task 3, 2026-11-30): trước đây d01, d02, d04, d05 chép một vòng đọc `answers.env` có chốt `if ans:`, nên tệp có mặt mà không có dòng `KHOÁ=giá-trị` nào (rỗng, chỉ chú thích, hay `STUCK_READY: 4`) làm cả phần chấm đáp án bị bỏ qua. Nay mọi buổi gọi `load_answers` (dict, rỗng nếu không có dòng hợp lệ; `None` nếu không đọc được tệp) và đòi khoá của mình vô điều kiện: thiếu tệp → `chưa có ~/drills/<id>/answers.env`, có tệp mà thiếu khoá → `answers.env chưa có <KHOÁ>`. d03 vốn đỏ khi tệp rỗng, vẫn đỏ (giờ báo thiếu khoá). `labs/tests/run.sh` kiểm `load_answers` trên tệp rỗng, chỉ chú thích, `KHOÁ: v`, tệp thiếu, và không `facts.sh` nào tự `open(…answers.env)` hay gán lại hằng của prelude (`UNITS`). Đo trên VM: verify d01–d05 đều đạt; `answers.env` rỗng làm đỏ đúng dòng đáp án của d01–d05 (`answers.env chưa có <KHOÁ>`), d05 còn đỏ với tệp chỉ chú thích và `STUCK_READY: 4`; trả tệp lại thì đạt.
+
+## Mốc `ckad-mid` và nghiệm thu đợt 3 (2026-11-30)
+
+Chạy trên ba VM `cka-*` thật, lần đầu d05–d08 chạy liền một chuỗi từ gốc. Cổng khởi động (ba mẫu cách 30 giây, tải 1/5 phút): 2.70/3.61, 3.29/3.66, 3.21/3.61; không có OrbStack hay java ngốn CPU. Tải Mac trong chuỗi 3.7–7.2, cao nhất 13.1 ngay sau `restore cka s42` (cửa sổ khởi động, hạ dưới 7 sau vài phút). Đĩa Mac: 19 GiB trước khi bật VM, 20 GiB lúc chụp `ckad-mid` (trước và sau khi chụp đều 20 GiB), 17–20 GiB ở cuối.
+
+- **Snapshot.** Trước chuỗi mỗi VM có đúng 11 mốc CKA (`st0-done` … `st9-done`, kèm `st8-upgraded`). Sau chuỗi mỗi VM có 11 mốc đó cộng `ckad-mid` (cha `st8-upgraded`, chụp 04:56:42); `diff` danh sách `multipass info --snapshots` chỉ khác ở dòng `ckad-mid` thêm vào và cột Children của `st0-done`/`st8-upgraded`. Log không có lệnh `delete`, `launch` hay `purge` nào tới VM (mọi `delete` trong log là `kubectl delete` Pod/Job trong `ckad`).
+- **Lỗi tìm được và đã sửa (commit `fix(practice): ckad d08 — bỏ $patch: replace …`):** lần `selftest --from d01` đầu, d01–d07 đều đạt, verify d08 4/6: `deploy/hello` không có startupProbe, livenessProbe, và `log-shipper` không có livenessProbe, dù `solve.sh` in `patched` và rollout. Nguyên nhân: strategic merge patch với `$patch: replace` trên key chưa có trong template làm apiserver bỏ luôn khối đó (đo bằng `kubectl patch --dry-run=server`: bản cũ ra template không có startup/liveness; bỏ `$patch: replace` ở ba probe chưa có, giữ cho readinessProbe, ra đủ cả bốn probe). Lúc soạn d08, template đã có các probe đó từ lần thử trước nên lỗi không lộ. Sửa `solve.sh`, lời giải và gợi ý của trang d08. Sau khi sửa: `selftest --from d08` (trên trạng thái sau d07 cộng lần d08 dở) đạt 6/6 và chụp `ckad-mid`.
+- **Đường mốc:** `restore ckad d08` in `Sẽ khôi phục các VM về mốc 'ckad-mid' (sau buổi 'd08')`, chạy lại `d08/apply.sh` trên chính đầu ra của nó: Pod `load-*` không tạo lại, `deployment.apps/hello patched (no change)` (không rollout), `Pod hello-… đã có ephemeral container …: không thêm cái thứ hai`, `pod/grpc-health unchanged`, ConfigMap `crashy-config` đã sửa, `TOP_CPU_POD` đọc lại từ `top-cpu.txt`; verify d08 6/6 (hai lần).
+- **Đường gốc:** `restore ckad d06` (mốc duy nhất ở sau d06) in `Sẽ đưa VM về trạng thái gốc 'cka s42'` rồi `Sẽ khôi phục các VM về mốc 'st8-upgraded'`, verify s42 7/7, áp d01…d06, verify d06 5/5.
+
+| Lệnh | Thời gian | Kết quả |
+|---|---|---|
+| `up ckad` (ba VM đang Stopped) | 1:20 | rc 0 |
+| `restore cka s42 --yes` | 5:07 | rc 0, verify s42 7/7 |
+| `selftest ckad --from d01` (trước khi sửa d08) | 12:41 | rc 1: d01 8/8, d02/d03/d04 7/7, d05 5/5, d06 5/5, d07 6/6, d08 4/6 (lỗi đã sửa ở trên) |
+| `selftest ckad --from d08` (sau khi sửa) | 5:31 | rc 0, d08 6/6, chụp `ckad-mid` trên ba VM, d09–d17 bỏ qua, `selftest xong, 1 buổi đạt` |
+| `restore ckad d08 --yes` (đường mốc) | 3:55 | rc 0, verify d08 6/6 |
+| `restore ckad d06 --yes` (đường gốc) | 16:18 | rc 0, verify s42 7/7 rồi d06 5/5 |
+| `restore ckad d08 --yes` (lần 2, để đo tài nguyên cuối chuỗi) | 6:56 | rc 0, verify d08 6/6 (tải Mac 5–7) |
+
+d01–d04 trong `selftest --from d01` mất khoảng 6 phút rưỡi như các lần đo trước; d05–d08 thêm khoảng 6 phút (kéo image agnhost, podinfo, chờ Helm `--wait`, rollout, metrics-server cho `top`). Đường gốc tới d06 lâu hơn đường mốc tới d08 bốn lần: mốc `ckad-mid` tiết kiệm khoảng 12 phút cho mọi buổi từ d08 trở đi.
+
+`free -m` (used/available, MiB) và đĩa VM:
+
+| Thời điểm | cka-cp | cka-w1 | cka-w2 |
+|---|---|---|---|
+| sau `restore ckad d06` (verify d06 5/5) | 1497 / 1458 | 1266 / 688 | 1399 / 555 |
+| sau `restore ckad d08` từ `ckad-mid` (verify d08 6/6) | 1469 / 1486 | 1221 / 733 | 1566 / 388 |
+
+Đĩa: `cka-cp` 8.4G/19G, `cka-w1` 7.0G/14G, `cka-w2` 6.5G/14G. cka-w2 thấp nhất 388 MiB available ở trạng thái d08, vẫn trên ngưỡng 300 MiB.
