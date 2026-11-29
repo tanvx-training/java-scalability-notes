@@ -73,6 +73,20 @@ warn_other_snapshots() {
   return 0
 }
 
+# warn_rebuild_loss <vm…>: cảnh báo mất gì khi xoá hẳn các VM đó. Xoá VM là mất luôn snapshot của nó, kể cả mốc
+# của các buổi SAU buổi đích: in mốc khai trong milestones đang có, rồi snapshot khác (warn_other_snapshots).
+# Lỗi liệt kê/dò thì thoát mã khác 0: người gọi PHẢI `|| exit 1` trước mọi lệnh xoá.
+warn_rebuild_loss() {
+  local gone="" name v
+  for name in $(milestone_all_names); do
+    for v in "$@"; do
+      if snap_exists "$v" "$name"; then gone="$gone $name"; break; fi
+    done
+  done
+  echo "Xoá hẳn VM là xoá luôn MỌI snapshot của các VM đó${gone:+, gồm cả mốc:$gone}."
+  warn_other_snapshots "$@"
+}
+
 # no_rebuild_guard: die khi tiến trình này là con của restore_base (LAB_NO_REBUILD=1) mà sắp xoá/dựng lại VM
 no_rebuild_guard() {
   [ -z "${LAB_NO_REBUILD:-}" ] \
@@ -233,7 +247,7 @@ restore_base() {
 
 cmd_restore() {
   [ $# -eq 1 ] || die "cách dùng: $LAB_CMD restore $LAB_PROGRAM <buổi>"
-  local target="$1" sid name ms_sid="" ms_name="" rev list v gone rc=0
+  local target="$1" sid name ms_sid="" ms_name="" rev list v rc=0
   require_session "$target"
   check_list
   # mốc gần nhất tại hoặc trước buổi đích mà mọi VM đều có snapshot
@@ -258,15 +272,7 @@ cmd_restore() {
     echo "Không có mốc dùng được. Sẽ xoá hẳn và dựng lại VM, rồi áp lại từ đầu tới '$target':"
     for v in $LAB_VMS; do echo "  $v"; done
     if [ -n "$list" ]; then
-      # Xoá hẳn VM là mất luôn snapshot của nó, kể cả mốc của các buổi SAU buổi đích.
-      gone=""
-      for name in $(milestone_all_names); do
-        for v in $list; do
-          if snap_exists "$v" "$name"; then gone="$gone $name"; break; fi
-        done
-      done
-      echo "Xoá hẳn VM là xoá luôn MỌI snapshot của các VM đó${gone:+, gồm cả mốc:$gone}."
-      warn_other_snapshots $list || exit 1
+      warn_rebuild_loss $list || exit 1
       echo "Mốc đã mất thì restore về buổi sau mốc sẽ phải dựng lại từ đầu, cho tới khi bạn chụp lại mốc:"
       echo "  $LAB_CMD selftest $LAB_PROGRAM   (dựng sạch và chụp mọi mốc), hoặc"
       echo "  $LAB_CMD snapshot $LAB_PROGRAM <tên mốc>   (sau khi tự đi tới buổi mốc)"
@@ -303,7 +309,7 @@ cmd_restore() {
 }
 
 cmd_selftest() {
-  local from="" sid name next started n=0 rc list v gone
+  local from="" sid name next started n=0 rc list v
   while [ $# -gt 0 ]; do
     case "$1" in
       --from) [ $# -ge 2 ] || die "--from cần một id buổi"; from="$2"; shift 2 ;;
@@ -327,14 +333,7 @@ cmd_selftest() {
     echo "Selftest dựng VM sạch. Sẽ xoá hẳn rồi tạo lại:"
     for v in $LAB_VMS; do echo "  $v"; done
     if [ -n "$list" ]; then
-      gone=""
-      for name in $(milestone_all_names); do
-        for v in $list; do
-          if snap_exists "$v" "$name"; then gone="$gone $name"; break; fi
-        done
-      done
-      echo "Xoá hẳn VM là xoá luôn MỌI snapshot của các VM đó${gone:+, gồm cả mốc:$gone}."
-      warn_other_snapshots $list || exit 1
+      warn_rebuild_loss $list || exit 1
     fi
     if [ "$YES" -ne 1 ]; then
       confirm "Tiếp tục?" || die "đã huỷ, không đổi gì"
