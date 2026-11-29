@@ -47,6 +47,9 @@ cat > hello-probes.yaml <<'EOF'
 # probe httpGet của d02 thay vì trộn (trộn thì httpGet cộng tcpSocket mới bị từ chối: `may not specify more than 1 handler
 # type`, đo). Probe chưa có trên template (startupProbe, livenessProbe của hello và log-shipper) KHÔNG đặt `$patch: replace`:
 # với key chưa có, apiserver bỏ luôn khối đó và patch thành no-op cho probe ấy (đo trên chuỗi d01–d08 từ gốc, 2026-11-30).
+# Patch giả định template là đầu ra của d07 (chưa có startup/liveness) hay của chính nó (đã có đúng các probe này). Nếu người
+# học đã tự đặt startupProbe/livenessProbe kiểu khác (exec, tcpSocket) cho hello, trộn thường thêm httpGet bên cạnh và bị từ
+# chối `may not specify more than 1 handler type`: khi đó sửa tay bằng `kubectl edit` rồi chạy lại.
 spec:
   template:
     spec:
