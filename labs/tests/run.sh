@@ -325,6 +325,31 @@ RC=0; printf '' | env PATH="$STUBPATH" LAB_ROOT="$ms" LAB_WAIT_SECS=2 LAB_POLL_S
 [ "$RC" -eq 0 ]; a=$?; trace_is "a1/apply a1/verify"; b=$?; has "$MP_LOG" '^delete --purge tst-a tst-b$'; c=$?
 check "restore về trước mốc đầu --yes: dựng lại, áp a1, verify" $((a+b+c))
 
+# Cảnh báo dựng lại VM liệt kê cả snapshot không thuộc milestones của chương trình này (vd. mốc của chương trình dùng chung VM).
+ms2="$WORK/fx-ms2"; rm -rf "$ms2"; cp -R "$HERE/fixtures/tst" "$ms2.tmp"; mkdir -p "$ms2"; mv "$ms2.tmp" "$ms2/tst"
+printf 'a2 own-1\n' > "$ms2/tst/milestones"
+OTHER_SNAPS="tst-a.own-1 tst-b.own-1 tst-a.ckad-mid tst-b.ckad-mid"
+sess_case; MP_SNAPS="$OTHER_SNAPS"; export MP_SNAPS
+RC=0; printf 'n\n' | env PATH="$STUBPATH" LAB_ROOT="$ms2" LAB_WAIT_SECS=2 LAB_POLL_SECS=0 /bin/bash "$LAB" restore tst a1 >"$OUT" 2>"$ERR" || RC=$?
+[ "$RC" -ne 0 ]; a=$?; has "$OUT" 'gồm cả mốc: own-1'; b=$?; has "$OUT" '^Snapshot khác cũng mất: ckad-mid$'; c=$?
+! has "$MP_LOG" '^delete\|^stop\|^restore'; d=$?
+check "restore dựng lại: liệt kê mốc own-1 và snapshot khác ckad-mid (không lặp own-1), trả lời n thì không xoá" $((a+b+c+d))
+sess_case; MP_SNAPS="$OTHER_SNAPS"; MP_SNAPLIST_FAIL=1; export MP_SNAPS MP_SNAPLIST_FAIL
+RC=0; printf 'y\n' | env PATH="$STUBPATH" LAB_ROOT="$ms2" LAB_WAIT_SECS=2 LAB_POLL_SECS=0 /bin/bash "$LAB" restore tst a1 --yes >"$OUT" 2>"$ERR" || RC=$?
+unset MP_SNAPLIST_FAIL
+[ "$RC" -ne 0 ]; a=$?; has "$ERR" 'không liệt kê được snapshot'; b=$?; ! has "$MP_LOG" '^delete\|^stop\|^restore\|^launch'; c=$?
+check "restore dựng lại khi không liệt kê được snapshot: dừng (fail-closed), không xoá VM" $((a+b+c))
+sess_case; MP_SNAPS="tst-a.ckad-mid tst-b.ckad-mid"; export MP_SNAPS
+run_lab "n
+" selftest tst
+[ "$RC" -ne 0 ]; a=$?; has "$OUT" '^Snapshot khác cũng mất: ckad-mid$'; b=$?; ! has "$MP_LOG" '^delete'; c=$?
+check "selftest dựng sạch: cảnh báo snapshot khác ckad-mid, trả lời n thì không xoá" $((a+b+c))
+sess_case; MP_SNAPS="tst-a.ckad-mid"; MP_SNAPLIST_FAIL=1; export MP_SNAPS MP_SNAPLIST_FAIL
+run_lab "" selftest tst --yes
+unset MP_SNAPLIST_FAIL
+[ "$RC" -ne 0 ]; a=$?; has "$ERR" 'không liệt kê được snapshot'; b=$?; ! has "$MP_LOG" '^delete\|^launch'; c=$?
+check "selftest dựng sạch khi không liệt kê được snapshot: dừng, không xoá VM" $((a+b+c))
+
 # ---- Chặn chụp snapshot khi đĩa còn ít ----
 sess_case; DF_AVAIL_KB=5242880; export DF_AVAIL_KB; run_lab "" snapshot tst manual-1 --yes
 [ "$RC" -ne 0 ]; a=$?; has "$ERR" '5 GiB'; b=$?; has "$ERR" '10 GiB'; c=$?
@@ -457,13 +482,13 @@ new_case; assert_run 'assert_summary'
 check "assert_summary không có kiểm tra nào (0/0): ✗ kèm lý do, mã 1" $((a+b+c))
 
 # ---- mp: snapshot, restore, info, delete snapshot ----
-for args in "snapshot tst-a --name x" "snapshot tst-a -n x --comment hi" "info tst-a.x --format csv" "delete --purge tst-a.x" "restore --destructive tst-a.x"; do
+for args in "snapshot tst-a --name x" "snapshot tst-a -n x --comment hi" "info tst-a.x --format csv" "info tst-a --snapshots --format csv" "delete --purge tst-a.x" "restore --destructive tst-a.x"; do
   new_case; MP_SNAPS="tst-a.x"; export MP_SNAPS; guard_direct $args
   [ "$RC" -eq 0 ]; a=$?; [ "$(wc -l < "$MP_LOG" | tr -d ' ')" = 1 ]; b=$?
   check "mp $args: cho phép, một lời gọi" $((a+b))
 done
 for args in "snapshot cp1 --name x" "snapshot tst-a --name x cp1" "restore --destructive cp1.x" "restore tst-a.x cp1.y" "info cp1.x --format csv" \
-            "delete --purge cp1.x" "snapshot tst-a --all" "restore --force tst-a.x" "info --snapshots tst-a"; do
+            "delete --purge cp1.x" "snapshot tst-a --all" "restore --force tst-a.x" "info --snapshots cp1" "info --all tst-a"; do
   new_case; guard_direct $args
   [ "$RC" -ne 0 ]; a=$?; log_empty; b=$?
   check "mp $args: từ chối, log rỗng" $((a+b))

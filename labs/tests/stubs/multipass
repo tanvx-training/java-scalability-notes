@@ -9,6 +9,15 @@ fi
 run="${MP_LOG:-/dev/null}.run"
 case "$sub" in
   info)
+    # info <VM> --snapshots --format csv: header Instance,Snapshot,Parent,Comment, mỗi snapshot một dòng.
+    # Snapshot lấy từ MP_SNAPS (dạng <VM>.<tên>); MP_SNAPLIST_FAIL=1 giả lỗi mã 1.
+    case " $* " in *" --snapshots "*)
+      [ -n "${MP_SNAPLIST_FAIL:-}" ] && { echo "stub: info --snapshots failed" >&2; exit 1; }
+      vmn=""; for a in "$@"; do case "$a" in -*|info|csv) ;; *) [ -z "$vmn" ] && vmn="$a" ;; esac; done
+      echo "Instance,Snapshot,Parent,Comment"
+      for s in ${MP_SNAPS:-}; do case "$s" in "$vmn".*) echo "$vmn,${s#*.},,\"\"" ;; esac; done
+      exit 0 ;;
+    esac
     # <VM>.<snapshot> chỉ tồn tại nếu có trong MP_SNAPS (các từ cách nhau bằng khoảng trắng)
     for a in "$@"; do
       case "$a" in *.*) case " ${MP_SNAPS:-} " in *" $a "*) ;; *) echo "info failed: The following errors occurred:" >&2; echo "No such snapshot: $a" >&2; exit 2 ;; esac ;; esac

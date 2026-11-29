@@ -39,6 +39,40 @@ snap_exists() {
   die "không dò được snapshot $1.$2 (multipass trả mã $rc), dừng lại, không đổi gì"
 }
 
+# vm_snapshot_names <vm>: in mỗi dòng một tên snapshot của VM (`info <vm> --snapshots --format csv`: dòng tiêu đề
+# rồi mỗi snapshot một dòng, tên ở cột 2). Fail-closed: lỗi hoặc đầu ra lạ thì die, vì không biết sẽ mất gì
+# thì không được xoá VM. Gọi trong $(…) thì người gọi PHẢI kiểm mã thoát.
+vm_snapshot_names() {
+  local out rc=0 line name n=0
+  out="$(mp info "$1" --snapshots --format csv 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || die "không liệt kê được snapshot của $1 (multipass trả mã $rc), dừng lại, không xoá gì"
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n+1))
+    [ "$n" -gt 1 ] || continue
+    [ -n "$line" ] || continue
+    name="$(printf '%s\n' "$line" | awk -F, '{print $2}')"
+    snap_name_ok "$name" || die "không liệt kê được snapshot của $1 (tên lạ '$name' trong đầu ra), dừng lại, không xoá gì"
+    echo "$name"
+  done <<< "$out"
+}
+
+# warn_other_snapshots <vm…>: in "Snapshot khác cũng mất: …" cho snapshot trên các VM đó mà không khai trong
+# milestones của chương trình này (vd. mốc của chương trình dùng chung VM). Lỗi liệt kê thì thoát mã 1.
+warn_other_snapshots() {
+  local v n own other="" names
+  own=" $(milestone_all_names | tr '\n' ' ')"
+  for v in "$@"; do
+    names="$(vm_snapshot_names "$v")" || return 1
+    for n in $names; do
+      case "$own" in *" $n "*) continue ;; esac
+      case " $other " in *" $n "*) continue ;; esac
+      other="$other $n"
+    done
+  done
+  [ -z "$other" ] || echo "Snapshot khác cũng mất:$other"
+  return 0
+}
+
 # no_rebuild_guard: die khi tiến trình này là con của restore_base (LAB_NO_REBUILD=1) mà sắp xoá/dựng lại VM
 no_rebuild_guard() {
   [ -z "${LAB_NO_REBUILD:-}" ] \
@@ -232,6 +266,7 @@ cmd_restore() {
         done
       done
       echo "Xoá hẳn VM là xoá luôn MỌI snapshot của các VM đó${gone:+, gồm cả mốc:$gone}."
+      warn_other_snapshots $list || exit 1
       echo "Mốc đã mất thì restore về buổi sau mốc sẽ phải dựng lại từ đầu, cho tới khi bạn chụp lại mốc:"
       echo "  $LAB_CMD selftest $LAB_PROGRAM   (dựng sạch và chụp mọi mốc), hoặc"
       echo "  $LAB_CMD snapshot $LAB_PROGRAM <tên mốc>   (sau khi tự đi tới buổi mốc)"
@@ -268,7 +303,7 @@ cmd_restore() {
 }
 
 cmd_selftest() {
-  local from="" sid name next started n=0 rc list v
+  local from="" sid name next started n=0 rc list v gone
   while [ $# -gt 0 ]; do
     case "$1" in
       --from) [ $# -ge 2 ] || die "--from cần một id buổi"; from="$2"; shift 2 ;;
@@ -291,6 +326,16 @@ cmd_selftest() {
     list="$(existing_vms)" || exit 1
     echo "Selftest dựng VM sạch. Sẽ xoá hẳn rồi tạo lại:"
     for v in $LAB_VMS; do echo "  $v"; done
+    if [ -n "$list" ]; then
+      gone=""
+      for name in $(milestone_all_names); do
+        for v in $list; do
+          if snap_exists "$v" "$name"; then gone="$gone $name"; break; fi
+        done
+      done
+      echo "Xoá hẳn VM là xoá luôn MỌI snapshot của các VM đó${gone:+, gồm cả mốc:$gone}."
+      warn_other_snapshots $list || exit 1
+    fi
     if [ "$YES" -ne 1 ]; then
       confirm "Tiếp tục?" || die "đã huỷ, không đổi gì"
     fi

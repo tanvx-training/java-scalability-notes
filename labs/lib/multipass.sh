@@ -38,8 +38,10 @@ mp_opt_kind() {
       case "$opt" in --force) echo flag ;; *) return 1 ;; esac ;;
     delete)
       case "$opt" in --purge|-p) echo flag ;; *) return 1 ;; esac ;;
-    list|info)
+    list)
       case "$opt" in --format) echo value ;; *) return 1 ;; esac ;;
+    info)
+      case "$opt" in --format) echo value ;; --snapshots) echo flag ;; *) return 1 ;; esac ;;
     exec)
       case "$opt" in
         -n|--no-map-working-directory) echo flag ;;
