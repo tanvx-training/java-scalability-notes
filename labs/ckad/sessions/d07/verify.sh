@@ -1,8 +1,8 @@
 # d07 — kiểm (6 dòng) trong namespace ckad, theo dữ kiện đọc từ cluster (api-versions, sáu object legacy-web/legacy-report,
 # CRD và Notice welcome), phản hồi thật qua ingress-nginx (curl từ cka-cp tới NodePort 30080 của cka-w1 với Host
 # legacy.ckad.local), binary kubectl-convert trên cka-cp (sha256 so với tệp .sha256 chính thức của v1.37.x linux/arm64) và tệp
-# bài làm (~/ckad/d07/fixed/: apiVersion được phục vụ, đủ sáu object, `kubectl diff -f` không khác; answers.env: NOT_SERVED tính
-# từ legacy/ và api-versions, DEPRECATION_WARNING so với CRD), trạng thái gốc còn khoẻ (d01/files/base-facts.sh). Chỉ đọc.
+# bài làm (~/ckad/d07/fixed/: apiVersion được phục vụ, đủ sáu object mang trường của đề, `kubectl diff -f` không khác;
+# answers.env: NOT_SERVED tính từ legacy/ còn nguyên và api-versions, DEPRECATION_WARNING so với CRD), trạng thái gốc còn khoẻ (d01/files/base-facts.sh). Chỉ đọc.
 # Nạp bởi `lab` trên Mac (bash 3.2).
 # Sau khi VM khởi động lại: chờ như s26 (s26/files/wait.sh, 420 giây) và Pod legacy-web Ready (tối đa 180 giây), cộng
 # facts.sh (~15 lệnh kubectl gồm một `kubectl diff`, sha256 của binary 59 MB, curl qua Ingress tối đa 60 giây) và
@@ -35,14 +35,14 @@ served_base_row() {
 }
 expect_eq "kubectl-convert trên cka-cp (PATH của ubuntu): bản v1.37.x linux/arm64, sha256 khớp tệp .sha256 chính thức" \
   "đạt" echo "$(fact CONVERT)"
-expect_eq "~/ckad/d07/fixed/: đủ sáu object, mọi apiVersion được phục vụ, Deployment không ghi replicas; kubectl diff -f fixed/ không khác" \
+expect_eq "~/ckad/d07/fixed/: đủ sáu object mang trường của đề, apiVersion được phục vụ, không ghi replicas; kubectl diff -f fixed/ không khác" \
   "đạt" echo "$(fact FIXED)"
 expect_eq "Sáu object ở API hiện hành với trường của đề: selector, defaults apps/v1, Ingress class nginx + pathType Prefix + cổng 80, HPA trỏ apps/v1" \
   "đạt" echo "$(fact OBJECTS)"
 expect_eq "Ingress legacy.ckad.local qua ingress-nginx (InternalIP cka-w1:30080) trả tên một Pod legacy-web Ready" \
   "đạt" echo "$(fact INGRESS)"
-expect_eq "Notice welcome áp lần cuối bằng ckad.devprep.io/v1; DEPRECATION_WARNING khớp deprecationWarning của CRD" \
+expect_eq "Notice welcome từng ghi bằng v1alpha1 (managedFields), áp lần cuối bằng ckad.devprep.io/v1; DEPRECATION_WARNING khớp CRD" \
   "đạt" echo "$(fact NOTICE)"
-expect_eq "NOT_SERVED khớp các apiVersion trong legacy/ mà cluster không phục vụ; gốc còn khoẻ" \
+expect_eq "NOT_SERVED khớp các apiVersion trong legacy/ (còn nguyên như setup) mà cluster không phục vụ; gốc còn khoẻ" \
   "đạt" served_base_row
 assert_summary

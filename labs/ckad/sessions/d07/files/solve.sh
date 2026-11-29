@@ -1,7 +1,7 @@
 # d07 — phần lời giải chạy trên cka-cp bằng user ubuntu, sau setup.sh (đề ở ~/ckad/d07/legacy/ và notice-old.yaml, CRD
 # notices.ckad.devprep.io đã Established). Chạy lại được, kể cả trên chính đầu ra của nó:
 #   - kubectl-convert: bản khớp `kubectl version --client` (linux/arm64) từ dl.k8s.io, kiểm bằng tệp .sha256 chính thức; đã có ở
-#     /usr/local/bin và đúng sha256 thì bỏ qua (chỉ tải tệp .sha256, 64 byte);
+#     /usr/local/bin và đúng sha256 thì bỏ qua (chỉ tải tệp .sha256, 64 byte; không tải được thì so với sha256 đã ghim);
 #   - fixed/: convert từng tệp (convert cả thư mục thì một tệp hỏng làm hỏng cả lần chạy, đo), rồi sửa tay đúng những chỗ đo được
 #     là cần sửa (Deployment: bỏ replicas do HPA quản lý, bỏ hai default của extensions/v1beta1; Ingress: ingressClassName thay
 #     annotation, pathType Prefix); HPA convert không đọc được (autoscaling/v2beta2 không còn trong scheme, đo) nên viết lại tay;
@@ -18,16 +18,29 @@ mkdir -p fixed ~/drills/d07
 echo "== 1. kubectl-convert khớp kubectl trên cka-cp"
 v=$(kubectl version --client -o json | python3 -c 'import json, sys; print(json.load(sys.stdin)["clientVersion"]["gitVersion"])')
 url=https://dl.k8s.io/release/$v/bin/linux/arm64/kubectl-convert
-want=$(curl -fsSL --retry 3 -m 30 $url.sha256)
-case "$want" in [0-9a-f]*) ;; *) echo "d07: không đọc được $url.sha256" >&2; exit 1 ;; esac
+case "$v" in   # sha256 chính thức đã ghim (đo 2026-11-30, như bảng của facts.sh): dùng khi không tải được tệp .sha256
+  v1.37.0) pinned=36bada2f09dd6dc62305e3922d213114c750a5efd093d8766d55f18964d274ea ;;
+  v1.37.1) pinned=9ca8dc5a9585be53cf81eb8204bfe5f978bf717bc3e21401c4880ea70c8362c0 ;;
+  v1.37.2) pinned=ace7710e25749a275e742dbdfb0bc510f0c2cdf2d5a207556063c4ecfee561b2 ;;
+  v1.37.3) pinned=ad95295e2d5872019641ba2bc07328eee4e7c79114c08723017d4591182a6e30 ;;
+  *) pinned= ;;
+esac
+want=$(curl -fsSL --retry 3 -m 30 $url.sha256 2>/dev/null || true)
+case "$want" in [0-9a-f]*) ;; *) want= ;; esac
+if [ -z "$want" ]; then
+  [ -n "$pinned" ] || { echo "d07: không đọc được $url.sha256 và không có sha256 ghim cho $v" >&2; exit 1; }
+  echo "không tải được $url.sha256 (mạng?): so với sha256 đã ghim của $v"
+  want=$pinned
+fi
 if [ -x /usr/local/bin/kubectl-convert ] && echo "$want  /usr/local/bin/kubectl-convert" | sha256sum --check --status; then
   echo "kubectl-convert $v đã có ở /usr/local/bin, đúng sha256: bỏ qua"
 else
   tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT          # tải hỏng hay sha256 sai (set -e) cũng dọn thư mục tạm
   curl -fsSL --retry 3 -m 300 -o $tmp/kubectl-convert $url
   echo "$want  $tmp/kubectl-convert" | sha256sum --check
   sudo install -o root -g root -m 0755 $tmp/kubectl-convert /usr/local/bin/kubectl-convert
-  rm -rf $tmp
+  rm -rf $tmp; trap - EXIT
 fi
 sha256sum /usr/local/bin/kubectl-convert
 
