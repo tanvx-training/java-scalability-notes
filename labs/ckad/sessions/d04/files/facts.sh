@@ -253,16 +253,11 @@ if ev is not None:
                 if mine and 'pod is evicted successfully' in l and 'pod="ckad/cache-hog"' in l: evicted = True; break
             if mine is None: bad.append(f"journal của {node} không có Pod cache-hog với uid của tệp: tệp đã bị sửa hay Pod chưa từng chạy")
             elif not evicted: bad.append(f"journal của {node} không có dòng kubelet evict Pod cache-hog này")
-ans = {}
-try:
-    for l in open(f"{home}/drills/d04/answers.env"):
-        if "=" in l and not l.lstrip().startswith("#"):
-            a, b = l.strip().split("=", 1); ans[a.strip()] = b.strip().strip('"\'')
-except Exception: bad.append("chưa có ~/drills/d04/answers.env")
-if ans:
-    v = ans.get("EVICT_REASON")
-    if v is None: bad.append("answers.env chưa có EVICT_REASON")
-    elif ev is not None and v != (ev.get("status") or {}).get("reason"): bad.append(f"EVICT_REASON={v} khác reason của Pod bị evict")
+ans = load_answers(f"{home}/drills/d04/answers.env")
+v = (ans or {}).get("EVICT_REASON")
+if ans is None: bad.append("chưa có ~/drills/d04/answers.env")
+elif v is None: bad.append("answers.env chưa có EVICT_REASON")
+elif ev is not None and v != (ev.get("status") or {}).get("reason"): bad.append(f"EVICT_REASON={v} khác reason của Pod bị evict")
 live = kj("-n", "ckad", "get", "pod", "cache-hog")
 if live is not None and not live["metadata"].get("deletionTimestamp"): bad.append("Pod cache-hog vẫn còn: lưu tệp rồi xoá Pod")
 say("EVICT", bad)

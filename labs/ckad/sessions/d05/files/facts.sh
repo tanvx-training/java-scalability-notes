@@ -9,7 +9,8 @@
 #            (đổi bằng hai lệnh không pause), và nó là ReplicaSet hiện tại (revision), 4/4 Ready
 #   STUCK    ReplicaSet tag -missing của api-stable còn đó với 0 replica, không còn Pod của nó; STUCK_READY trong
 #            ~/drills/d05/answers.env bằng spec.replicas − maxUnavailable của api-stable (tính từ cluster)
-#   SMALL    bốn Deployment dùng agnhost đã ghim, serve-hostname cổng 8080, requests và limits ≤ 50m/64Mi
+#   SMALL    bốn Deployment dùng agnhost đã ghim, serve-hostname cổng 8080, readinessProbe httpGet / cổng 8080, requests và
+#            limits ≤ 50m/64Mi
 #   CANARY_RATIO  (chỉ để in) số phản hồi từ api-canary / 200
 # In dạng KHOÁ=giá-trị. Chạy trên cka-cp bằng user ubuntu (kubectl, python3, curl). Chỉ đọc; mỗi lệnh có timeout. Pod đang
 # kết thúc (deletionTimestamp) không được tính.
@@ -193,16 +194,11 @@ else:
     if any((ctrl(p) or {}).get("uid") in bu for p in pods): bad.append("còn Pod của ReplicaSet tag sai")
     n = d["spec"].get("replicas", 1)
     mu = intstr(((d["spec"].get("strategy") or {}).get("rollingUpdate") or {}).get("maxUnavailable"), n, False)
-    ans = {}
-    try:
-        for l in open(f"{home}/drills/d05/answers.env"):
-            if "=" in l and not l.lstrip().startswith("#"):
-                a, b = l.strip().split("=", 1); ans[a.strip()] = b.strip().strip('"\'')
-    except Exception: bad.append("chưa có ~/drills/d05/answers.env")
-    if ans:
-        v = ans.get("STUCK_READY")
-        if v is None: bad.append("answers.env chưa có STUCK_READY")
-        elif mu is None or v != str(n - mu): bad.append(f"STUCK_READY={v} sai (số Pod Ready khi rollout kẹt)")
+    ans = load_answers(f"{home}/drills/d05/answers.env")
+    v = (ans or {}).get("STUCK_READY")
+    if ans is None: bad.append("chưa có ~/drills/d05/answers.env")
+    elif v is None: bad.append("answers.env chưa có STUCK_READY")
+    elif mu is None or v != str(n - mu): bad.append(f"STUCK_READY={v} sai (số Pod Ready khi rollout kẹt)")
 say("STUCK", bad)
 
 # 5. SMALL
@@ -220,5 +216,8 @@ for name in ("web-blue", "web-green", "api-stable", "api-canary"):
         if "serve-hostname" not in cl or not re.search(r"--port[= ]8080\b", cl): bad.append(f"{name}: cần serve-hostname --port 8080")
         if not req.get("cpu") or not req.get("memory") or cm is None or mb is None or cm > 50 or mb > 64 * 2**20:
             bad.append(f"{name}/{c.get('name')}: cần requests và limits ≤ 50m/64Mi")
+    # readinessProbe như đề (t2, t4): httpGet / cổng 8080 trên container chính, để Pod chỉ thành endpoint khi đã nghe.
+    hg = (main_ctr(d["spec"]["template"]).get("readinessProbe") or {}).get("httpGet") or {}
+    if str(hg.get("port")) != "8080" or (hg.get("path") or "/") != "/": bad.append(f"{name}: cần readinessProbe httpGet / cổng 8080")
 say("SMALL", bad)
 PY

@@ -129,16 +129,11 @@ else:
            and any(c.get("image") == f"{IMG}:1.2" for c in r["spec"]["template"]["spec"].get("containers") or [])]
     if not r12: bad.append("chưa thấy ReplicaSet :1.2 của deploy/hello (chưa làm t6: set image sang 1.2?)")
     elif any(r["spec"].get("replicas", 1) != 0 for r in r12): bad.append("ReplicaSet :1.2 còn replicas > 0 (chưa trả về 1.1)")
-ans = {}
-try:
-    for l in open(f"{home}/drills/d01/answers.env"):
-        if "=" in l and not l.lstrip().startswith("#"):
-            a, b = l.strip().split("=", 1); ans[a.strip()] = b.strip().strip('"\'')
-except Exception: bad.append("chưa có ~/drills/d01/answers.env")
-if ans:
-    v = ans.get("BROKEN_IMAGE_REASON")
-    if v is None: bad.append("answers.env chưa có BROKEN_IMAGE_REASON")
-    elif v != REASON: bad.append(f"BROKEN_IMAGE_REASON={v} chưa đúng")
+ans = load_answers(f"{home}/drills/d01/answers.env")
+v = (ans or {}).get("BROKEN_IMAGE_REASON")
+if ans is None: bad.append("chưa có ~/drills/d01/answers.env")
+elif v is None: bad.append("answers.env chưa có BROKEN_IMAGE_REASON")
+elif v != REASON: bad.append(f"BROKEN_IMAGE_REASON={v} chưa đúng")
 pods = (kj("-n", "ckad", "get", "pod") or {}).get("items")
 if pods is None: bad.append("không đọc được Pod ở ckad")
 else:

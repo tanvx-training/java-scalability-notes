@@ -1153,6 +1153,7 @@ check "gốc in thêm rác ra stdout: base_milestone không phải tên hợp l�
 CKAD_COMMON="$LABS/ckad/common"
 . "$CKAD_COMMON/facts.sh"
 PRE_NAMES="$(sed -n 's/^def \([A-Za-z_0-9]*\)(.*/\1/p' "$CKAD_COMMON/prelude.py")"
+PRE_VARS="$(sed -n 's/^\([A-Za-z_][A-Za-z_0-9]*\)[[:space:]]*=.*/\1/p' "$CKAD_COMMON/prelude.py")"
 for f in "$LABS"/ckad/sessions/*/files/*facts.sh; do
   rel="${f#$LABS/}"
   RC=0; ckad_facts "$f" >"$WORK/merged" 2>"$WORK/merr" || RC=$?
@@ -1166,7 +1167,27 @@ for f in "$LABS"/ckad/sessions/*/files/*facts.sh; do
   dup=""
   for n in $PRE_NAMES; do grep -q "^def $n(" "$f" && dup="$dup $n"; done
   [ -z "$dup" ]; check "$rel: không định nghĩa lại hàm của prelude${dup:+ ($dup )}" $?
+  dup=""
+  for n in $PRE_VARS; do grep -Eq "^$n[[:space:]]*=" "$f" && dup="$dup $n"; done
+  [ -z "$dup" ]; check "$rel: không gán lại hằng của prelude${dup:+ ($dup )}" $?
+  # answers.env chỉ đọc qua load_answers của prelude, không tự mở và tách KHOÁ=giá-trị
+  ! grep -n 'answers\.env' "$f" | grep -q 'open(' ; check "$rel: đọc answers.env qua load_answers (không tự mở tệp)" $?
 done
+# load_answers: tệp rỗng, chỉ có chú thích, `KHOÁ: v` -> dict không có khoá (nơi gọi báo "chưa có KHOÁ"); thiếu tệp -> None;
+# KHOÁ=giá-trị có khoảng trắng và nháy -> giá trị đã cắt.
+: >"$WORK/ans-empty"; printf '# STUCK_READY=4\n\n' >"$WORK/ans-comment"; printf 'STUCK_READY: 4\n' >"$WORK/ans-colon"
+printf '  STUCK_READY = "4" \nX=a=b\n' >"$WORK/ans-ok"
+OUT="$(python3 - "$CKAD_COMMON/prelude.py" "$WORK" <<'PY'
+import sys
+g = {}
+exec(open(sys.argv[1]).read(), g)
+w = sys.argv[2]
+la = g["load_answers"]
+print(la(f"{w}/ans-empty"), la(f"{w}/ans-comment"), la(f"{w}/ans-colon"), la(f"{w}/ans-khong-co"), la(f"{w}/ans-ok"))
+PY
+)"
+[ "$OUT" = "{} {} {} None {'STUCK_READY': '4', 'X': 'a=b'}" ]
+check "load_answers: rỗng/chú thích/KHOÁ: v -> {}, thiếu tệp -> None, KHOÁ=giá-trị cắt khoảng trắng và nháy ($OUT)" $?
 printf 'python3 - <<'"'"'PY'"'"'\nprint(1)\nPY\n' >"$WORK/nomark.sh"
 RC=0; ckad_facts "$WORK/nomark.sh" >"$WORK/o" 2>"$WORK/e" || RC=$?
 [ "$RC" -eq 2 ]; a=$?; [ ! -s "$WORK/o" ]; b=$?; [ -s "$WORK/e" ]; c=$?

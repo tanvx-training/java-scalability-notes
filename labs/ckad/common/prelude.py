@@ -39,3 +39,16 @@ def load_yaml(path):
     for d in docs:
         out += d.get("items", []) if d.get("kind") == "List" else [d]
     return out
+def load_answers(path):
+    # answers.env của người học: mỗi dòng KHOÁ=giá-trị; bỏ dòng trống, dòng bắt đầu bằng #, dòng không có `=` (vd. `KHOÁ: v`);
+    # cắt khoảng trắng quanh khoá và giá trị, bỏ nháy đơn/kép bao giá trị. Trả dict (rỗng nếu không có dòng hợp lệ nào), None
+    # nếu không đọc được tệp. Nơi gọi đòi khoá của mình vô điều kiện: None → "chưa có …/answers.env", thiếu khoá → "chưa có KHOÁ".
+    try:
+        with open(path) as f: lines = f.read().splitlines()
+    except Exception:
+        return None
+    ans = {}
+    for l in lines:
+        if "=" in l and not l.lstrip().startswith("#"):
+            a, b = l.strip().split("=", 1); ans[a.strip()] = b.strip().strip('"\'')
+    return ans

@@ -4,7 +4,7 @@
 # canary của 200 request trong 8–35%); rolling update của api-stable (maxSurge 1, maxUnavailable 0, không paused, đúng một
 # ReplicaSet mang cả API_VERSION=v2 và limit CPU 40m, là ReplicaSet hiện tại, không có ReplicaSet trung gian); tình huống
 # hỏng (ReplicaSet tag -missing còn với 0 replica, STUCK_READY = spec.replicas − maxUnavailable); bốn Deployment dùng agnhost
-# đã ghim với requests/limits nhỏ, trạng thái gốc còn khoẻ (d01/files/base-facts.sh). Chỉ đọc. Nạp bởi `lab` trên Mac (bash 3.2).
+# đã ghim với readinessProbe httpGet / 8080 và requests/limits nhỏ, trạng thái gốc còn khoẻ (d01/files/base-facts.sh). Chỉ đọc. Nạp bởi `lab` trên Mac (bash 3.2).
 # Sau khi VM khởi động lại: chờ như s26 (s26/files/wait.sh, 420 giây) và Pod app=web, app=api Ready (tối đa 180 giây), cộng
 # facts.sh (~10 lệnh kubectl, 220 curl mỗi cái tối đa 2 giây) và base-facts.sh: chậm nhất ~15 phút, thường dưới 20 giây.
 . "$LAB_ROOT/ckad/common/facts.sh"
@@ -43,6 +43,6 @@ expect_eq "Rolling api-stable: maxSurge 1, maxUnavailable 0, không paused; đú
   "đạt" echo "$(fact ROLLING)"
 expect_eq "Tình huống hỏng: ReplicaSet tag 2.67.0-missing của api-stable còn với 0 replica; STUCK_READY = spec.replicas − maxUnavailable" \
   "đạt" echo "$(fact STUCK)"
-expect_eq "Bốn Deployment dùng agnhost:2.67.0 serve-hostname --port 8080, requests/limits ≤ 50m/64Mi; trạng thái gốc còn khoẻ" \
+expect_eq "Bốn Deployment dùng agnhost:2.67.0 serve-hostname --port 8080, readinessProbe httpGet / 8080, requests/limits ≤ 50m/64Mi; gốc còn khoẻ" \
   "đạt" small_base_row
 assert_summary

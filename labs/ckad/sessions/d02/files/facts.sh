@@ -192,16 +192,11 @@ else:
     if not rb: bad.append("chưa thấy ReplicaSet tên sai (cluster.loca) của deploy/hello: chưa làm tình huống hỏng?")
     elif any(r["spec"].get("replicas", 1) != 0 for r in rb): bad.append("ReplicaSet tên sai còn replicas > 0 (chưa sửa)")
     if wrong(dep["spec"]["template"]): bad.append("Deployment vẫn chờ tên sai")
-ans = {}
-try:
-    for l in open(f"{home}/drills/d02/answers.env"):
-        if "=" in l and not l.lstrip().startswith("#"):
-            a, b = l.strip().split("=", 1); ans[a.strip()] = b.strip().strip('"\'')
-except Exception: bad.append("chưa có ~/drills/d02/answers.env")
-if ans:
-    v = ans.get("INIT_STUCK_STATUS")
-    if v is None: bad.append("answers.env chưa có INIT_STUCK_STATUS")
-    elif rb and v not in want: bad.append(f"INIT_STUCK_STATUS={v} chưa đúng STATUS thật")
+ans = load_answers(f"{home}/drills/d02/answers.env")
+v = (ans or {}).get("INIT_STUCK_STATUS")
+if ans is None: bad.append("chưa có ~/drills/d02/answers.env")
+elif v is None: bad.append("answers.env chưa có INIT_STUCK_STATUS")
+elif rb and v not in want: bad.append(f"INIT_STUCK_STATUS={v} chưa đúng STATUS thật")
 pods = (kj("-n", "ckad", "get", "pod") or {}).get("items")
 if pods is None: bad.append("không đọc được Pod ở ckad")
 else:

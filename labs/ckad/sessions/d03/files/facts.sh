@@ -189,12 +189,7 @@ say("EXPORT", bad)
 # 4. DEADLINE: Job slow: activeDeadlineSeconds 20, lệnh có `sleep 60`; Failed vì hết hạn (reason đọc từ condition Failed của
 # chính Job), không còn Pod chạy; DEADLINE_REASON trong answers.env khớp reason đó. Không có Job slow thì đỏ (ghi tay không đủ).
 bad = []
-ans = {}
-try:
-    for l in open(f"{home}/drills/d03/answers.env"):
-        if "=" in l and not l.lstrip().startswith("#"):
-            a, b = l.strip().split("=", 1); ans[a.strip()] = b.strip().strip('"\'')
-except Exception: pass
+ans = load_answers(f"{home}/drills/d03/answers.env")
 sj, err = get("job", "slow")
 if sj is None: bad.append(f"Job ckad/slow {err}: chưa làm tình huống hỏng")
 else:
@@ -209,8 +204,8 @@ else:
     elif real != DEADLINE: bad.append(f"Job slow Failed vì {real}, không phải vì hết activeDeadlineSeconds")
     if st.get("active"): bad.append(f"Job slow còn {st.get('active')} Pod chạy")
     bad += small("slow", tmpl_spec(sj))
-    v = ans.get("DEADLINE_REASON")
-    if not ans: bad.append("chưa có ~/drills/d03/answers.env")
+    v = (ans or {}).get("DEADLINE_REASON")
+    if ans is None: bad.append("chưa có ~/drills/d03/answers.env")
     elif v is None: bad.append("answers.env chưa có DEADLINE_REASON")
     elif real and v != real: bad.append(f"DEADLINE_REASON={v} khác reason thật của Job slow")
 say("DEADLINE", bad)
@@ -252,7 +247,7 @@ say("MANUAL", bad)
 
 # 7. PICK: PICK_1..3 trong answers.env đúng bảng (không phân biệt hoa thường).
 bad = []
-if not ans: bad.append("chưa có ~/drills/d03/answers.env")
+if ans is None: bad.append("chưa có ~/drills/d03/answers.env")
 else:
     for key, w in PICKS.items():
         v = ans.get(key)

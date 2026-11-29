@@ -6,7 +6,7 @@
 cp="$LAB_CP"
 img="registry.k8s.io/e2e-test-images/agnhost:2.67.0"
 for w in cka-w1 cka-w2; do
-  vm "$w" "sudo crictl inspecti $img >/dev/null 2>&1 || sudo timeout 300 crictl pull $img >/dev/null"
+  vm "$w" "sudo timeout 30 crictl inspecti $img >/dev/null 2>&1 || sudo timeout 300 crictl pull $img >/dev/null"
 done
 vm_put "$SESSION_DIR/files/web-blue.yaml" "$cp" /tmp/d05-web-blue.yaml
 vm "$cp" 'set -e
