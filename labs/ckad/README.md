@@ -3,7 +3,7 @@
 Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp này chỉ ghi những gì riêng của chương trình CKAD.
 
 - **Dùng chung VM với CKA.** `ckad` không có VM riêng: nó dùng ba VM `cka-cp`, `cka-w1`, `cka-w2` và image của `cka` (`env.sh` nạp `labs/cka/env.sh`). Trạng thái gốc là cluster CKA sau buổi s42 (`LAB_BASE="cka s42"`, mốc `st8-upgraded`).
-- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`–`d10` đã phát hành; d11–d17 còn là buổi khung, chưa có thư mục.
+- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`–`d11` đã phát hành; d12–d17 còn là buổi khung, chưa có thư mục.
 - **Mốc `ckad-mid` (sau d08).** `labs/ckad/milestones` có đúng một dòng `d08 ckad-mid`: `selftest` chụp snapshot `ckad-mid` trên ba VM ngay sau khi verify d08 đạt (cần ≥ 10 GiB trống trên Mac, code ép). `restore ckad dN` với N ≥ d08 khôi phục `ckad-mid` rồi chạy lại `d08/apply.sh` trên chính đầu ra của nó; `restore ckad d01`…`d07` vẫn đi đường gốc (`restore cka s42` rồi áp d01…dN). Mọi tên mốc của `ckad` bắt đầu bằng `ckad-` (code ép) để không đè lên mốc của CKA (`st0-done` … `st9-done`, `st8-upgraded`).
 - **Namespace `ckad`.** Mọi buổi CKAD làm trong namespace `ckad` (tạo ở `d01/apply.sh`, nhãn `app.kubernetes.io/part-of=ckad`), không đụng namespace hay release `shop`, NetworkPolicy, PV `postgres`, etcd. Dữ kiện "gốc còn khoẻ" (`BASE_NODES`, `BASE_SHOP`, `BASE_CRDS`) nằm ở `sessions/d01/files/base-facts.sh`; `d01/check.sh` và verify của d01–d04 gọi lại tệp này.
 - **podman chỉ có trên `cka-cp`.** `d01/setup.sh` và `d01/apply.sh` cài nó bằng apt (`files/podman.sh`, chờ khoá dpkg bằng `labs/cka/sessions/s42/files/aptlock.sh`): podman 4.9.3 của Ubuntu 24.04, đo 56–61 giây lần đầu. Mốc `st8-upgraded` của CKA không có podman, nên sau mỗi `restore` chuỗi `apply.sh` cài lại.
@@ -26,6 +26,7 @@ Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp n
 | d08 (`grpc-health`, drill 2; `crashy`, `crashy-debug`, năm Pod `load-*`, ephemeral container trong Pod hello) | agnhost 2.67.0 (`grpc-health-checking`) như d05; `busybox:1.37` | như trên | như trên |
 | d10 (`api-reader`) | `curlimages/curl:8.23.0` (Alpine, `sh` + curl, user `curl_user` uid 100 / gid 101) | Docker Hub (`docker.io/curlimages`), đẩy 2026-10-28; index `sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93`, bản arm64 (v8) `sha256:77fbb9f773fffafe4b1f3bf8a58cf104d0f401f3f297ed6204e70ac2cd1d7a40`. Plan chọn `registry.k8s.io/kubectl:v1.37.2`: có arm64 (`sha256:1c652f3e…`, 19.5 MB nén) nhưng là distroless (go-runner, `ENTRYPOINT /bin/kubectl`, không có shell) nên không lặp mỗi 30 giây được | 11.1 MB nén (1 layer), 11.1 MB trong containerd; `k top` 0m CPU, 8Mi |
 | d10 (`busy-1`, `busy-2` trong `ckad-adm`; ba tệp đề, hai drill) | `busybox:1.37` | như trên | như trên |
+| d11 (`cfg-app`, `hungry` trong `ckad-cfg`; tệp đề `hungry.yaml`, hai drill) | `busybox:1.37` | như trên | như trên; `k top` 0m CPU, 0Mi mỗi Pod |
 | d01 | `localhost/shop/hello:1.0` (một stage, JDK) | build bằng podman trên `cka-cp` | 370 MB |
 | d01 | `localhost/shop/hello:1.1` (multi-stage, JRE, `USER 10001`) | build trên `cka-cp`, `ctr import` vào `cka-w1`, `cka-w2` | 210 MB; tar oci-archive 73 MB; 76 MB trong containerd |
 
@@ -260,6 +261,42 @@ cka-w2 không xuống dưới 300 MiB available (thấp nhất 401, ngay sau `up
 | sau `down` + `up`, verify d10 và d09 5/5 | 1682 / 1273 | 1400 / 555 | 1449 / 505 |
 
 Đĩa: `cka-cp` 8.4G → 8.5G/19G, `cka-w1` 7.2G/14G, `cka-w2` 6.5G → 6.6G/14G; đĩa Mac 18 GiB trống. cka-w2 thấp nhất 380 MiB available (đầu buổi), trên ngưỡng 300 MiB: không thu nhỏ object nào.
+
+### d11 — ConfigMap, Secret, resources và quota bấm giờ
+
+Đo 2026-11-30, Kubernetes 1.37.2, containerd, Calico, trên đầu ra d10 (verify d10 5/5 sau `up`). Không image mới, không Pod JVM, không object nào trong `ckad`: mọi thứ ở namespace mới `ckad-cfg` (không nhãn Pod Security). `setup.sh` chép ba tệp đề `files/{app.properties,db.env,hungry.yaml}` sang `~/ckad/d11/` (luôn ghi đè), sinh mật khẩu DB 16 ký tự vào `/root/.lab/ckad-d11/password` (thư mục 700, tệp root 0600) **chỉ khi tệp chưa có**, viết lại `~/ckad/d11/README.txt` (dòng `password=…`). Namespace `ckad-cfg` mang nhãn dấu `ckad.devprep.io/d11-setup=1` (`files/cfg-ns.yaml`, `create_keep`): có dấu thì giữ nguyên; chưa có dấu (không có, người học tự tạo, hay đang Terminating) thì xoá, chờ hết (tối đa 180 giây) rồi tạo lại trống.
+
+- **Lời từ chối thật** (đo trên `ckad-cfg`):
+
+| Tình huống | Lời đo được |
+|---|---|
+| quota có CPU/bộ nhớ, chưa có LimitRange, Pod không khai resources | `pods "nores" is forbidden: failed quota: cfg-quota: must specify limits.cpu for: nores; limits.memory for: nores; requests.cpu for: nores; requests.memory for: nores` (cả khi quota vừa tạo, chưa có status) |
+| `hungry.yaml` gốc (requests/limits bộ nhớ 300Mi) | `pods "hungry" is forbidden: exceeded quota: cfg-quota, requested: requests.memory=300Mi, used: requests.memory=16Mi, limited: requests.memory=256Mi` (`used` 0 khi chưa có `cfg-app`, 48Mi khi đã có `hungry` 32Mi) |
+| bản `hungry` bỏ limits (LimitRange điền limit 32Mi) | `The Pod "hungry" is invalid: spec.containers[0].resources.requests: Invalid value: "300Mi": must be less than or equal to memory limit of 32Mi` |
+| `k create --dry-run=server -f hungry.yaml` khi Pod `hungry` 32Mi đã có | vẫn lời `exceeded quota` ở trên (quota chấm trước AlreadyExists) |
+| `k apply --dry-run=server -f hungry.yaml` khi Pod `hungry` đã có | `The Pod "hungry" is invalid: spec: Forbidden: pod updates may not change fields other than …` |
+| sửa `app-flags` (immutable) / bỏ cờ | ``data: Forbidden: field is immutable when `immutable` is set`` / `immutable: Forbidden: …` |
+
+- **Ruling `hungry.yaml`:** tệp đề khai cả `limits.memory: 300Mi` (dưới `limits.memory` 512Mi của quota) để chỉ ResourceQuota từ chối, đúng một tài nguyên (`requests.memory`); bỏ limits thì lời là validation như bảng trên. `QUOTA_REJECT` chấm theo tài nguyên sau `requested:` trong lời thật của `k create --dry-run=server` trên chính tệp gốc (sha256 của ba tệp đề verify truyền vào như `D10_SUMS` của d10; `create` thay cho `apply` vì apply biến thành lời sửa Pod khi `hungry` đã có). Lời đỏ không bao giờ nêu tên tài nguyên đó.
+- **LimitRanger:** Pod không khai resources được điền `10m/16Mi – 50m/32Mi` và mang annotation `kubernetes.io/limit-ranger: LimitRanger plugin set: cpu, memory request for container app; cpu, memory limit for container app`; verify đòi annotation đó (tự khai đúng các giá trị vẫn đỏ `không do LimitRange điền`, đo). `k create configmap` không có cờ `--immutable` (đo).
+- **Đỏ trên đầu vào (0/5)** sau `begin` trên namespace mới tạo; lần đầu `begin` → verify 6 dòng cũ 1/6 (dòng gốc khoẻ xanh), nên dòng gốc được gộp vào dòng `hungry` như d10 → 0/5. Lời giải theo từng bước (đo máy, `solve.sh` tách năm đoạn): 0.5 / 0.2 / 0.3 / 2.5 / 5.4 giây; verify sau đó 5/5 (6–8 giây). `apply.sh` lần hai, ba → 5/5 (`unchanged`, Pod giữ UID); `begin` hai lần liền → mật khẩu giữ nguyên (sha256 đầu `aa0335e3…` trước và sau), namespace giữ 9 object, verify 4/5 (chỉ thiếu `answers.env`), `apply.sh` → 5/5. Namespace tự tạo không có dấu (kèm một ConfigMap thừa) → `begin` xoá và tạo lại trống (xoá namespace 18 giây, `begin` 28 giây).
+- **Phép thử qua mặt (đỏ đúng dòng, đo):** Secret mã base64 hai lần (`--from-literal=username=$(echo -n shop | base64)`) → `username, password bị mã base64 hai lần: đưa chuỗi thô`; mount cả volume vào `/etc/app` (bỏ `subPath`) → `app-config mount cả volume vào /etc/app, che cả thư mục: cần subPath` (trong container `app.properties -> ..data/app.properties`); `cfg-app` tự khai đúng 10m/16Mi – 50m/32Mi → `resources của cfg-app không do LimitRange điền: bỏ resources khỏi manifest`; `app-env` bằng `--from-file=db.env` → `app-env có một key db.env: cần --from-env-file, không phải --from-file`; `app-flags` không immutable → đỏ; `QUOTA_REJECT=limits.memory` → `QUOTA_REJECT=limits.memory chưa đúng tài nguyên sau requested:` (không nêu đáp án); xoá Pod `hungry` → dòng quota `ckad-cfg cần đúng hai Pod cfg-app, hungry (đang: cfg-app)` và dòng hungry đỏ; sửa `hungry.yaml` thành 200Mi → `đã bị sửa` (bản 200Mi vừa quota nên `create` chỉ còn `AlreadyExists`: lý do phải ghim sha256). **Đường khác:** Secret YAML `stringData` → 5/5 cột Secret xanh. `apply.sh` sửa lại được mọi ca (Pod `cfg-app` khác spec thì xoá rồi tạo lại; ConfigMap tạo bằng `create` chỉ in Warning thiếu `last-applied-configuration`).
+- **Lời đỏ không lộ mật khẩu, không lộ `QUOTA_REJECT`, tệp đề hỏng không làm sập facts.sh (thử offline trong `labs/tests/run.sh` với kubectl và sudo giả):** Secret mã một lần → đạt; hai lần → gợi ý, không in giá trị; sai mật khẩu → đỏ không gợi ý; `QUOTA_REJECT` sai → đỏ, toàn bộ output không có `requests.memory`; `answers.env` dạng `KHOÁ: v` → `chưa có QUOTA_REJECT`; `hungry.yaml` YAML sai và thiếu `db.env` → lý do đỏ, vẫn đủ năm khoá; không ca nào in mật khẩu hay base64 của nó. facts.sh không đọc YAML (không cần `load_yaml`/`docs_of`): mọi chuẩn so là tệp đề đã ghim sha256 hay sự thật trên cluster.
+- **d09/d10 sau d11:** `verify ckad d10` 5/5 và `verify ckad d09` 5/5 ngay sau `apply.sh` của d11 (d11 không tạo Pod nào trong `ckad`, nên `PSA_VIOLATIONS` không đổi).
+- **Drill:** drill 1 (mount cả volume và `subPath` cùng ConfigMap) đo: bản cả thư mục đổi sau 73 giây, bản `subPath` giữ `INFO`; drill 2: Pod không resources bị `failed quota … must specify`, có LimitRange thì `a`, `b` chạy, `c` bị `exceeded quota: q, requested: requests.memory=16Mi, used: requests.memory=32Mi, limited: requests.memory=32Mi`. Cả hai chạy trong namespace riêng rồi xoá; verify d11 sau đó vẫn 5/5.
+- **Bấm giờ (`timeTargetMin` 6):** máy chạy mỗi câu dưới 6 giây; thời gian người làm ước theo lượng phải gõ của lời giải (đếm ký tự: 435 / 418 / 487 / 1109 / 637 kể cả lệnh kiểm) và thao tác vim: ConfigMap ~4 phút, Secret ~2, quota + LimitRange ~4, Pod `cfg-app` ~8, hungry ~3, tổng ~21 phút; trung bình mỗi dạng câu ~6 phút (khung 4–8 của plan).
+DOWNUP_PLACEHOLDER
+
+`free -m` (used/available, MiB) và đĩa VM, 2026-11-30:
+
+| Thời điểm | cka-cp | cka-w1 | cka-w2 |
+|---|---|---|---|
+| trước d11 (sau `up`, verify d10 5/5) | 1491 / 1464 | 1427 / 527 | 1492 / 463 |
+| sau d11 (`apply.sh`, phép thử) | 1640 / 1315 | 1313 / 641 | 1518 / 436 |
+| sau hai drill, trước `down` | 1587 / 1368 | 1332 / 622 | 1528 / 427 |
+FREE_PLACEHOLDER
+
+Đĩa: `cka-cp` 8.5G/19G, `cka-w1` 7.2G/14G, `cka-w2` 6.6G/14G (không đổi); đĩa Mac 17 GiB trống. cka-w2 thấp nhất 427 MiB available, trên ngưỡng 300 MiB: không thu nhỏ object nào.
 
 ## Nghiệm thu đợt 2 (2026-11-29)
 

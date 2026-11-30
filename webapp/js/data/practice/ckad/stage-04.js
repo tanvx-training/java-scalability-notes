@@ -1,4 +1,4 @@
-// Chặng d4 — Môi trường, cấu hình và bảo mật. d09, d10 đầy đủ, d11–d12 khung.
+// Chặng d4 — Môi trường, cấu hình và bảo mật. d09–d11 đầy đủ, d12 khung.
 import { skeleton } from "./skeleton.js";
 
 export const sessions = [
@@ -842,19 +842,440 @@ Verify không phân biệt được: bạn tạo Role bằng lệnh hay bằng Y
       },
     ],
   },
-  skeleton({
-    id: "d11", stage: "st-d4", domain: "environment", competencies: ["en-configmap", "en-secret", "en-resources", "en-quota"], requires: "d10",
+  // ───────────────────────────── d11 ─────────────────────────────
+  {
+    id: "d11",
+    stage: "st-d4",
     title: "ConfigMap, Secret, resources và quota bấm giờ",
+    durationMin: 75,
+    domain: "environment",
+    competencies: ["en-configmap", "en-secret", "en-resources", "en-quota"],
+    requires: ["d10"],
+    status: "published",
+    pieces: [],
     goals: [
-      "Tạo ConfigMap và Secret từ literal, file và env-file, nạp bằng envFrom, items và subPath, đặt immutable.",
-      "Đặt requests và limits, tạo ResourceQuota và LimitRange ở namespace mới.",
-      "Làm mỗi câu trong thời gian đề cho.",
+      "Tạo ConfigMap từ file, env-file và literal (một cái `immutable`), Secret từ literal, trong vài phút và không tra.",
+      "Nạp chúng vào Pod bằng `envFrom` có `prefix`, `valueFrom` và một tệp duy nhất bằng `items` + `subPath`, rồi kiểm từ bên trong container.",
+      "Đặt ResourceQuota và LimitRange cho namespace mới, để LimitRange điền resources mặc định, và đọc lời từ chối của quota để biết tài nguyên nào vượt.",
     ],
-    skills: [["k-cm-from-file", "g"], ["k-secret-envfrom", "v"], ["k-subpath-immutable", "v"], ["k-quota-new-namespace", "v"]],
-    docs: [["CKAD Study Guide, chương 19 (ConfigMaps và Secrets)", "19"], ["CKAD Study Guide, chương 18 (Resource Requirements, Limits và Quotas)", "18"]],
-    stateIn: "Đầu ra d10.",
-    stateOut: "Namespace thử có quota và LimitRange; cấu hình shop tạo lại được từ file trong vài phút.",
-  }),
+    skills: [
+      { skill: "k-cm-from-file", level: "Gõ được không tra" },
+      { skill: "k-secret-envfrom", level: "Viết được không tra" },
+      { skill: "k-subpath-immutable", level: "Viết được không tra" },
+      { skill: "k-quota-new-namespace", level: "Viết được không tra" },
+    ],
+    uses: ["k-admission-errors"],
+    foundation: null,
+    mindset: `CKA s12 (ConfigMap và Secret), s17 (requests, limits, QoS và JVM) và s18 (Namespace, LimitRange, ResourceQuota) đã dạy nền. Buổi này không dạy lại: nó là bản bấm giờ theo kiểu đề CKAD, trên một namespace mới \`ckad-cfg\`, với đủ ba nguồn của ConfigMap (literal, file, env-file), \`items\`, \`subPath\`, \`immutable\`, và một quota đặt sẵn bẫy. Mục tiêu là làm đúng mà nhanh: mỗi dạng câu khoảng 6 phút.
+
+**ConfigMap và Secret là \`application.properties\` tách khỏi image.** Cùng một image Spring Boot chạy ở dev và prod chỉ khác cấu hình: Spring đọc tệp ở \`/etc/app/\` (\`spring.config.additional-location=file:/etc/app/\`) và biến môi trường (\`DB_HOST\` khớp \`db.host\` theo relaxed binding). Ba nguồn tạo ConfigMap cho ba hình dạng khác nhau, đo trên \`ckad-cfg\`:
+- \`--from-file=app.properties\`: một key tên là tên tệp, giá trị là cả tệp, giữ từng byte (verify so sha256 của tệp trong container với tệp đề).
+- \`--from-env-file=db.env\`: mỗi dòng \`KHOÁ=giá-trị\` thành một key; dòng trống và dòng \`#\` bị bỏ; giá trị giữ nguyên sau dấu \`=\` đầu tiên, kể cả khoảng trắng: \`JAVA_OPTS\` là \`-Xmx64m -Dfile.encoding=UTF-8\`. Nháy cũng giữ nguyên, không bị bỏ như trong shell.
+- \`--from-literal=FEATURE_X=on\`: từng cặp gõ tay.
+
+Lỗi hay gặp khi vội: \`--from-file=db.env\` thay cho \`--from-env-file\` cho một key duy nhất \`db.env\` chứa cả tệp; \`envFrom\` khi đó tạo biến tên \`db.env\`, không tạo \`DB_HOST\` (verify đỏ \`app-env có một key db.env\`, đo).
+
+**Secret chỉ là base64, và base64 đúng một lần.** \`k create secret generic db-cred --from-literal=password=…\` tự mã base64; trong YAML, \`data:\` đòi giá trị đã mã, còn \`stringData:\` nhận chuỗi thô và apiserver mã giúp. Mã tay rồi đưa vào \`--from-literal\` (hay vào \`stringData\`) là mã hai lần: \`k get secret -o jsonpath='{.data.username}'\` ra \`YzJodmNBPT0=\` thay vì \`c2hvcA==\`, và app nhận chuỗi base64 làm mật khẩu. Verify đỏ \`username, password bị mã base64 hai lần\` (đo). \`envFrom\` với \`prefix: DB_\` ghép tiền tố vào tên key nguyên dạng: \`DB_username\`, \`DB_password\` (key viết thường giữ viết thường).
+
+**\`items\` chọn tệp, \`subPath\` gắn đúng một tệp.** Mount cả volume ConfigMap vào \`/etc/app\` thì thư mục đó của image bị che hết (image Java thật thường có sẵn tệp ở đó), và \`app.properties\` là symlink \`..data/app.properties\` (đo: \`ls -la /etc/app\` thấy \`..data -> ..2026_11_30_…\`). \`items\` (key \`app.properties\` → path \`app.properties\`) cộng \`mountPath: /etc/app/app.properties\` với \`subPath: app.properties\` chỉ gắn một tệp thường, phần còn lại của \`/etc/app\` không đổi. Cái giá: tệp gắn bằng \`subPath\` không bao giờ nhận cập nhật. Đo ở drill 1: sửa ConfigMap thì bản mount cả thư mục đổi sau 73 giây (kubelet đồng bộ theo chu kỳ), bản \`subPath\` vẫn giá trị cũ cho tới khi Pod tạo lại; biến môi trường cũng chỉ đọc lúc container khởi động.
+
+**\`immutable: true\` là hợp đồng "không bao giờ sửa".** apiserver từ chối mọi thay đổi \`data\` (\`The ConfigMap "app-flags" is invalid: data: Forbidden: field is immutable …\`, đo) và cả việc bỏ cờ đó. Đổi lại kubelet không phải watch ConfigMap đó nữa: cluster có hàng nghìn Pod mount ConfigMap thì đó là bớt tải thật cho apiserver. Muốn đổi cờ thì tạo ConfigMap tên mới (đúng cách hậu tố hash của Kustomize ở d06) và rollout Pod. \`k create configmap\` không có cờ \`--immutable\` (đo), nên viết YAML hay thêm \`immutable: true\` vào bản \`--dry-run=client -o yaml\`.
+
+**LimitRange điền mặc định, ResourceQuota đếm tổng.** Quota có giới hạn CPU/bộ nhớ thì mọi Pod mới phải khai đủ các resources đó. Đo trên \`ckad-cfg\` lúc mới có quota, chưa có LimitRange: \`pods "nores" is forbidden: failed quota: cfg-quota: must specify limits.cpu for: nores; limits.memory for: nores; requests.cpu for: nores; requests.memory for: nores\`. LimitRange \`cfg-limits\` sửa chuyện đó ở pha mutating: Pod không khai resources được điền \`10m/16Mi\` – \`50m/32Mi\` và mang annotation \`kubernetes.io/limit-ranger: LimitRanger plugin set: cpu, memory request for container app; cpu, memory limit for container app\` (verify dựa vào annotation này để biết resources do LimitRange điền chứ không phải bạn khai). LimitRange chỉ áp cho Pod tạo sau nó, nên tạo nó trước \`cfg-app\`. Giống một \`@ConfigurationProperties\` có giá trị mặc định: không khai thì vẫn có số, còn quota là ngân sách cả namespace.
+
+**Đọc lời từ chối của quota.** \`hungry.yaml\` xin \`requests.memory: 300Mi\` trong khi quota cho 256Mi: \`exceeded quota: cfg-quota, requested: requests.memory=300Mi, used: requests.memory=16Mi, limited: requests.memory=256Mi\` (đo). Tài nguyên vượt là tên đứng sau \`requested:\`; lời chỉ liệt kê tài nguyên vượt, không liệt kê cái còn chỗ (\`limits.memory\` 300Mi vẫn dưới 512Mi). Tệp đề khai cả \`limits.memory: 300Mi\` là có lý do: bỏ limits thì LimitRange điền limit mặc định 32Mi, nhỏ hơn request, và Pod bị chặn ở bước validation trước khi tới quota: \`The Pod "hungry" is invalid: spec.containers[0].resources.requests: Invalid value: "300Mi": must be less than or equal to memory limit of 32Mi\` (đo). Quota chấm trước khi apiserver kiểm trùng tên: khi Pod \`hungry\` bản 32Mi đã chạy, \`k create --dry-run=server -f hungry.yaml\` vẫn ra đúng lời quota (\`used\` thành 48Mi), còn \`k apply --dry-run=server\` thì thành lời \`pod updates may not change fields\` vì apply coi đó là sửa Pod đang có (đo). Verify dùng \`create --dry-run=server\` trên chính tệp gốc để suy đáp án.`,
+    refs: [
+      { label: "CKAD Study Guide, chương 19 (ConfigMaps và Secrets)", href: "#/docs/ckadbook-19" },
+      { label: "CKAD Study Guide, chương 18 (Resource Requirements, Limits và Quotas)", href: "#/docs/ckadbook-18" },
+      { label: "Bài lộ trình CKAD: ConfigMaps từ literal/file/env-file", href: "#/roadmap/ckad/w4-1" },
+      { label: "Bài lộ trình CKAD: Secrets, base64, inject qua env và volume", href: "#/roadmap/ckad/w4-2" },
+      { label: "Bài lộ trình CKAD: LimitRange và ResourceQuota theo namespace", href: "#/roadmap/ckad/w4-4" },
+      { label: "CKA s12: ConfigMap và Secret (buổi mượn)", href: "#/practice/cka/s12" },
+      { label: "CKA s17: requests, limits, QoS và JVM (buổi mượn)", href: "#/practice/cka/s17" },
+      { label: "CKA s18: Namespace, LimitRange và ResourceQuota (buổi mượn)", href: "#/practice/cka/s18" },
+      { label: "kubernetes.io: Configure a Pod to Use a ConfigMap", href: "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/" },
+      { label: "kubernetes.io: Secrets", href: "https://kubernetes.io/docs/concepts/configuration/secret/" },
+      { label: "kubernetes.io: Resource Quotas", href: "https://kubernetes.io/docs/concepts/policy/resource-quotas/" },
+      { label: "kubernetes.io: Limit Ranges", href: "https://kubernetes.io/docs/concepts/policy/limit-range/" },
+    ],
+    stateIn: "Đầu ra d10 (`./labs/lab verify ckad d10` đạt 5/5): trong `ckad` có ServiceAccount, Role `cfg-reader`, Pod `api-reader`, `deploy/hello` dùng SA `hello`; namespace `ckad-adm`, `ckad-sec`; `~/drills/d10/answers.env`. Lab chưa ở đó thì chạy trên Mac `./labs/lab restore ckad d10`. Rồi `./labs/lab begin ckad d11`: kiểm đầu vào bằng verify của d10, `setup.sh` kiểm image busybox:1.37 trên cka-w1, cka-w2, chép ba tệp đề `~/ckad/d11/{app.properties,db.env,hungry.yaml}` (luôn ghi đè), tạo `~/drills/d11` và xoá `~/drills/d11/answers.env` của lần trước. Lần đầu nó sinh mật khẩu DB 16 ký tự (lưu ở `/root/.lab/ckad-d11/password`, root 0600; các lần `begin` sau giữ nguyên) và in vào `~/ckad/d11/README.txt`. Namespace `ckad-cfg` được tạo trống với nhãn dấu `ckad.devprep.io/d11-setup=1`; đã có dấu thì `begin` giữ nguyên mọi thứ bạn đã làm trong đó. Muốn làm lại từ đầu: `k delete ns ckad-cfg` rồi `begin` lại. Đo `free -m` lúc bắt đầu: cka-w2 463 MiB available, trên ngưỡng 300 MiB, nên không thu nhỏ gì.",
+    stateOut: "Namespace `ckad-cfg` (nhãn dấu setup, không nhãn Pod Security) có: ConfigMap `app-config` (key `app.properties`), `app-env` (bốn key của `db.env`), `app-flags` (`FEATURE_X=on`, immutable); Secret `db-cred` (`username`, `password`); ResourceQuota `cfg-quota` (requests 200m/256Mi, limits 400m/512Mi, 4 Pod) và LimitRange `cfg-limits` (mặc định 10m/16Mi – 50m/32Mi); Pod trần `cfg-app` (busybox, resources do LimitRange điền) và `hungry` (32Mi); quota dùng 20m/48Mi – 100m/64Mi, 2 Pod. `~/drills/d11/answers.env` có `QUOTA_REJECT`; bản nháp ở `~/ckad/d11/`. Không thêm gì vào `ckad`: object của d01–d10 không đổi, `./labs/lab verify ckad d09` và `d10` vẫn 5/5.",
+    tasks: [
+      {
+        id: "t1",
+        text: "Trên Mac: `./labs/lab begin ckad d11`. Trên cka-cp: `cat ~/ckad/d11/README.txt` (mật khẩu DB ở dòng `password=`), xem `~/ckad/d11/app.properties` và `db.env`, `k get ns ckad-cfg --show-labels`. Từ đây bấm giờ: mỗi câu dưới đây khoảng 6 phút. Bước đọc này không chấm.",
+      },
+      {
+        id: "t2",
+        text: "Trong `ckad-cfg`, tạo ba ConfigMap: `app-config` từ tệp `~/ckad/d11/app.properties` (key `app.properties`); `app-env` từ env-file `~/ckad/d11/db.env` (mỗi dòng một key); `app-flags` có `FEATURE_X=on` và không ai sửa được (`immutable: true`). Thử sửa `app-flags` một lần để thấy lời từ chối.",
+      },
+      {
+        id: "t3",
+        text: "Trong `ckad-cfg`, tạo Secret generic `db-cred` từ literal: `username=shop`, `password=<mật khẩu trong README.txt>`. Kiểm: giải base64 của `.data.username` phải ra `shop`.",
+      },
+      {
+        id: "t4",
+        text: "Trong `ckad-cfg`, trước khi có Pod nào: ResourceQuota `cfg-quota` với `requests.cpu: 200m`, `requests.memory: 256Mi`, `limits.cpu: 400m`, `limits.memory: 512Mi`, `pods: \"4\"`; LimitRange `cfg-limits` cho container: default request `cpu: 10m`, `memory: 16Mi`, default limit `cpu: 50m`, `memory: 32Mi`. Có quota mà chưa có LimitRange, thử `k -n ckad-cfg run nores --image=busybox:1.37 --dry-run=server -- sleep 1` để thấy vì sao cần LimitRange.",
+      },
+      {
+        id: "t5",
+        text: "Viết `~/ckad/d11/cfg-app.yaml`: Pod trần `cfg-app` trong `ckad-cfg`, một container `app` image `busybox:1.37`, lệnh `sleep 86400`, **không** khai resources (để LimitRange điền). Nạp: `envFrom` Secret `db-cred` với `prefix: DB_` và ConfigMap `app-env`; biến `FEATURE_X` lấy bằng `valueFrom.configMapKeyRef` từ `app-flags`; `app-config` mount đúng một tệp `/etc/app/app.properties` bằng `items` + `subPath`. Apply, chờ Ready, rồi `exec` kiểm `env` (`DB_username`, `DB_password`, các biến của `db.env`, `FEATURE_X`), `ls -l /etc/app` và resources của Pod.",
+      },
+      {
+        id: "t6",
+        text: "**Tình huống hỏng.** `k apply -f ~/ckad/d11/hungry.yaml` bị từ chối. Đọc lời từ chối, ghi tên tài nguyên đã vượt quota (đúng như trong lời, sau `requested:`) vào `~/drills/d11/answers.env` dạng `QUOTA_REJECT=<tài nguyên>`. Đừng sửa `hungry.yaml`: viết bản sửa ra `~/ckad/d11/hungry-32.yaml` (Pod `hungry`, requests và limits bộ nhớ 32Mi, giữ image), apply, chờ Ready, `k -n ckad-cfg describe quota cfg-quota`.",
+      },
+      { id: "t7", text: "Trên Mac: `./labs/lab verify ckad d11` phải đạt 5/5." },
+    ],
+    hints: [
+      "`k create configmap app-env --from-env-file=db.env`, không phải `--from-file=db.env`: bản sau cho một key tên `db.env`. Kiểm nhanh bằng `k -n ckad-cfg get cm app-env -o jsonpath='{.data}'; echo`.",
+      "`k create configmap` không có cờ `--immutable`: `k -n ckad-cfg create cm app-flags --from-literal=FEATURE_X=on --dry-run=client -o yaml > app-flags.yaml`, thêm dòng `immutable: true` ở cấp cao nhất (ngang `data:`), rồi `k apply -f`. Trong YAML viết `FEATURE_X: \"on\"` có nháy: `on` trần là boolean trong YAML 1.1.",
+      "`--from-literal=password=\"$PW\"` nhận chuỗi thô, kubectl tự mã base64. Đừng `echo -n … | base64` trước. Viết YAML thì dùng `stringData:` cho chuỗi thô, hoặc `data:` với giá trị mã đúng một lần.",
+      "Quota không có lệnh tạo LimitRange đi kèm: `k create quota cfg-quota --hard=requests.cpu=200m,requests.memory=256Mi,limits.cpu=400m,limits.memory=512Mi,pods=4`, còn LimitRange phải viết YAML (`k explain limitrange.spec.limits`: `default` là limit mặc định, `defaultRequest` là request mặc định).",
+      "Khung Pod nhanh: `k -n ckad-cfg run cfg-app --image=busybox:1.37 --dry-run=client -o yaml -- sleep 86400 > cfg-app.yaml`, xoá dòng `resources: {}`, thêm `envFrom`, `env`, `volumeMounts`, `volumes`. Trong `envFrom`, `prefix` đứng ngang `secretRef`, không nằm trong nó.",
+      "`mountPath: /etc/app/app.properties` mà thiếu `subPath` thì kubelet tạo thư mục `/etc/app/app.properties/` chứa tệp; `mountPath: /etc/app` không `subPath` thì che cả thư mục. Đúng là cả hai: đường dẫn tệp và `subPath: app.properties` khớp `path` trong `items`.",
+      "Lời từ chối của quota có dạng `exceeded quota: <tên quota>, requested: <tài nguyên>=<lượng>, used: …, limited: …`. Pod sửa phải dưới phần còn lại của quota (`k -n ckad-cfg describe quota` cột Used/Hard).",
+    ],
+    solution: `Output là của máy soạn bài (2026-11-30, Kubernetes 1.37.2, containerd, Calico, sau \`begin ckad d11\`); mật khẩu, UID và giờ của bạn sẽ khác. Mọi lệnh chạy trên cka-cp với \`alias k=kubectl\`, trong \`~/ckad/d11\`. Thời gian ở mỗi bước là ước lượng khi gõ theo lời giải (lệnh tự chạy dưới 6 giây mỗi bước, đo).
+
+**1. Đọc đề**
+
+\`\`\`bash
+cd ~/ckad/d11
+cat db.env
+# # env-file: mỗi dòng KHOÁ=giá-trị; dòng bắt đầu bằng # và dòng trống bị bỏ qua
+# DB_HOST=postgres.shop.svc.cluster.local
+# DB_PORT=5432
+# DB_NAME=shop
+#
+# JAVA_OPTS=-Xmx64m -Dfile.encoding=UTF-8
+k get ns ckad-cfg --show-labels
+# NAME       STATUS   AGE   LABELS
+# ckad-cfg   Active   12s   app.kubernetes.io/part-of=ckad,ckad.devprep.io/d11-setup=1,kubernetes.io/metadata.name=ckad-cfg
+\`\`\`
+
+**2. Ba ConfigMap (khoảng 4 phút)**
+
+\`\`\`bash
+k -n ckad-cfg create configmap app-config --from-file=app.properties
+# configmap/app-config created
+k -n ckad-cfg create configmap app-env --from-env-file=db.env
+# configmap/app-env created
+k -n ckad-cfg get configmap app-env -o jsonpath='{.data}'; echo
+# {"DB_HOST":"postgres.shop.svc.cluster.local","DB_NAME":"shop","DB_PORT":"5432","JAVA_OPTS":"-Xmx64m -Dfile.encoding=UTF-8"}
+\`\`\`
+
+Dòng chú thích và dòng trống của \`db.env\` không thành key; \`JAVA_OPTS\` giữ cả khoảng trắng. \`~/ckad/d11/app-flags.yaml\`:
+
+\`\`\`yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-flags
+  namespace: ckad-cfg
+data:
+  FEATURE_X: "on"
+immutable: true
+\`\`\`
+
+\`\`\`bash
+k apply -f app-flags.yaml
+# configmap/app-flags created
+k -n ckad-cfg patch configmap app-flags -p '{"data":{"FEATURE_X":"off"}}'
+# The ConfigMap "app-flags" is invalid: data: Forbidden: field is immutable when \`immutable\` is set
+\`\`\`
+
+**3. Secret (khoảng 2 phút)**
+
+\`\`\`bash
+PW=$(sed -n 's/^password=//p' README.txt)
+k -n ckad-cfg create secret generic db-cred --from-literal=username=shop --from-literal=password="$PW"
+# secret/db-cred created
+k -n ckad-cfg get secret db-cred -o jsonpath='{.data.username}'; echo
+# c2hvcA==
+\`\`\`
+
+\`c2hvcA==\` giải ra \`shop\`: mã đúng một lần. Viết bằng YAML với \`stringData: {username: shop, password: <mật khẩu>}\` cũng đạt (đo).
+
+**4. Quota và LimitRange (khoảng 4 phút)**
+
+\`\`\`bash
+k -n ckad-cfg create quota cfg-quota --hard=requests.cpu=200m,requests.memory=256Mi,limits.cpu=400m,limits.memory=512Mi,pods=4
+# resourcequota/cfg-quota created
+k -n ckad-cfg run nores --image=busybox:1.37 --dry-run=server -- sleep 1
+# Error from server (Forbidden): pods "nores" is forbidden: failed quota: cfg-quota: must specify limits.cpu for: nores; limits.memory for: nores; requests.cpu for: nores; requests.memory for: nores
+\`\`\`
+
+\`~/ckad/d11/cfg-limits.yaml\`:
+
+\`\`\`yaml
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: cfg-limits
+  namespace: ckad-cfg
+spec:
+  limits:
+  - type: Container
+    defaultRequest:
+      cpu: 10m
+      memory: 16Mi
+    default:
+      cpu: 50m
+      memory: 32Mi
+\`\`\`
+
+\`\`\`bash
+k apply -f cfg-limits.yaml
+# limitrange/cfg-limits created
+k -n ckad-cfg describe limitrange cfg-limits
+# Name:       cfg-limits
+# Namespace:  ckad-cfg
+# Type        Resource  Min  Max  Default Request  Default Limit  Max Limit/Request Ratio
+# ----        --------  ---  ---  ---------------  -------------  -----------------------
+# Container   cpu       -    -    10m              50m            -
+# Container   memory    -    -    16Mi             32Mi           -
+\`\`\`
+
+**5. Pod cfg-app (khoảng 8 phút)**
+
+\`~/ckad/d11/cfg-app.yaml\`:
+
+\`\`\`yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cfg-app
+  namespace: ckad-cfg
+  labels:
+    app: cfg-app
+spec:
+  terminationGracePeriodSeconds: 5
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sleep", "86400"]
+    envFrom:
+    - secretRef:
+        name: db-cred
+      prefix: DB_
+    - configMapRef:
+        name: app-env
+    env:
+    - name: FEATURE_X
+      valueFrom:
+        configMapKeyRef:
+          name: app-flags
+          key: FEATURE_X
+    volumeMounts:
+    - name: config
+      mountPath: /etc/app/app.properties
+      subPath: app.properties
+  volumes:
+  - name: config
+    configMap:
+      name: app-config
+      items:
+      - key: app.properties
+        path: app.properties
+\`\`\`
+
+\`\`\`bash
+k apply -f cfg-app.yaml
+# pod/cfg-app created
+k -n ckad-cfg wait --for=condition=Ready pod/cfg-app
+# pod/cfg-app condition met
+k -n ckad-cfg exec cfg-app -- env | grep -E '^(DB_|JAVA_OPTS|FEATURE_X)' | sort
+# DB_HOST=postgres.shop.svc.cluster.local
+# DB_NAME=shop
+# DB_PORT=5432
+# DB_password=<mật khẩu 16 ký tự của bạn>
+# DB_username=shop
+# FEATURE_X=on
+# JAVA_OPTS=-Xmx64m -Dfile.encoding=UTF-8
+k -n ckad-cfg exec cfg-app -- ls -l /etc/app
+# total 4
+# -rw-r--r--    1 root     root           359 Nov 30 09:38 app.properties
+k -n ckad-cfg exec cfg-app -- sha256sum /etc/app/app.properties; sha256sum app.properties
+# 1ad4dada0af763ce48e752e11f736a27d174dd43abaa561b7a3abe4f75c4dd33  /etc/app/app.properties
+# 1ad4dada0af763ce48e752e11f736a27d174dd43abaa561b7a3abe4f75c4dd33  app.properties
+k -n ckad-cfg get pod cfg-app -o jsonpath='{.spec.containers[0].resources}'; echo
+# {"limits":{"cpu":"50m","memory":"32Mi"},"requests":{"cpu":"10m","memory":"16Mi"}}
+k -n ckad-cfg get pod cfg-app -o jsonpath='{.metadata.annotations.kubernetes\\.io/limit-ranger}'; echo
+# LimitRanger plugin set: cpu, memory request for container app; cpu, memory limit for container app
+\`\`\`
+
+\`app.properties\` là tệp thường (không phải symlink), cùng sha256 với tệp đề. Mount cả volume vào \`/etc/app\` thì \`ls -la /etc/app\` thấy \`..data\` và \`app.properties -> ..data/app.properties\`, verify đỏ \`app-config mount cả volume vào /etc/app, che cả thư mục: cần subPath\` (đo).
+
+**6. hungry (khoảng 3 phút)**
+
+\`\`\`bash
+k apply -f hungry.yaml
+# Error from server (Forbidden): error when creating "hungry.yaml": pods "hungry" is forbidden: exceeded quota: cfg-quota, requested: requests.memory=300Mi, used: requests.memory=16Mi, limited: requests.memory=256Mi
+echo QUOTA_REJECT=requests.memory > ~/drills/d11/answers.env
+grep -v '^#' hungry.yaml | sed 's/memory: 300Mi/memory: 32Mi/' > hungry-32.yaml
+k apply -f hungry-32.yaml
+# pod/hungry created
+k -n ckad-cfg wait --for=condition=Ready pod/hungry
+# pod/hungry condition met
+k -n ckad-cfg describe quota cfg-quota
+# Name:            cfg-quota
+# Namespace:       ckad-cfg
+# Resource         Used  Hard
+# --------         ----  ----
+# limits.cpu       100m  400m
+# limits.memory    64Mi  512Mi
+# pods             2     4
+# requests.cpu     20m   200m
+# requests.memory  48Mi  256Mi
+\`\`\`
+
+\`used: requests.memory=16Mi\` là phần \`cfg-app\` đang dùng (request mặc định của LimitRange). \`sed\` đổi cả request lẫn limit 300Mi thành 32Mi. \`used\` sau cùng đúng bằng tổng hai Pod: 10m + 10m, 16Mi + 32Mi, 50m + 50m, 32Mi + 32Mi.
+
+Lời giải tự động: \`labs/ckad/sessions/d11/apply.sh\` (chạy \`setup.sh\` rồi \`files/solve.sh\`; tệp đề ở \`labs/ckad/sessions/d11/files/\`). Bản tự động dùng \`create … --dry-run=client -o yaml | k apply -f -\` để chạy lại được, và đọc \`QUOTA_REJECT\` từ lời của \`k create --dry-run=server -f hungry.yaml\`.`,
+    exam: {
+      patterns: [
+        "\"Tạo ConfigMap C trong N từ tệp F (key là tên tệp) / từ env-file E (mỗi dòng một key)\" — `k -n N create cm C --from-file=F` / `--from-env-file=E`; kiểm `k -n N get cm C -o jsonpath='{.data}'`.",
+        "\"Tạo Secret S có user/pass; Pod P nạp mọi key của S thành biến môi trường có tiền tố X_\" — `k -n N create secret generic S --from-literal=…`; trong Pod `envFrom: [{secretRef: {name: S}, prefix: X_}]`; kiểm `k exec P -- env`.",
+        "\"Mount key K của ConfigMap C thành tệp /đường/dẫn/tệp mà không che thư mục\" — volume `configMap` với `items: [{key: K, path: tệp}]`, `volumeMounts` `mountPath: /đường/dẫn/tệp`, `subPath: tệp`; nhớ `subPath` không nhận cập nhật.",
+        "\"ConfigMap C không được sửa sau khi tạo\" — `immutable: true` trong YAML (không có cờ cho `create`); đổi giá trị = tạo C mới và tạo lại Pod.",
+        "\"Namespace N: tổng requests CPU ≤ a, bộ nhớ ≤ b, tối đa n Pod; container không khai thì mặc định x/y\" — `k -n N create quota Q --hard=requests.cpu=a,requests.memory=b,pods=n` và LimitRange YAML với `default`/`defaultRequest`, tạo trước Pod.",
+        "\"Pod trong F không tạo được trong N; ghi tài nguyên vượt quota vào T rồi sửa\" — đọc `requested: <tài nguyên>=…` trong lời từ chối, hạ resources dưới phần còn lại (`k -n N describe quota`).",
+      ],
+      timeTargetMin: 6,
+      drills: [
+        {
+          text: "Trong 5 phút, namespace mới `ckad-drill`: ConfigMap `demo` có `level=INFO`; Pod `sub` (busybox, requests 10m/16Mi, limits 50m/32Mi) mount `demo` hai lần: cả volume ở `/cfg-dir` và key `level` bằng `subPath` ở `/cfg-sub/level`. Đổi `level` thành `DEBUG`, chờ tối đa 2 phút, đọc cả hai tệp. Giải thích, xoá namespace.",
+          timeLimitMin: 5,
+          solution: `\`\`\`bash
+k create ns ckad-drill
+k -n ckad-drill create configmap demo --from-literal=level=INFO
+cat > drill-sub.yaml <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sub
+  namespace: ckad-drill
+spec:
+  terminationGracePeriodSeconds: 5
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sleep", "3600"]
+    resources:
+      requests: {cpu: 10m, memory: 16Mi}
+      limits: {cpu: 50m, memory: 32Mi}
+    volumeMounts:
+    - name: c
+      mountPath: /cfg-dir
+    - name: c
+      mountPath: /cfg-sub/level
+      subPath: level
+  volumes:
+  - name: c
+    configMap:
+      name: demo
+EOF
+k apply -f drill-sub.yaml
+k -n ckad-drill wait --for=condition=Ready pod/sub
+k -n ckad-drill create configmap demo --from-literal=level=DEBUG --dry-run=client -o yaml | k apply -f -
+t=$SECONDS; until [ "$(k -n ckad-drill exec sub -- cat /cfg-dir/level)" = DEBUG ] || [ $((SECONDS-t)) -ge 120 ]; do sleep 5; done
+echo "sau $((SECONDS-t))s: dir=$(k -n ckad-drill exec sub -- cat /cfg-dir/level) sub=$(k -n ckad-drill exec sub -- cat /cfg-sub/level)"
+# sau 73s: dir=DEBUG sub=INFO
+k delete ns ckad-drill
+rm drill-sub.yaml
+\`\`\`
+Đo trên cka-cp với đúng các lệnh này: bản mount cả volume đổi sau 73 giây (kubelet đồng bộ volume ConfigMap theo chu kỳ, cộng độ trễ cache, nên thường 1–2 phút), bản \`subPath\` vẫn \`INFO\`: \`subPath\` là bind mount một tệp cụ thể lúc container khởi động, kubelet cập nhật tệp mới trong \`..data\` nhưng bind mount vẫn trỏ tệp cũ. \`apply\` in thêm một Warning \`missing the kubectl.kubernetes.io/last-applied-configuration annotation\` vì \`demo\` tạo bằng \`create\`, vô hại. Muốn app thấy cấu hình mới qua \`subPath\` hay biến môi trường thì phải tạo lại Pod (với Deployment: \`rollout restart\`). Lab không chấm drill này.`,
+        },
+        {
+          text: "Trong 4 phút, namespace mới `ckad-drill2`: quota `q` với `requests.cpu=100m,requests.memory=32Mi,limits.cpu=200m,limits.memory=128Mi`. Chạy `k run a --image=busybox:1.37 -- sleep 3600` (đoán trước kết quả), thêm LimitRange mặc định 10m/16Mi – 50m/32Mi, rồi chạy ba Pod `a`, `b`, `c`. Pod nào bị từ chối, vì tài nguyên nào? Xoá namespace.",
+          timeLimitMin: 4,
+          solution: `\`\`\`bash
+k create ns ckad-drill2
+k -n ckad-drill2 create quota q --hard=requests.cpu=100m,requests.memory=32Mi,limits.cpu=200m,limits.memory=128Mi
+k -n ckad-drill2 run a --image=busybox:1.37 -- sleep 3600
+# Error from server (Forbidden): pods "a" is forbidden: failed quota: q: must specify limits.cpu for: a; limits.memory for: a; requests.cpu for: a; requests.memory for: a
+cat > drill-lr.yaml <<'EOF'
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: lr
+  namespace: ckad-drill2
+spec:
+  limits:
+  - type: Container
+    defaultRequest:
+      cpu: 10m
+      memory: 16Mi
+    default:
+      cpu: 50m
+      memory: 32Mi
+EOF
+k apply -f drill-lr.yaml
+for p in a b c; do k -n ckad-drill2 run $p --image=busybox:1.37 -- sleep 3600; done
+# pod/a created
+# pod/b created
+# Error from server (Forbidden): pods "c" is forbidden: exceeded quota: q, requested: requests.memory=16Mi, used: requests.memory=32Mi, limited: requests.memory=32Mi
+k -n ckad-drill2 get quota q
+# NAME   REQUEST                                              LIMIT                                              AGE
+# q      requests.cpu: 20m/100m, requests.memory: 32Mi/32Mi   limits.cpu: 100m/200m, limits.memory: 64Mi/128Mi   4s
+k delete ns ckad-drill2
+rm drill-lr.yaml
+\`\`\`
+Đo trên cka-cp với đúng các lệnh này: không có LimitRange thì Pod không khai resources bị quota từ chối ngay (\`must specify …\`), dù quota còn trống. Có LimitRange thì mỗi Pod được điền request 16Mi, nên \`a\` và \`b\` dùng hết 32Mi và \`c\` bị từ chối vì \`requests.memory\`, tài nguyên duy nhất đứng sau \`requested:\` (CPU và limits còn chỗ nên không được nêu). Lab không chấm drill này.`,
+        },
+      ],
+    },
+    tips: [
+      "Ba cờ nguồn của `create configmap` dùng chung được trong một lệnh (`--from-file` nhiều lần, `--from-literal` nhiều lần); riêng `--from-env-file` không trộn được với `--from-file`/`--from-literal`. `--from-file=tên-key=đường-dẫn` đặt tên key khác tên tệp.",
+      "Đọc nhanh một Secret: `k get secret S -o jsonpath='{.data.password}' | base64 -d; echo`. Thấy kết quả vẫn còn dạng base64 (kết thúc bằng `=`, toàn chữ và số) là đã mã hai lần.",
+      "`k set env pod/P --list` hay `k exec P -- env` để kiểm biến; `k set env deploy/D --from=configmap/C --prefix=X_` thêm `envFrom` cho Deployment mà không mở YAML.",
+      "Trước khi tạo Pod trong namespace lạ: `k describe quota,limitrange -n N`. Có quota CPU/bộ nhớ mà không có LimitRange thì mọi container phải khai đủ requests và limits.",
+      "Tệp gắn bằng `subPath` và biến môi trường không đổi khi ConfigMap đổi; cần cấu hình tự cập nhật thì mount cả volume vào một thư mục riêng (không phải thư mục có sẵn tệp của image).",
+    ],
+    outcome: {
+      md: `Namespace \`ckad-cfg\` có ba ConfigMap, Secret \`db-cred\`, quota và LimitRange, hai Pod \`cfg-app\`, \`hungry\`; \`answers.env\` có \`QUOTA_REJECT\`. Trên Mac:
+
+\`\`\`bash
+./labs/lab verify ckad d11
+\`\`\`
+
+Verify đọc sự thật trên cluster, chạy khoảng 6–8 giây trên cluster đã khoẻ (đo). Dòng ConfigMap so \`app-config\` với từng byte của \`app.properties\`, \`app-env\` với các cặp \`KHOÁ=giá-trị\` của \`db.env\` theo luật env-file của kubectl, \`app-flags\` đúng \`FEATURE_X=on\` và \`immutable\`; ba tệp đề phải còn nguyên (sha256), sửa tệp đề thì đỏ \`đã bị sửa\`. Dòng Secret giải base64 một lần và so với mật khẩu \`setup.sh\` đã sinh (không bao giờ in ra); mã hai lần thì đỏ với gợi ý (đo), viết bằng \`stringData\` thì đạt (đo). Dòng quota so năm giới hạn của \`cfg-quota\` và mặc định của \`cfg-limits\`, đòi \`ckad-cfg\` đúng hai Pod \`cfg-app\`, \`hungry\` và \`status.used\` khớp tổng resources của chúng (xoá \`hungry\` thì đỏ, đo). Dòng \`cfg-app\` đòi \`envFrom\` (\`prefix: DB_\`), \`valueFrom\`, mount \`/etc/app/app.properties\` bằng \`subPath\` với \`items\`, resources do LimitRange điền (annotation \`kubernetes.io/limit-ranger\`; tự khai đúng 10m/16Mi – 50m/32Mi vẫn đỏ, đo), rồi \`exec\` đọc \`env\` và sha256 của tệp. Dòng cuối chạy \`k create --dry-run=server\` trên chính \`hungry.yaml\` gốc, lấy tài nguyên sau \`requested:\` trong lời thật làm đáp án (lời đỏ không bao giờ nêu tên đó), kiểm Pod \`hungry\` 32Mi Ready, và trạng thái gốc còn khoẻ. Sau \`down\` + \`up\` vẫn đạt (đo, xem README của lab): Pod trần sống qua lần khởi động lại, mọi object nằm trong etcd.
+
+Verify không phân biệt được: bạn tạo ConfigMap, Secret bằng lệnh hay bằng YAML; Secret dùng \`data\` hay \`stringData\`; bản sửa của hungry nằm ở tệp nào (miễn \`hungry.yaml\` còn nguyên). Nó không chấm thời gian: tự bấm giờ theo \`exam.timeTargetMin\`.`,
+      verifyOutput: `lab: kiểm d11
+  (chờ apiserver, shop và Pod cfg-app, hungry, nếu đang khởi động: tối đa ~11 phút)
+  ✓ ConfigMap app-config (--from-file), app-env (--from-env-file), app-flags (FEATURE_X=on, immutable) khớp tệp đề
+  ✓ Secret db-cred: username shop, password đúng mật khẩu của đề
+  ✓ ResourceQuota cfg-quota, LimitRange cfg-limits đúng giá trị; used khớp hai Pod cfg-app, hungry
+  ✓ Pod cfg-app: envFrom (DB_), valueFrom, app.properties bằng items + subPath, resources do LimitRange điền
+  ✓ QUOTA_REJECT khớp lời từ chối thật của hungry.yaml; Pod hungry chạy với 32Mi; gốc còn khoẻ
+  → 5/5 đạt`,
+      projectDelta: "Cấu hình của app tách khỏi image: tệp properties, env-file và cờ bất biến thành ConfigMap, mật khẩu thành Secret, nạp vào Pod bằng `envFrom`, `valueFrom` và `subPath`; namespace mới có quota và LimitRange nên Pod không khai resources vẫn được nhận, Pod xin quá thì bị chặn với lời bạn đọc được. Buổi d12 chuyển sang CR của cert-manager và ShopFeature.",
+    },
+    review: [
+      {
+        q: "Bạn tạo `app-env` bằng `--from-file=db.env` thay cho `--from-env-file=db.env`. Pod dùng `envFrom: configMapRef: app-env` có biến `DB_HOST` không? Vì sao?",
+        a: "Không. `--from-file` cho một key duy nhất tên `db.env` với giá trị là cả tệp; `envFrom` biến mỗi key thành một biến, nên chỉ có (hay bị bỏ qua vì tên không hợp lệ) một biến `db.env`. `--from-env-file` mới tách từng dòng `KHOÁ=giá-trị` thành key, bỏ dòng trống và dòng `#`. Verify đỏ `app-env có một key db.env` (đo).",
+      },
+      {
+        q: "`k get secret db-cred -o jsonpath='{.data.username}'` in `YzJodmNBPT0=`. Chuyện gì đã xảy ra, và app thấy gì?",
+        a: "Giá trị đã bị mã base64 hai lần: `YzJodmNBPT0=` giải ra `c2hvcA==`, giải tiếp mới ra `shop`. Người tạo đã `base64` tay rồi đưa vào `--from-literal` (hay `stringData`), trong khi kubectl/apiserver tự mã. App nhận `DB_username=c2hvcA==`. `data:` trong YAML cần mã đúng một lần; `stringData:` và `--from-literal` nhận chuỗi thô. Verify đỏ `bị mã base64 hai lần` (đo).",
+      },
+      {
+        q: "Vì sao mount `app-config` bằng `subPath` thay vì mount cả volume vào `/etc/app`, và cái giá của `subPath` là gì?",
+        a: "Mount cả volume vào `/etc/app` che mọi tệp có sẵn trong thư mục đó của image, và tệp là symlink vào `..data`. `items` + `subPath` chỉ gắn đúng một tệp thường, phần còn lại của thư mục giữ nguyên. Cái giá: tệp `subPath` không nhận cập nhật khi ConfigMap đổi (drill 1: bản cả thư mục đổi sau 73 giây, bản `subPath` giữ giá trị cũ, đo) cho tới khi Pod tạo lại.",
+      },
+      {
+        q: "`immutable: true` cho lợi gì, và muốn đổi `FEATURE_X` thì làm thế nào?",
+        a: "apiserver từ chối mọi thay đổi `data` và cả việc bỏ cờ (`field is immutable when immutable is set`, đo), nên không ai lỡ tay đổi cấu hình đang chạy; kubelet cũng không phải watch ConfigMap đó, bớt tải cho apiserver khi có nhiều Pod. Muốn đổi thì tạo ConfigMap tên mới (như hậu tố hash của Kustomize), trỏ Pod sang tên mới và tạo lại Pod; ConfigMap cũ xoá khi không còn ai dùng.",
+      },
+      {
+        q: "Trong `ckad-cfg`, nếu chỉ có quota mà không có LimitRange, Pod `cfg-app` (không khai resources) có tạo được không? Và vì sao `hungry.yaml` khai cả limits 300Mi?",
+        a: "Không: quota có giới hạn CPU/bộ nhớ đòi mọi container khai đủ, lời là `failed quota: cfg-quota: must specify limits.cpu for: …` (đo). LimitRange điền mặc định ở pha mutating nên Pod qua được. `hungry.yaml` khai limits 300Mi để lời từ chối đến từ quota: bỏ limits thì LimitRange điền limit 32Mi nhỏ hơn request 300Mi, Pod bị validation chặn trước (`must be less than or equal to memory limit of 32Mi`, đo).",
+      },
+    ],
+  },
   skeleton({
     id: "d12", stage: "st-d4", domain: "environment", competencies: ["en-crd"], requires: "d11",
     title: "CRD và operator góc developer",
