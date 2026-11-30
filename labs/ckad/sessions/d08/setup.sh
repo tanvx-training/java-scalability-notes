@@ -17,7 +17,9 @@ mkdir -p ~/ckad/d08 ~/drills/d08
 install -m 644 /tmp/d08-crashy.yaml ~/ckad/d08/crashy.yaml
 rm -f /tmp/d08-crashy.yaml ~/drills/d08/answers.env
 # create (không apply): object đã có thì báo AlreadyExists và giữ nguyên; lỗi khác thì dừng.
-k create --save-config -f ~/ckad/d08/crashy.yaml 2>/tmp/d08-create.err || ! grep -v AlreadyExists /tmp/d08-create.err >&2
+if ! k create --save-config -f ~/ckad/d08/crashy.yaml 2>/tmp/d08-create.err; then
+  if grep -v AlreadyExists /tmp/d08-create.err >&2; then rm -f /tmp/d08-create.err; exit 1; fi
+fi
 rm -f /tmp/d08-create.err'
 vm "$cp" "D08_KEEP_DONE=${D08_KEEP_DONE:-0}
 $(cat "$SESSION_DIR/files/load.sh")"

@@ -15,7 +15,9 @@ mkdir -p ~/ckad/d05 ~/drills/d05
 install -m 644 /tmp/d05-web-blue.yaml ~/ckad/d05/web-blue.yaml
 rm -f /tmp/d05-web-blue.yaml ~/drills/d05/answers.env
 # create (không apply): object đã có thì báo AlreadyExists và giữ nguyên; lỗi khác thì dừng.
-k create --save-config -f ~/ckad/d05/web-blue.yaml 2>/tmp/d05-create.err || ! grep -v AlreadyExists /tmp/d05-create.err >&2
+if ! k create --save-config -f ~/ckad/d05/web-blue.yaml 2>/tmp/d05-create.err; then
+  if grep -v AlreadyExists /tmp/d05-create.err >&2; then rm -f /tmp/d05-create.err; exit 1; fi
+fi
 rm -f /tmp/d05-create.err
 k -n ckad rollout status deploy/web-blue --timeout=180s >/dev/null'
 echo "d05: ~/ckad/d05/web-blue.yaml sẵn sàng (Deployment web-blue 2 replica, Service web chọn app=web,color=blue: tạo nếu chưa có, đã có thì giữ nguyên); image $img có trên cka-w1, cka-w2; đã xoá ~/drills/d05/answers.env của lần trước (nếu có)."

@@ -1200,6 +1200,31 @@ RC=0; ckad_facts "$WORK/khong-co.sh" >"$WORK/o" 2>"$WORK/e" || RC=$?
 # người gửi: mọi verify.sh/check.sh gửi facts qua ckad_facts, không còn cat trực tiếp
 ! grep -n 'cat ".*facts\.sh"' "$LABS"/ckad/sessions/*/*.sh >"$WORK/o" 2>&1; check "verify/check của CKAD không còn gửi facts.sh bằng cat" $?
 
+# ---- CKAD: idiom "create giữ nguyên object đã có" trong setup.sh của d05/d08 ----
+# Khối `if ! k create … fi` phải dừng (mã ≠ 0, in lỗi) với lỗi khác AlreadyExists, và đi tiếp nếu chỉ có AlreadyExists.
+# Tách đúng khối từ setup.sh, trỏ tệp lỗi về $WORK, giả k bằng hàm ghi nội dung $FAKE_ERR rồi trả mã 1.
+for d in d05 d08; do
+  sed -n '/^if ! k create /,/^fi$/p' "$LABS/ckad/sessions/$d/setup.sh" | sed "s#/tmp/$d-create.err#$WORK/$d-create.err#g; s#~/ckad#$WORK/ckad#g" >"$WORK/idiom-$d.sh"
+  [ -s "$WORK/idiom-$d.sh" ]; check "setup.sh $d: có khối if ! k create … fi để thử" $?
+  idiom_run() { # $1 = nội dung lỗi giả; in "tiếp" nếu khối không dừng
+    FAKE_ERR="$1" bash -c 'set -e; k() { printf "%s" "$FAKE_ERR" >&2; return 1; }; . "$1"; echo tiếp' _ "$WORK/idiom-$d.sh" >"$WORK/o" 2>"$WORK/e"
+  }
+  RC=0; idiom_run 'Error from server (AlreadyExists): configmaps "x" already exists
+Error from server (AlreadyExists): deployments.apps "y" already exists
+' || RC=$?
+  [ "$RC" -eq 0 ]; a=$?; has "$WORK/o" '^tiếp$'; b=$?
+  check "setup.sh $d: chỉ có AlreadyExists -> đi tiếp" $((a+b))
+  RC=0; idiom_run 'Unable to connect to the server: net/http: TLS handshake timeout
+' || RC=$?
+  [ "$RC" -ne 0 ]; a=$?; ! has "$WORK/o" '^tiếp$'; b=$?; has "$WORK/e" 'TLS handshake timeout'; c=$?
+  check "setup.sh $d: lỗi khác -> dừng mã khác 0, in lỗi ra stderr" $((a+b+c))
+  RC=0; idiom_run 'Error from server (AlreadyExists): configmaps "x" already exists
+Error from server (Forbidden): deployments.apps is forbidden
+' || RC=$?
+  [ "$RC" -ne 0 ]; a=$?; has "$WORK/e" 'Forbidden'; b=$?
+  check "setup.sh $d: AlreadyExists lẫn lỗi khác -> dừng" $((a+b))
+done
+
 echo "---"
 echo "$((CASES-FAILS))/$CASES ca đạt"
 [ "$FAILS" -eq 0 ]
