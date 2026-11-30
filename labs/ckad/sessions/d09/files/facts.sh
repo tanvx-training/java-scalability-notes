@@ -15,10 +15,14 @@
 #                    Pod tạo trước khi gắn nhãn (PSA không đuổi Pod đang chạy) vẫn bị bắt
 #   CAPS             Pod cap-ping trong ckad: busybox:1.37, requests/limits ≤ 50m/64Mi, capabilities.drop có ALL, add đúng
 #                    [NET_RAW], không privileged; CapEff của tiến trình 1 trong container đúng bằng bit NET_RAW (0x2000);
-#                    `ping -c1` tới IP Pod hello hiện tại thành công (thử lại một lần)
-#   PSA_VIOLATIONS   PSA_VIOLATIONS trong answers.env bằng số Pod của ckad mà
-#                    `kubectl label --dry-run=server --overwrite ns ckad pod-security.kubernetes.io/enforce=restricted`
-#                    cảnh báo (mỗi dòng `Warning: <pod> (and N other pods): …` tính 1 + N); PSA_COUNT là số đo được
+#                    `ping -c1` tới IP Pod hello hiện tại (không có thì một Pod Running khác của ckad) thành công (thử lại
+#                    một lần)
+#   PSA_VIOLATIONS   PSA_VIOLATIONS trong answers.env bằng số Pod của ckad (không tính Pod đang kết thúc; có tính Pod đã
+#                    xong của Job) mà mức restricted sẽ từ chối nếu tạo lại y nguyên. Verify tự đếm, mỗi Pod một bản sao
+#                    spec (ephemeral container chuyển thành container thường, bỏ các trường do admission điền) gửi
+#                    `create --dry-run=server` vào ckad-sec (enforce restricted): không dựa vào `label --dry-run=server`,
+#                    vì PodSecurity chỉ kiểm Pod đang có trong ~1 giây (đo: `only checked against the first 1 of 22
+#                    existing pods` khi máy bận) nên số trong cảnh báo của nó có lúc thiếu
 # In dạng KHOÁ=giá-trị. Chạy trên cka-cp bằng user ubuntu (kubectl, python3). Chỉ đọc (mọi lệnh ghi đều --dry-run=server);
 # mỗi lệnh có timeout. Pod đang kết thúc không được tính.
 python3 - "$HOME" <<'PY'
@@ -30,7 +34,6 @@ BUSY = ("busybox:1.37", "docker.io/library/busybox:1.37")
 AGN = "registry.k8s.io/e2e-test-images/agnhost:2.67.0"
 ENF = "pod-security.kubernetes.io/enforce"
 ans = load_answers(f"{home}/drills/d09/answers.env")
-WARN = re.compile(r"^Warning: (\S+?)(?: \(and (\d+) other pods?\))?: (.+)$")
 
 def live(o): return o is not None and not o["metadata"].get("deletionTimestamp")
 def ctrl(o): return next((r for r in o["metadata"].get("ownerReferences") or [] if r.get("controller")), None)
@@ -68,16 +71,30 @@ def caps(c):
     return norm(cp.get("drop")), norm(cp.get("add"))
 def ex(ns, pod, cont, *cmd, timeout=20):
     return k("-n", ns, "exec", pod, "-c", cont, "--", *cmd, timeout=timeout)
-def psa_dryrun(ns):
-    # Bật thử enforce=restricted bằng --dry-run=server: PodSecurity cảnh báo các Pod đang chạy sẽ vi phạm (không ghi gì).
-    rc, out, err = k("label", "--dry-run=server", "--overwrite", "ns", ns, f"{ENF}=restricted")
-    if rc != 0: return None, f"label --dry-run=server ns {ns} lỗi: {first(err) or rc}"
-    n, names = 0, []
+def pod_copy(p, name):
+    # Bản sao để PodSecurity chấm lại một Pod đang có: spec giữ nguyên (PodSecurity chỉ đọc spec và metadata), bỏ các trường
+    # mà admission khác điền hay đòi (nodeName; priority, preemptionPolicy: Priority từ chối giá trị tự khai;
+    # serviceAccountName: SA có thể không có trong ckad-sec), ephemeral container thành container thường (create không nhận
+    # ephemeralContainers, nhưng PodSecurity chấm cả chúng).
+    sp = {a: b for a, b in p["spec"].items() if a not in ("nodeName", "priority", "preemptionPolicy", "serviceAccountName", "serviceAccount", "ephemeralContainers")}
+    sp["containers"] = list(sp.get("containers") or []) + [{a: b for a, b in e.items() if a != "targetContainerName"} for e in p["spec"].get("ephemeralContainers") or []]
+    md = p["metadata"]
+    return {"apiVersion": "v1", "kind": "Pod", "spec": sp,
+            "metadata": {"name": name, "namespace": SEC, "labels": md.get("labels") or {}, "annotations": md.get("annotations") or {}}}
+def psa_check(pods):
+    # Một lệnh `create --dry-run=server` cho cả danh sách (không ghi gì). Trả (tập tên Pod bị từ chối, lỗi).
+    names = {f"d09-psa-{p['metadata']['name']}"[:253]: p["metadata"]["name"] for p in pods}
+    lst = {"apiVersion": "v1", "kind": "List", "items": [pod_copy(p, n) for n, p in zip(names, pods)]}
+    rc, out, err = k("create", "--dry-run=server", "-o", "name", "-f", "-", stdin=json.dumps(lst).encode(), timeout=90)
+    ok = {l.strip().removeprefix("pod/") for l in out.splitlines() if l.strip()}
+    rej, other = set(), []
     for l in err.splitlines():
-        m = WARN.match(l.strip())
-        if not m or m.group(1) == "existing" or "violate the new PodSecurity" in l: continue
-        n += 1 + int(m.group(2) or 0); names.append(m.group(1))
-    return (n, names), None
+        m = re.search(r'pods "([^"]+)" is forbidden: violates PodSecurity', l)
+        if m: rej.add(m.group(1))
+        elif l.strip(): other.append(l.strip())
+    if other: return None, "dry-run lỗi khác PodSecurity: " + other[0][:100]
+    if ok | rej != set(names) or ok & rej: return None, f"dry-run chỉ trả lời {len(ok | rej)} trên {len(names)} bản sao"
+    return {names[n] for n in rej}, None
 
 ver = (kj("version") or {}).get("serverVersion") or {}
 minor = re.sub(r"\D", "", str(ver.get("minor") or ""))
@@ -164,10 +181,7 @@ else:
         bad.append("psa-web chưa Ready" + (f" ({w.get('reason')}: {(w.get('message') or '')[:60]})" if w.get("reason") else ""))
     if not sec_ok: bad.append("ckad-sec chưa có nhãn enforce=restricted: không kiểm được psa-web theo restricted")
     else:
-        md = web["metadata"]
-        copy = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "psa-web-verify-copy", "namespace": SEC, "labels": md.get("labels") or {}},
-                "spec": web["spec"]}
-        rc, out, err = k("create", "--dry-run=server", "-f", "-", "-o", "name", stdin=json.dumps(copy).encode())
+        rc, out, err = k("create", "--dry-run=server", "-f", "-", "-o", "name", stdin=json.dumps(pod_copy(web, "d09-psa-web-copy")).encode())
         if rc != 0:
             m = re.search(r'violates PodSecurity "[^"]+": (.+)', err)
             bad.append("spec của psa-web không qua restricted: " + (m.group(1) if m else first(err))[:110])
@@ -196,8 +210,13 @@ else:
             if not m: bad.append(f"không đọc được CapEff: {first(err) or rc}")
             elif int(m.group(1), 16) != 1 << 13: bad.append(f"CapEff của tiến trình 1 là {m.group(1)}, cần đúng NET_RAW (0000000000002000)")
             # Đích ping: Pod hello hiện tại (không có thì psa-web), một Pod khác trên mạng Pod của Calico.
-            ip = ((hpod or {}).get("status") or {}).get("podIP") or (((web or {}).get("status") or {}).get("podIP") if live(web) else None)
-            if not ip: bad.append("không có IP Pod hello (hay psa-web) để ping")
+            # Đích ping: Pod hello hiện tại; không có thì một Pod Running khác của ckad (không hostNetwork).
+            ip = ((hpod or {}).get("status") or {}).get("podIP")
+            if not ip:
+                ip = next((p["status"]["podIP"] for p in (kj("-n", NS, "get", "pod") or {}).get("items") or []
+                           if live(p) and p["metadata"]["name"] != "cap-ping" and not p["spec"].get("hostNetwork")
+                           and (p.get("status") or {}).get("phase") == "Running" and p["status"].get("podIP")), None)
+            if not ip: bad.append("không có IP Pod nào khác trong ckad để ping")
             else:
                 for _ in range(2):
                     rc, out, err = ex(NS, "cap-ping", n, "ping", "-c1", "-W3", ip)
@@ -207,15 +226,17 @@ say("CAPS", bad)
 
 # 5. PSA_VIOLATIONS
 bad = []
-if ckad is not None and ENF in (ckad["metadata"].get("labels") or {}):
-    got, err = None, "ckad đang có nhãn enforce: dry-run không đếm được (gỡ nhãn trước)"
+got = None
+if not sec_ok: bad.append("cần namespace ckad-sec enforce=restricted để đếm Pod vi phạm")
 else:
-    got, err = psa_dryrun(NS)
-if err: bad.append(err)
-print("PSA_COUNT=" + (str(got[0]) if got else "?"))
+    pods = [p for p in (kj("-n", NS, "get", "pod") or {}).get("items") or [] if live(p)]
+    if not pods: bad.append("không đọc được Pod của ckad")
+    else:
+        got, err = psa_check(pods)
+        if err: bad.append(err)
 if ans is None: bad.append("chưa có ~/drills/d09/answers.env")
 elif "PSA_VIOLATIONS" not in ans: bad.append("answers.env chưa có PSA_VIOLATIONS")
-elif got is not None and ans["PSA_VIOLATIONS"] != str(got[0]):
-    bad.append(f"PSA_VIOLATIONS={ans['PSA_VIOLATIONS']} chưa đúng số Pod của ckad vi phạm restricted (đếm cả `(and N other pods)`)")
+elif got is not None and ans["PSA_VIOLATIONS"] != str(len(got)):
+    bad.append(f"PSA_VIOLATIONS={ans['PSA_VIOLATIONS']} chưa đúng số Pod của ckad mà restricted sẽ từ chối (đếm lại sau khi đã tạo cap-ping)")
 say("PSA_VIOLATIONS", bad)
 PY

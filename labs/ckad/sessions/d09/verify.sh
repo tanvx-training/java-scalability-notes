@@ -2,7 +2,8 @@
 # (`kubectl exec`), không theo tệp người học viết ngoài ~/drills/d09/answers.env: deploy/hello đã siết (securityContext cấp
 # Pod và mọi container, probe của d08 còn, uid 10001, rootfs chỉ đọc), namespace ckad-sec enforce restricted còn ckad thì
 # không, Pod psa-web qua restricted (dry-run tạo bản sao vào ckad-sec), Pod cap-ping chỉ có NET_RAW (CapEff, ping), số Pod
-# của ckad vi phạm restricted (verify tự đếm bằng `label --dry-run=server`), trạng thái gốc còn khoẻ (d01/files/base-facts.sh).
+# của ckad mà restricted sẽ từ chối (verify tự đếm: mỗi Pod một bản sao `create --dry-run=server` vào ckad-sec), trạng thái
+# gốc còn khoẻ (d01/files/base-facts.sh).
 # Chỉ đọc. Nạp bởi `lab` trên Mac (bash 3.2).
 # Sau khi VM khởi động lại: chờ như s26 (s26/files/wait.sh, 420 giây), Pod hello, cap-ping, psa-web Ready (tối đa 180 giây),
 # cộng facts.sh (~15 lệnh kubectl, 6 lệnh exec) và base-facts.sh: chậm nhất ~11 phút, thường dưới 20 giây.
@@ -40,7 +41,6 @@ expect_eq "Pod psa-web (ckad-sec) đã sửa: qua restricted, uid 65534, Ready" 
   "đạt" echo "$(fact PSA_WEB)"
 expect_eq "Pod cap-ping: drop ALL, add đúng NET_RAW, không privileged; CapEff = NET_RAW; ping Pod khác được" \
   "đạt" echo "$(fact CAPS)"
-echo "    (số Pod của ckad vi phạm restricted đo lần này: $(fact PSA_COUNT))"
-expect_eq "PSA_VIOLATIONS khớp số Pod của ckad vi phạm restricted (label --dry-run=server); gốc còn khoẻ" \
+expect_eq "PSA_VIOLATIONS khớp số Pod của ckad mà restricted sẽ từ chối; gốc còn khoẻ" \
   "đạt" viol_base_row
 assert_summary

@@ -7,7 +7,8 @@
 #   3. psa-web: `create --dry-run=server` bản của đề để in lời từ chối của PodSecurity, rồi apply bản đã sửa
 #      (~/ckad/d09/psa-web-fixed.yaml);
 #   4. Pod cap-ping (drop ALL, add NET_RAW), ping Pod hello;
-#   5. PSA_VIOLATIONS: `label --dry-run=server` enforce=restricted trên ckad, đếm Pod trong cảnh báo, ghi answers.env.
+#   5. PSA_VIOLATIONS: `label --dry-run=server` trên ckad để xem cảnh báo (có thể chỉ kiểm một phần), rồi đếm chắc bằng
+#      bản sao từng Pod `create --dry-run=server` vào ckad-sec (jq), ghi answers.env.
 # Không gắn nhãn enforce lên ckad, không đụng shop/demo hay object của d01–d08 ngoài deploy/hello. Mọi lệnh có timeout.
 set -e
 k() { kubectl --request-timeout=15s "$@"; }
@@ -138,8 +139,19 @@ k -n ckad exec cap-ping -- grep Cap /proc/1/status
 k -n ckad exec cap-ping -- ping -c1 -W3 "$IP"
 
 echo "== 5. PSA_VIOLATIONS"
-k label --dry-run=server --overwrite ns ckad pod-security.kubernetes.io/enforce=restricted 2> psa-dryrun.txt
-cat psa-dryrun.txt
-n=$(sed -n 's/^Warning: [^ :]*\( (and \([0-9]*\) other pods\{0,1\})\)\{0,1\}: .*/\2/p' psa-dryrun.txt | awk '{s += 1 + ($1 == "" ? 0 : $1)} END {print s + 0}')
+# Cách nhanh: bật thử enforce=restricted trên ckad bằng dry-run (không ghi gì). PodSecurity chỉ kiểm Pod đang có trong
+# khoảng 1 giây: thấy dòng `only checked against the first N of M existing pods` thì số trong cảnh báo chưa đủ.
+k label --dry-run=server --overwrite ns ckad pod-security.kubernetes.io/enforce=restricted 2>&1 | tee psa-dryrun.txt
+# Cách chắc: mỗi Pod của ckad (trừ Pod đang kết thúc) một bản sao spec, `create --dry-run=server` vào ckad-sec (enforce
+# restricted), đếm lời từ chối.
+k -n ckad get pod -o json | jq '{apiVersion: "v1", kind: "List", items: [.items[] | select(.metadata.deletionTimestamp | not)
+  | {apiVersion: "v1", kind: "Pod", metadata: {name: ("chk-" + .metadata.name), namespace: "ckad-sec"},
+     spec: (.spec | .containers += [(.ephemeralContainers // [])[] | del(.targetContainerName)]
+            | del(.ephemeralContainers, .nodeName, .priority, .preemptionPolicy, .serviceAccountName, .serviceAccount))}]}' \
+  > psa-copies.json
+k create --dry-run=server -f psa-copies.json -o name > psa-check.txt 2>&1 || true
+grep -o 'pods "chk-[^"]*" is forbidden: violates PodSecurity "[^"]*": [^,]*' psa-check.txt || true
+n=$(grep -c 'violates PodSecurity' psa-check.txt || true)
+echo "Pod của ckad mà restricted sẽ từ chối: $n (được nhận: $(grep -c '^pod/' psa-check.txt || true))"
 printf 'PSA_VIOLATIONS=%s\n' "$n" > ~/drills/d09/answers.env
 cat ~/drills/d09/answers.env
