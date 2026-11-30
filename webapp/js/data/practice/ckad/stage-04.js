@@ -1,4 +1,4 @@
-// Chặng d4 — Môi trường, cấu hình và bảo mật. d09 đầy đủ, d10–d12 khung.
+// Chặng d4 — Môi trường, cấu hình và bảo mật. d09, d10 đầy đủ, d11–d12 khung.
 import { skeleton } from "./skeleton.js";
 
 export const sessions = [
@@ -415,19 +415,433 @@ Verify không phân biệt được: bạn siết hello bằng \`edit\`, \`patch
       },
     ],
   },
-  skeleton({
-    id: "d10", stage: "st-d4", domain: "environment", competencies: ["en-sa", "en-authz"], requires: "d09", pieces: ["app-sa"],
-    title: "ServiceAccount của app và authn, authz, admission góc developer",
+  // ───────────────────────────── d10 ─────────────────────────────
+  {
+    id: "d10",
+    stage: "st-d4",
+    title: "ServiceAccount của app, token, auth can-i --as và đọc lỗi admission",
+    durationMin: 85,
+    domain: "environment",
+    competencies: ["en-sa", "en-authz"],
+    requires: ["d09"],
+    status: "published",
+    pieces: ["app-sa"],
     goals: [
-      "Tạo ServiceAccount cho app, tắt automount khi không cần và đọc token được cấp.",
-      "Kiểm quyền bằng `auth can-i --as system:serviceaccount:<ns>:<tên>` và viết Role tối thiểu.",
-      "Đọc lỗi admission (PSA, quota, LimitRange) và biết ai đã từ chối.",
+      "Cho một app ServiceAccount riêng với Role tối thiểu, kiểm từng quyền bằng `kubectl auth can-i --as system:serviceaccount:<ns>:<tên>`, và cho Pod gọi API bằng token gắn tự động.",
+      "Tắt automount token cho app không gọi API, đọc audience và hạn của một token do `kubectl create token` cấp.",
+      "Đọc lời từ chối của admission (PodSecurity, LimitRanger, ResourceQuota), biết plugin nào đã từ chối và sửa đúng chỗ.",
     ],
-    skills: [["k-sa-token-automount", "v"], ["k-auth-can-i-as", "g"], ["k-role-minimal", "v"], ["k-admission-errors", "e"]],
-    docs: [["CKAD Study Guide, chương 17 (Authentication, Authorization và Admission Control)", "17"]],
-    stateIn: "Đầu ra d09.",
-    stateOut: "App có ServiceAccount riêng với Role chỉ đủ dùng.",
-  }),
+    skills: [
+      { skill: "k-sa-token-automount", level: "Viết được không tra" },
+      { skill: "k-auth-can-i-as", level: "Gõ được không tra" },
+      { skill: "k-role-minimal", level: "Viết được không tra" },
+      { skill: "k-admission-errors", level: "Giải thích được" },
+    ],
+    uses: [],
+    foundation: null,
+    mindset: `CKA s35 đã dạy Role/RoleBinding cho người dùng (group \`shop-dev\`, \`shop-ops\`) và một ServiceAccount chỉ đọc ConfigMap. Buổi này chỉ làm góc app của CKAD: một Pod thật gọi API bằng token gắn tự động, tắt token cho app không cần, đọc token (audience, hạn), và đọc lỗi admission để biết ai từ chối.
+
+**ServiceAccount là danh tính của app.** Giống service account của một job batch gọi API nội bộ: không phải người, không có mật khẩu, chỉ có token. Mỗi namespace có SA \`default\`; Pod không khai \`serviceAccountName\` thì chạy bằng nó. Đo trên \`deploy/hello\` lúc vào buổi: Pod dùng SA \`default\` và có volume \`kube-api-access-…\` (dù template chỉ khai \`applog\`): admission ServiceAccount tự thêm volume đó, gồm token, \`ca.crt\` và \`namespace\`, mount ở \`/var/run/secrets/kubernetes.io/serviceaccount\`. SA chỉ là danh tính, chưa có quyền gì: đo \`k auth can-i list configmaps -n ckad --as system:serviceaccount:ckad:cfg-reader\` trả \`no\` khi chưa có RoleBinding (SA chưa có cũng trả \`no\`: \`can-i --as\` chỉ hỏi authorizer, không kiểm SA có thật). \`--as\` là impersonation: bạn (admin) hỏi apiserver "người này có được làm việc này không", cách nhanh nhất để kiểm Role trước khi giao cho app.
+
+**Role tối thiểu = đúng verb, đúng resource, đúng namespace.** \`k create role cfg-reader --verb=get,list,watch --resource=configmaps\` cho một rule duy nhất. \`verbs: ["*"]\` hay \`resources: ["*"]\` cũng làm app chạy, nhưng mở thêm \`delete configmaps\` hay \`get secrets\`: verify của buổi kiểm cả năm câu \`can-i\` (một được, bốn bị từ chối) nên các đường tắt đó đỏ (đo). Role và RoleBinding có namespace: cùng SA hỏi \`list configmaps -n default\` vẫn \`no\`. Trong Spring, đây là \`@PreAuthorize\` hẹp nhất trên đúng method cần, không phải \`hasRole('ADMIN')\` cho tiện.
+
+**App gọi API bằng token gắn tự động.** Pod \`api-reader\` (curl) đọc \`token\` và \`ca.crt\` trong thư mục trên, gọi \`https://kubernetes.default.svc/api/v1/namespaces/ckad/configmaps\` mỗi 30 giây. Image \`registry.k8s.io/kubectl:v1.37.2\` có bản arm64 nhưng là distroless (chỉ có \`/bin/kubectl\`, không có shell) nên không lặp được; lab dùng \`curlimages/curl:8.23.0\` (11 MB, user \`curl_user\` uid 100). Hai chi tiết đo được: apiserver trả JSON thụt lề khi User-Agent là curl, nên lời giải thêm \`?pretty=false\` để \`grep\` một dòng; lời từ chối là một object \`Status\` có \`"reason":"Forbidden"\` và \`"code":403\`. \`api-reader\` được siết đủ mức restricted của d09 (non-root uid 100, \`allowPrivilegeEscalation: false\`, drop ALL, seccomp RuntimeDefault, rootfs chỉ đọc): Pod nào gọi API là Pod nên siết nhất, và một Pod mới vi phạm restricted trong \`ckad\` làm số \`PSA_VIOLATIONS\` của d09 sai (verify d09 đỏ). Đo: sau buổi, \`./labs/lab verify ckad d09\` vẫn 5/5.
+
+**Automount mặc định là bật: app không gọi API thì tắt.** Token trong container là chìa khoá vào apiserver; ai chiếm được tiến trình (RCE trong một thư viện) là cầm luôn danh tính đó. hello là app Java chỉ phục vụ HTTP, không gọi API, nên dùng SA riêng \`hello\` với \`automountServiceAccountToken: false\` (đặt ở SA thì mọi Pod dùng SA đó đều không có token; đặt ở \`spec\` của Pod thì chỉ Pod đó, và cấp Pod thắng cấp SA). Đo: \`k -n ckad set serviceaccount deploy/hello hello\` là strategic merge patch chỉ đổi \`serviceAccountName\`, securityContext và probe của d08–d09 giữ nguyên; Pod mới chỉ còn volume \`applog\`, \`ls /var/run/secrets/kubernetes.io/serviceaccount\` báo \`No such file or directory\`. Chạy lại lệnh đó in \`serviceaccount updated\` nhưng không rollout (template không đổi).
+
+**Token có audience và hạn (bound token).** \`k create token cfg-reader --duration=10m\` gọi TokenRequest API: token không lưu ở đâu cả, có \`exp - iat = 600\` giây và \`aud\` là audience của apiserver. Đo trên cluster kubeadm này: \`aud\` = \`["https://kubernetes.default.svc.cluster.local"]\`, đúng cờ \`--service-account-issuer\` của kube-apiserver (không có \`--api-audiences\` thì audience mặc định là issuer). Token gắn vào Pod cũng là bound token: kubelet xin lại trước khi hết hạn và nó mất hiệu lực khi Pod bị xoá. Kiểu cũ là Secret \`kubernetes.io/service-account-token\` sống mãi, không audience; từ 1.24 Kubernetes không tự tạo nó nữa. Token xin với \`--audience=drill\` thì apiserver từ chối \`401\` (drill 1): audience là "token này dành cho ai", giống claim \`aud\` mà Spring Security kiểm khi làm resource server JWT.
+
+**Admission chạy sau authn và authz.** Thứ tự một request ghi: authentication (ai?) → authorization (RBAC: được làm không?) → mutating admission (LimitRanger điền resources mặc định, ServiceAccount thêm volume token) → validating admission (LimitRanger, PodSecurity, …, ResourceQuota cuối cùng) → etcd. Lời từ chối của admission là \`Error from server (Forbidden): … is forbidden: <lý do>\`, không ghi tên plugin, nên bạn nhận plugin qua lý do: \`violates PodSecurity "baseline:latest"\` là PodSecurity, \`maximum cpu usage per Container is 100m, but limit is 200m\` là LimitRanger, \`exceeded quota: adm-quota, requested: pods=1, used: pods=2, limited: pods=2\` là ResourceQuota (đo cả ba). Admission dừng ở plugin đầu tiên từ chối. Đo trong \`ckad-adm\`: Pod vừa privileged vừa limits 200m chỉ được báo lỗi LimitRanger; sửa privileged xong, dry-run lại thì gặp ResourceQuota. Biết ai từ chối là sửa đúng chỗ: PodSecurity và LimitRanger thì sửa manifest; ResourceQuota thì Pod không sai, chỗ cần sửa là quota (người giữ namespace nâng \`pods\`) hay dọn Pod thừa. Cũng vì quota chấm trước khi apiserver kiểm trùng tên, \`kubectl create\` lại một Pod đã có trong namespace đầy quota báo \`exceeded quota\` chứ không phải \`AlreadyExists\` (đo).`,
+    refs: [
+      { label: "CKAD Study Guide, chương 17 (Authentication, Authorization và Admission Control)", href: "#/docs/ckadbook-17" },
+      { label: "Bài lộ trình CKAD: ServiceAccounts và gắn vào Pod", href: "#/roadmap/ckad/w4-6" },
+      { label: "Bài lộ trình CKAD: RBAC cơ bản và kubectl auth can-i", href: "#/roadmap/ckad/w4-7" },
+      { label: "CKA s35: RBAC và ServiceAccount (buổi mượn)", href: "#/practice/cka/s35" },
+      { label: "kubernetes.io: Configure Service Accounts for Pods", href: "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/" },
+      { label: "kubernetes.io: Accessing the Kubernetes API from a Pod", href: "https://kubernetes.io/docs/tasks/run-application/access-api-from-pod/" },
+      { label: "kubernetes.io: Using RBAC Authorization", href: "https://kubernetes.io/docs/reference/access-authn-authz/rbac/" },
+      { label: "kubernetes.io: Admission Control in Kubernetes", href: "https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/" },
+      { label: "kubernetes.io: Resource Quotas", href: "https://kubernetes.io/docs/concepts/policy/resource-quotas/" },
+    ],
+    stateIn: "Đầu ra d09 (`./labs/lab verify ckad d09` đạt 5/5): `deploy/hello` đã siết securityContext, chạy bằng SA `default` với token gắn tự động; namespace `ckad-sec` (enforce restricted) với `psa-web`; `cap-ping`; `~/drills/d09/answers.env`. Lab chưa ở đó thì chạy trên Mac `./labs/lab restore ckad d09`. Rồi `./labs/lab begin ckad d10`: kiểm đầu vào bằng verify của d09, `setup.sh` kiểm image `curlimages/curl:8.23.0` và busybox:1.37 trên cka-w1, cka-w2, chép ba tệp đề `~/ckad/d10/rejected/{privileged,third-pod,big-cpu}.yaml` (luôn ghi đè), tạo `~/ckad/d10/fixed/`, `~/drills/d10` và xoá `~/drills/d10/answers.env` của lần trước. Nó tạo namespace `ckad-adm` (nhãn `pod-security.kubernetes.io/enforce=baseline`, LimitRange `adm-limits` container tối đa 100m CPU) và, khi quota chưa có, hai Pod busybox `busy-1`, `busy-2` rồi ResourceQuota `adm-quota` (`pods: \"2\"`), nên quota đầy 2/2 ngay; đã có thì giữ nguyên. Lỡ làm hỏng `ckad-adm` thì `k delete ns ckad-adm` rồi `begin` lại. Đo `free -m` lúc bắt đầu: cka-w2 380 MiB available, trên ngưỡng 300 MiB, nên không thu nhỏ gì.",
+    stateOut: "Trong `ckad`: ServiceAccount `cfg-reader`, Role `cfg-reader` (get/list/watch configmaps), RoleBinding `cfg-reader`; Pod trần `api-reader` (curl, SA `cfg-reader`, token gắn tự động, đạt restricted) in danh sách ConfigMap của `ckad` mỗi 30 giây; ServiceAccount `hello` (`automountServiceAccountToken: false`) và `deploy/hello` dùng nó (securityContext, probe của d08–d09 giữ nguyên, Pod không có token). Namespace `ckad-adm` (baseline, LimitRange, quota 2/2 Pod với `busy-1`, `busy-2`). `~/ckad/d10/fixed/` có ba bản sửa; `~/drills/d10/answers.env` có `TOKEN_AUD`, `ADM_PRIVILEGED`, `ADM_THIRD_POD`, `ADM_BIG_CPU`. Object khác của d01–d09 không đổi; `./labs/lab verify ckad d09` vẫn 5/5.",
+    tasks: [
+      {
+        id: "t1",
+        text: "Trên Mac: `./labs/lab begin ckad d10`. Trên cka-cp: `k -n ckad get sa`, rồi xem Pod hello đang chạy bằng SA nào và có token không: `k -n ckad get pod -l app=hello -o jsonpath='{range .items[*]}{.metadata.name} {.spec.serviceAccountName} {.spec.volumes[*].name}{\"\\n\"}{end}'` và `k -n ckad exec deploy/hello -c hello -- ls /var/run/secrets/kubernetes.io/serviceaccount`. Bước đọc này không chấm.",
+      },
+      {
+        id: "t2",
+        text: "Trong `ckad`: ServiceAccount `cfg-reader`, Role `cfg-reader` chỉ `get`, `list`, `watch` trên `configmaps` (không gì khác), RoleBinding `cfg-reader` gắn Role đó cho SA. Kiểm bằng `k auth can-i … --as system:serviceaccount:ckad:cfg-reader` từng dòng: `list configmaps -n ckad` phải `yes`; `get secrets -n ckad`, `delete configmaps -n ckad`, `list configmaps -n default`, `list pods -n ckad` phải `no`.",
+      },
+      {
+        id: "t3",
+        text: "Viết `~/ckad/d10/api-reader.yaml`: Pod trần `api-reader` trong `ckad`, `serviceAccountName: cfg-reader`, image `curlimages/curl:8.23.0`, lệnh shell lặp mỗi 30 giây gọi `https://kubernetes.default.svc/api/v1/namespaces/ckad/configmaps` bằng token và `ca.crt` trong `/var/run/secrets/kubernetes.io/serviceaccount` và in tên các ConfigMap (lời giải có một vòng lặp mẫu). Pod phải đạt mức restricted (non-root, uid 100, `allowPrivilegeEscalation: false`, drop ALL, seccomp RuntimeDefault) để d09 vẫn đúng, requests 10m/16Mi, limits 50m/32Mi. Apply, chờ Ready, `k -n ckad logs api-reader`.",
+      },
+      {
+        id: "t4",
+        text: "hello không gọi API: tạo ServiceAccount `hello` trong `ckad` với `automountServiceAccountToken: false`, cho `deploy/hello` dùng nó (`k -n ckad set serviceaccount deploy/hello hello`; giữ nguyên securityContext và probe, đừng dùng `$patch: replace`). `rollout status`, rồi chạy lại hai lệnh đọc của t1: Pod mới còn volume token không?",
+      },
+      {
+        id: "t5",
+        text: "`k -n ckad create token cfg-reader --duration=10m`, giải phần payload của JWT (phần giữa hai dấu chấm, base64url) và đọc `aud`, `sub`, `iat`, `exp`. Ghi `TOKEN_AUD=<audience>` vào `~/drills/d10/answers.env`.",
+      },
+      {
+        id: "t6",
+        text: "**Tình huống hỏng.** Namespace `ckad-adm` có ba lớp chặn. Apply từng tệp `~/ckad/d10/rejected/{privileged,third-pod,big-cpu}.yaml` (không sửa ba tệp này), đọc lời từ chối và ghi vào `answers.env` tên admission plugin đã từ chối: `ADM_PRIVILEGED=`, `ADM_THIRD_POD=`, `ADM_BIG_CPU=`, mỗi giá trị là một trong `PodSecurity`, `ResourceQuota`, `LimitRanger`. Rồi viết bản sửa ở `~/ckad/d10/fixed/` cùng tên tệp, sửa đúng chỗ đã bị từ chối: Pod (giữ tên, image) cho lỗi của manifest; còn lỗi không do Pod thì bản sửa là object thật sự cần đổi. Kiểm từng bản sửa bằng `k apply --dry-run=server -f fixed/<tệp>`, không apply thật.",
+      },
+      { id: "t7", text: "Trên Mac: `./labs/lab verify ckad d10` phải đạt 5/5." },
+    ],
+    hints: [
+      "Cú pháp tên của SA khi impersonate: `system:serviceaccount:<namespace>:<tên>` (số ít `serviceaccount`; group của mọi SA là `system:serviceaccounts`). `can-i` trả `no` và mã thoát 1 khi bị từ chối, nên trong vòng lặp shell thêm `|| true`.",
+      "`k create rolebinding cfg-reader --role=cfg-reader --serviceaccount=ckad:cfg-reader`: `--serviceaccount` nhận `<namespace>:<tên>`; `--user`/`--group` là cho người dùng của s35.",
+      "Trong container, `curl -sS --cacert $SA/ca.crt -H \"Authorization: Bearer $(cat $SA/token)\" https://kubernetes.default.svc/api/v1/namespaces/ckad/configmaps?pretty=false` với `SA=/var/run/secrets/kubernetes.io/serviceaccount`. Thêm `?pretty=false` vì apiserver thụt lề JSON khi gặp curl (đo). Image curl có user `curl_user` không phải số: `runAsNonRoot: true` mà không `runAsUser` thì kubelet không kiểm được và Pod kẹt `CreateContainerConfigError`; đặt `runAsUser: 100` (uid của `curl_user`, đo bằng `id`).",
+      "`automountServiceAccountToken` có ở cả ServiceAccount và `spec` của Pod; cấp Pod thắng. Pod đang chạy không đổi SA được (trường bất biến): với Deployment thì đổi template và để nó rollout.",
+      "Giải payload bằng jq (có trên cka-cp): `jq -R 'split(\".\")[1] | gsub(\"-\"; \"+\") | gsub(\"_\"; \"/\") | @base64d | fromjson' token.txt`. base64url dùng `-` và `_` thay cho `+` và `/`, nên đổi lại trước khi `@base64d`.",
+      "Lời từ chối của admission không ghi tên plugin. Nhận qua lý do: `violates PodSecurity` → PodSecurity; `maximum cpu usage per Container` (hay `minimum …`, `… limit to request ratio`) → LimitRanger; `exceeded quota` → ResourceQuota. `k -n ckad-adm describe quota,limitrange` và `k get ns ckad-adm --show-labels` cho thấy ba lớp chặn.",
+      "Sửa privileged.yaml hay big-cpu.yaml xong, dry-run lại vẫn bị từ chối, nhưng lần này bởi ResourceQuota (quota đầy là cố ý): admission dừng ở plugin đầu tiên từ chối, nên lời mới nghĩa là PodSecurity hay LimitRanger đã nhận. Với third-pod.yaml, Pod không có gì sai.",
+    ],
+    solution: `Output là của máy soạn bài (2026-11-30, Kubernetes 1.37.2, containerd, Calico, sau \`begin ckad d10\`); tên Pod, UID và giờ của bạn sẽ khác. Mọi lệnh chạy trên cka-cp với \`alias k=kubectl\`, trong \`~/ckad/d10\`.
+
+**1. Lúc vào buổi**
+
+\`\`\`bash
+k -n ckad get sa
+# NAME      AGE
+# default   8h
+k -n ckad get pod -l app=hello -o jsonpath='{range .items[*]}{.metadata.name} {.spec.serviceAccountName} {.spec.volumes[*].name}{"\\n"}{end}'
+# hello-5fbfdb689b-svqcg default applog kube-api-access-4lz8k
+k auth can-i list configmaps -n ckad --as system:serviceaccount:ckad:cfg-reader
+# no
+\`\`\`
+
+Template của hello chỉ khai volume \`applog\`; \`kube-api-access-4lz8k\` do admission ServiceAccount thêm vào Pod.
+
+**2. ServiceAccount, Role, RoleBinding**
+
+\`\`\`bash
+k -n ckad create serviceaccount cfg-reader
+# serviceaccount/cfg-reader created
+k -n ckad create role cfg-reader --verb=get,list,watch --resource=configmaps
+# role.rbac.authorization.k8s.io/cfg-reader created
+k -n ckad create rolebinding cfg-reader --role=cfg-reader --serviceaccount=ckad:cfg-reader
+# rolebinding.rbac.authorization.k8s.io/cfg-reader created
+for q in "list configmaps -n ckad" "get secrets -n ckad" "delete configmaps -n ckad" "list configmaps -n default" "list pods -n ckad"; do
+  echo "$q: $(k auth can-i $q --as system:serviceaccount:ckad:cfg-reader || true)"
+done
+# list configmaps -n ckad: yes
+# get secrets -n ckad: no
+# delete configmaps -n ckad: no
+# list configmaps -n default: no
+# list pods -n ckad: no
+\`\`\`
+
+Lời giải tự động dùng \`create … --dry-run=client -o yaml | k apply -f -\` để chạy lại được. Viết Role bằng YAML (\`verbs: ["watch", "list", "get"]\`, thứ tự nào cũng được) cũng đạt (đo).
+
+**3. Pod api-reader**
+
+\`~/ckad/d10/api-reader.yaml\`:
+
+\`\`\`yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-reader
+  namespace: ckad
+  labels:
+    app: api-reader
+spec:
+  serviceAccountName: cfg-reader
+  terminationGracePeriodSeconds: 5
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+  - name: reader
+    image: curlimages/curl:8.23.0
+    command: ["sh", "-c"]
+    args:
+    - |
+      SA=/var/run/secrets/kubernetes.io/serviceaccount
+      while true; do
+        out=$(curl -sS --max-time 10 --cacert $SA/ca.crt -H "Authorization: Bearer $(cat $SA/token)" "https://kubernetes.default.svc/api/v1/namespaces/ckad/configmaps?pretty=false" 2>&1)
+        echo "$(date -u +%FT%TZ) configmaps: $(echo "$out" | grep -o '"metadata":{"name":"[^"]*"' | cut -d'"' -f6 | tr '\\n' ' ')$(echo "$out" | grep -oE '"reason":"[^"]*"|^curl: .*')"
+        sleep 30
+      done
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        cpu: 50m
+        memory: 32Mi
+\`\`\`
+
+\`\`\`bash
+k apply -f api-reader.yaml
+# pod/api-reader created
+k -n ckad wait --for=condition=Ready pod/api-reader
+# pod/api-reader condition met
+k -n ckad get pod api-reader -o jsonpath='{.spec.serviceAccountName} {.spec.volumes[*].name}{"\\n"}'
+# cfg-reader kube-api-access-grtfv
+k -n ckad logs api-reader
+# 2026-11-30T08:43:27Z configmaps: crashy-config dev-kz-config-ht2mt4mmcm hello-config kube-root-ca.crt
+k -n ckad exec api-reader -- id
+# uid=100(curl_user) gid=101(curl_group) groups=101(curl_group)
+\`\`\`
+
+Mỗi dòng log là một lần gọi API bằng token của \`cfg-reader\`. Gọi \`secrets\` bằng cùng token thì nhận \`{"kind":"Status",…,"message":"secrets is forbidden: User \\"system:serviceaccount:ckad:cfg-reader\\" cannot list resource \\"secrets\\" …","reason":"Forbidden",…,"code":403}\` (đo). \`k top\` đo Pod này 0m CPU, 8Mi.
+
+**4. hello không token**
+
+\`~/ckad/d10/sa-hello.yaml\`:
+
+\`\`\`yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hello
+  namespace: ckad
+automountServiceAccountToken: false
+\`\`\`
+
+\`\`\`bash
+k apply -f sa-hello.yaml
+# serviceaccount/hello created
+k -n ckad set serviceaccount deploy/hello hello
+# deployment.apps/hello serviceaccount updated
+k -n ckad rollout status deploy/hello
+# Waiting for deployment "hello" rollout to finish: 1 old replicas are pending termination...
+# deployment "hello" successfully rolled out
+k -n ckad get pod -l app=hello -o jsonpath='{range .items[*]}{.metadata.name} {.spec.serviceAccountName} {.spec.volumes[*].name}{"\\n"}{end}'
+# hello-7778768c98-t9dzj hello applog
+k -n ckad exec deploy/hello -c hello -- ls /var/run/secrets/kubernetes.io/serviceaccount
+# ls: cannot access '/var/run/secrets/kubernetes.io/serviceaccount': No such file or directory
+# command terminated with exit code 2
+\`\`\`
+
+\`set serviceaccount\` chỉ đổi \`serviceAccountName\` nên securityContext của d09 và probe của d08 còn nguyên (verify d09 sau buổi: 5/5).
+
+**5. Token**
+
+\`\`\`bash
+k -n ckad create token cfg-reader --duration=10m > token.txt
+jq -R 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson | {aud, sub, iat, exp}' token.txt
+# {
+#   "aud": [
+#     "https://kubernetes.default.svc.cluster.local"
+#   ],
+#   "sub": "system:serviceaccount:ckad:cfg-reader",
+#   "iat": 1796028156,
+#   "exp": 1796028756
+# }
+echo TOKEN_AUD=https://kubernetes.default.svc.cluster.local >> ~/drills/d10/answers.env
+\`\`\`
+
+\`exp - iat = 600\` giây, đúng \`--duration=10m\`. Audience khớp cờ \`--service-account-issuer=https://kubernetes.default.svc.cluster.local\` của Pod kube-apiserver (\`k -n kube-system get pod -l component=kube-apiserver -o yaml | grep -E 'issuer|audiences'\`; cluster này không đặt \`--api-audiences\`).
+
+**6. Ba lỗi admission**
+
+\`\`\`bash
+for f in privileged third-pod big-cpu; do k apply --dry-run=server -f rejected/$f.yaml; done
+# Error from server (Forbidden): error when creating "rejected/privileged.yaml": pods "privileged" is forbidden: violates PodSecurity "baseline:latest": privileged (container "tools" must not set securityContext.privileged=true)
+# Error from server (Forbidden): error when creating "rejected/third-pod.yaml": pods "third-pod" is forbidden: exceeded quota: adm-quota, requested: pods=1, used: pods=2, limited: pods=2
+# Error from server (Forbidden): error when creating "rejected/big-cpu.yaml": pods "big-cpu" is forbidden: maximum cpu usage per Container is 100m, but limit is 200m
+cat >> ~/drills/d10/answers.env <<'EOF'
+ADM_PRIVILEGED=PodSecurity
+ADM_THIRD_POD=ResourceQuota
+ADM_BIG_CPU=LimitRanger
+EOF
+\`\`\`
+
+Dry-run không đổi \`used\` của quota (vẫn \`pods: 2/2\` sau ba lệnh, đo). Bản sửa: \`fixed/privileged.yaml\` bỏ \`securityContext.privileged\` (baseline cho phép busybox chạy root, chỉ cấm privileged):
+
+\`\`\`yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged
+  namespace: ckad-adm
+  labels:
+    app: privileged
+spec:
+  containers:
+  - name: tools
+    image: busybox:1.37
+    command: ["sleep", "3600"]
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        cpu: 50m
+        memory: 32Mi
+\`\`\`
+
+\`fixed/big-cpu.yaml\` hạ \`limits.cpu\` xuống dưới max 100m của LimitRange:
+
+\`\`\`yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: big-cpu
+  namespace: ckad-adm
+  labels:
+    app: big-cpu
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sleep", "3600"]
+    resources:
+      requests:
+        cpu: 50m
+        memory: 16Mi
+      limits:
+        cpu: 50m
+        memory: 32Mi
+\`\`\`
+
+\`third-pod.yaml\` không sai gì: chỗ cần sửa là quota, nên \`fixed/third-pod.yaml\` là ResourceQuota với \`pods\` lớn hơn số Pod đang dùng:
+
+\`\`\`yaml
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: adm-quota
+  namespace: ckad-adm
+spec:
+  hard:
+    pods: "3"
+\`\`\`
+
+\`\`\`bash
+for f in privileged big-cpu third-pod; do k apply --dry-run=server -f fixed/$f.yaml; done
+# Error from server (Forbidden): error when creating "fixed/privileged.yaml": pods "privileged" is forbidden: exceeded quota: adm-quota, requested: pods=1, used: pods=2, limited: pods=2
+# Error from server (Forbidden): error when creating "fixed/big-cpu.yaml": pods "big-cpu" is forbidden: exceeded quota: adm-quota, requested: pods=1, used: pods=2, limited: pods=2
+# resourcequota/adm-quota configured (server dry run)
+\`\`\`
+
+Hai Pod đã sửa giờ chỉ còn vướng ResourceQuota, plugin chạy cuối: PodSecurity và LimitRanger đã nhận. Đó là đích của buổi (verify chấp nhận đúng lời đó cho hai tệp này). Đừng apply bản sửa quota thật: quota thành 3 thì \`third-pod.yaml\` gốc được nhận, và verify (suy đáp án từ lời từ chối thật của ba tệp gốc) đỏ \`rejected/third-pod.yaml gốc được nhận\` (đo); trả lại bằng \`k -n ckad-adm patch resourcequota adm-quota -p '{"spec":{"hard":{"pods":"2"}}}'\`.
+
+Lời giải tự động: \`labs/ckad/sessions/d10/apply.sh\` (chạy \`setup.sh\` rồi \`files/solve.sh\`; tệp đề ở \`labs/ckad/sessions/d10/files/rejected/\`).`,
+    exam: {
+      patterns: [
+        "\"Tạo ServiceAccount S trong N; Deployment D phải chạy bằng S\" — `k -n N create sa S`, `k -n N set serviceaccount deploy/D S` (hay sửa `spec.template.spec.serviceAccountName`), `k -n N rollout status deploy/D`.",
+        "\"Pod P không được mount token của ServiceAccount\" — `automountServiceAccountToken: false` ở `spec` của Pod (hay ở SA); Pod trần: `k get pod P -o yaml > p.yaml`, sửa, `k replace --force -f p.yaml`; kiểm `ls /var/run/secrets/kubernetes.io/serviceaccount`.",
+        "\"S chỉ được đọc (get/list/watch) ConfigMap trong N\" — `k -n N create role R --verb=get,list,watch --resource=configmaps`, `k -n N create rolebinding R --role=R --serviceaccount=N:S`; kiểm `k auth can-i list configmaps -n N --as system:serviceaccount:N:S`.",
+        "\"Ghi vào tệp T kết quả: S có được xoá Pod trong N không?\" — `k auth can-i delete pods -n N --as system:serviceaccount:N:S > T` (in `yes`/`no`).",
+        "\"Pod trong F không tạo được trong N; sửa cho tạo được\" — `k apply -f F`, đọc lý do: `violates PodSecurity` → sửa securityContext; `maximum cpu usage per Container` → sửa resources theo LimitRange (`k -n N describe limitrange`); `exceeded quota` → `k -n N describe quota`, giảm requests hay dọn Pod, quota là việc của người giữ namespace.",
+      ],
+      timeTargetMin: 6,
+      drills: [
+        {
+          text: "Trong 6 phút, namespace `ckad`: SA `drill-sa` chỉ được `get` Pod (Role `drill-get`). Kiểm bằng `can-i` `get`/`list`/`delete pods`. Rồi từ cka-cp gọi thẳng apiserver bằng curl với token của `drill-sa` (`create token`): `GET` một Pod hello theo tên, `GET` danh sách Pod, và `GET` lại Pod đó bằng token xin với `--audience=drill`. Ghi ba mã HTTP, giải thích, xoá ba object.",
+          timeLimitMin: 6,
+          solution: `\`\`\`bash
+k -n ckad create sa drill-sa
+k -n ckad create role drill-get --verb=get --resource=pods
+k -n ckad create rolebinding drill-get --role=drill-get --serviceaccount=ckad:drill-sa
+for q in "get pods" "list pods" "delete pods"; do echo "$q: $(k auth can-i $q -n ckad --as system:serviceaccount:ckad:drill-sa)"; done
+# get pods: yes
+# list pods: no
+# delete pods: no
+API=$(k config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+P=$(k -n ckad get pod -l app=hello -o jsonpath='{.items[0].metadata.name}')
+T=$(k -n ckad create token drill-sa --duration=10m)
+curl -sk -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T" $API/api/v1/namespaces/ckad/pods/$P; echo
+# 200
+curl -sk -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T" $API/api/v1/namespaces/ckad/pods; echo
+# 403
+T2=$(k -n ckad create token drill-sa --duration=10m --audience=drill)
+echo $T2 | jq -R 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson | .aud'
+# [
+#   "drill"
+# ]
+curl -sk -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T2" $API/api/v1/namespaces/ckad/pods/$P; echo
+# 401
+k -n ckad delete rolebinding,role drill-get
+k -n ckad delete sa drill-sa
+\`\`\`
+Đo trên cka-cp với đúng các lệnh này: \`200\` (được \`get\` theo tên), \`403\` (danh sách là verb \`list\`, Role không có: authorization từ chối), \`401\` (token có \`aud: ["drill"]\`, apiserver chỉ nhận audience của nó: authentication từ chối, chưa tới RBAC). \`401\` là "không biết bạn là ai", \`403\` là "biết, nhưng không được". \`get\` và \`list\` là hai verb khác nhau: app chỉ đọc một ConfigMap theo tên thì \`get\` (thêm \`resourceNames\`) là đủ. Lab không chấm drill này.`,
+        },
+        {
+          text: "Trong 4 phút, namespace `ckad-adm`: đoán trước rồi kiểm bằng `apply --dry-run=server` plugin nào từ chối (a) bản sao của `rejected/privileged.yaml` tên `drill-both` có thêm `limits.cpu: 200m`, (b) bản sao của `rejected/third-pod.yaml` tên `drill-nores` bỏ hẳn khối `resources`. Vì sao (b) không bị LimitRanger chặn? Xoá hai tệp nháp.",
+          timeLimitMin: 4,
+          solution: `\`\`\`bash
+cd ~/ckad/d10
+sed -e 's/name: privileged/name: drill-both/' -e 's/cpu: 50m/cpu: 200m/' rejected/privileged.yaml > drill-both.yaml
+sed -e 's/name: third-pod/name: drill-nores/' -e '/resources:/,$d' rejected/third-pod.yaml > drill-nores.yaml
+k apply --dry-run=server -f drill-both.yaml
+# Error from server (Forbidden): error when creating "drill-both.yaml": pods "drill-both" is forbidden: maximum cpu usage per Container is 100m, but limit is 200m
+k apply --dry-run=server -f drill-nores.yaml
+# Error from server (Forbidden): error when creating "drill-nores.yaml": pods "drill-nores" is forbidden: exceeded quota: adm-quota, requested: pods=1, used: pods=2, limited: pods=2
+k -n ckad-adm get limitrange adm-limits -o jsonpath='{.spec.limits[0]}'; echo
+# {"default":{"cpu":"100m"},"defaultRequest":{"cpu":"100m"},"max":{"cpu":"100m"},"type":"Container"}
+rm drill-both.yaml drill-nores.yaml
+\`\`\`
+Đo trên cka-cp với đúng các lệnh này: (a) vi phạm cả LimitRanger lẫn PodSecurity nhưng chỉ được báo LimitRanger, vì trong pha validating LimitRanger đứng trước PodSecurity, và ResourceQuota luôn cuối; sửa limits xong bạn mới thấy lỗi PodSecurity. (b) không khai resources: pha mutating của LimitRanger điền \`default\`/\`defaultRequest\`; LimitRange chỉ khai \`max\` nên apiserver lấy \`max\` làm mặc định (100m, xem jsonpath), Pod qua LimitRanger rồi gặp quota. Đọc lỗi admission là đọc lớp đầu tiên đã chặn, không phải mọi lớp. Lab không chấm drill này.`,
+        },
+      ],
+    },
+    tips: [
+      "`k auth can-i --list -n N --as system:serviceaccount:N:S` in mọi quyền của SA trong namespace: nhanh hơn hỏi từng câu khi đề hỏi \"S làm được gì\".",
+      "Tạo Role/RoleBinding bằng lệnh imperative rồi `-o yaml --dry-run=client > f.yaml` nếu đề cần tệp: ít gõ sai `apiGroups: [\"\"]` hơn viết tay.",
+      "`k create token S --duration=10m` không tạo object nào và không cần xoá; token cũ dạng Secret chỉ còn khi ai đó tạo tay Secret `kubernetes.io/service-account-token`.",
+      "Gặp `is forbidden:` thì đọc nửa sau: `User \"…\" cannot <verb> resource` là RBAC (sửa Role/RoleBinding); `violates PodSecurity`, `exceeded quota`, `maximum … usage per Container` là admission (sửa manifest hay quota). Hai loại sửa ở hai chỗ khác nhau.",
+      "Không biết namespace có những lớp chặn nào: `k get ns N --show-labels` (nhãn Pod Security), `k -n N describe quota`, `k -n N describe limitrange`.",
+    ],
+    outcome: {
+      md: `\`cfg-reader\` có đúng quyền đọc ConfigMap của \`ckad\` và \`api-reader\` dùng nó qua token gắn tự động; hello chạy bằng SA riêng không có token; \`answers.env\` có audience của token và ba plugin admission; \`fixed/\` có ba bản sửa. Trên Mac:
+
+\`\`\`bash
+./labs/lab verify ckad d10
+\`\`\`
+
+Verify đọc sự thật trên cluster, chạy khoảng 3 giây trên cluster đã khoẻ (đo). Dòng RBAC đòi Role \`cfg-reader\` đúng một rule (\`apiGroups [""]\`, \`resources [configmaps]\`, verbs đúng \`get\`, \`list\`, \`watch\` theo thứ tự nào cũng được, không \`resourceNames\`), RoleBinding trỏ đúng Role và đúng một subject là SA, rồi tự chạy năm câu \`auth can-i --as\`: \`verbs: ["*"]\`, \`resources: ["*"]\` và một ClusterRoleBinding \`view\` thêm cho SA đều đỏ (đo). Dòng api-reader đòi image \`curlimages/curl:8.23.0\`, resources nhỏ, SA \`cfg-reader\`, volume token tự động (tắt automount ở Pod này thì đỏ, đo), Ready, bản sao spec qua restricted (\`create --dry-run=server\` vào \`ckad-sec\`), và log trong 2 phút qua có danh sách ConfigMap. Dòng hello đòi template dùng SA \`hello\`, automount hiệu lực là tắt (ở SA hay ở template), Pod hiện tại không có volume token, \`2/2\`, vẫn qua restricted. Dòng admission so ba khoá \`ADM_*\` với plugin suy từ lời từ chối thật của \`apply --dry-run=server\` trên chính ba tệp \`rejected/\` (tệp bị sửa thì đỏ): đáp án đoán theo tên tệp chỉ đúng khi khớp lời thật; đo bằng cách nâng max của LimitRange lên 500m, \`big-cpu.yaml\` thành bị ResourceQuota từ chối và \`ADM_BIG_CPU=LimitRanger\` đỏ. Với \`fixed/\`: hai Pod phải giữ tên và image, PodSecurity và LimitRanger phải nhận (chỉ ResourceQuota còn được từ chối); \`fixed/third-pod.yaml\` để nguyên Pod thì đỏ \`Pod đúng rồi, chỗ cần sửa là ResourceQuota adm-quota\` (đo). Dòng cuối so \`TOKEN_AUD\` với audience đọc từ cờ của Pod kube-apiserver. Sau \`down\` + \`up\` vẫn đạt (đo): Pod trần \`api-reader\`, \`busy-*\` sống qua lần khởi động lại, Role, SA, quota nằm trong etcd, verify chờ tối đa 40 giây cho lần gọi API đầu tiên sau khi VM bật.
+
+Verify không phân biệt được: bạn tạo Role bằng lệnh hay bằng YAML; tắt automount của hello ở SA hay ở template; giải token bằng jq hay bằng \`base64 -d\`; vòng lặp của api-reader in khác mẫu (chỉ cần có \`kube-root-ca.crt\`, ConfigMap luôn có trong \`ckad\`).`,
+      verifyOutput: `lab: kiểm d10
+  (chờ apiserver, shop và Pod hello, api-reader, busy-*, nếu đang khởi động: tối đa ~12 phút)
+  ✓ ServiceAccount, Role (get/list/watch configmaps), RoleBinding cfg-reader; can-i --as cfg-reader: list configmaps được, còn lại bị từ chối
+  ✓ Pod api-reader: SA cfg-reader, token gắn tự động, đạt restricted, Ready; log 2 phút qua có danh sách ConfigMap của ckad
+  ✓ deploy/hello dùng SA hello, automount tắt: Pod không có token, 2/2, vẫn qua restricted
+  ✓ ADM_*: plugin đã từ chối ba tệp đề (theo lời thật của dry-run); ba bản sửa trong fixed/ qua đúng chỗ
+  ✓ TOKEN_AUD khớp audience apiserver cấp cho token; gốc còn khoẻ
+  → 5/5 đạt`,
+      projectDelta: "Mảnh project `app-sa`: app có ServiceAccount riêng với Role chỉ đủ dùng, Pod nào không gọi API thì không mang token, và bạn đọc được token (audience, hạn) cùng lời từ chối của admission để sửa đúng chỗ. Buổi d11 chuyển sang ConfigMap, Secret, resources và quota bấm giờ.",
+    },
+    review: [
+      {
+        q: "`kubectl auth can-i list configmaps -n ckad --as system:serviceaccount:ckad:cfg-reader` trả `no` dù SA `cfg-reader` chưa tồn tại. Vì sao không báo lỗi, và điều đó nhắc bạn gì khi kiểm quyền?",
+        a: "`--as` là impersonation: apiserver chỉ hỏi authorizer (RBAC) xem chuỗi tên đó có được làm việc đó không, không kiểm SA có thật. RBAC gắn quyền theo tên subject, nên RoleBinding tạo trước SA vẫn có hiệu lực khi SA ra đời, và gõ sai tên SA trong `--as` cũng chỉ ra `no` lặng lẽ. Vì vậy kiểm cả câu phải `yes` (list configmaps) chứ không chỉ các câu phải `no`.",
+      },
+      {
+        q: "Role có `verbs: [\"*\"]` trên `configmaps` vẫn cho api-reader chạy. Vấn đề là gì, và verify bắt nó thế nào?",
+        a: "App có thêm `create`, `update`, `delete` ConfigMap: một lỗi hay một kẻ chiếm được Pod có thể xoá cấu hình của mọi app trong namespace. Verify không đọc ý định, nó chạy `can-i delete configmaps -n ckad --as …` và đòi `no` (đo: đỏ `can-i delete configmaps … = yes`), cùng với kiểm Role đúng một rule có verbs đúng `get, list, watch`. `resources: [\"*\"]` thì `get secrets` thành `yes`, cũng đỏ.",
+      },
+      {
+        q: "Bạn đặt `automountServiceAccountToken: false` trên SA `hello` nhưng một đồng nghiệp thêm `automountServiceAccountToken: true` vào template của Deployment. Pod có token không? Còn api-reader thì vì sao phải để automount bật?",
+        a: "Có: cấp Pod thắng cấp SA. Verify d10 tính automount hiệu lực (template trước, rồi SA) và đỏ khi Pod hello còn volume `kube-api-access-…`. api-reader thì cần token để gọi API, nên automount bật là đúng; tắt nó thì `cat: can't open …/token` và curl báo `--cacert` không có tệp (đo). Quy tắc: chỉ Pod gọi API mới mang token, và Pod đó có Role hẹp nhất.",
+      },
+      {
+        q: "Token do `kubectl create token cfg-reader --duration=10m` cấp khác Secret token kiểu cũ ở những điểm nào? Gọi apiserver bằng token xin với `--audience=drill` thì sao?",
+        a: "Token mới là bound token: có `exp` (ở đây `exp - iat = 600` giây), có `aud` (cluster này `https://kubernetes.default.svc.cluster.local`, đúng `--service-account-issuer`), không lưu trong etcd, token gắn vào Pod còn mất hiệu lực khi Pod bị xoá. Secret `kubernetes.io/service-account-token` kiểu cũ không hết hạn, không audience, ai đọc được Secret là dùng được mãi. Token `aud: [\"drill\"]` bị apiserver trả `401` (drill 1, đo): sai audience là lỗi authentication, chưa tới RBAC (`403`).",
+      },
+      {
+        q: "`third-pod.yaml` bị từ chối với `exceeded quota: adm-quota, requested: pods=1, used: pods=2, limited: pods=2`. Sửa ở đâu? Và vì sao `fixed/privileged.yaml` đã bỏ privileged mà dry-run vẫn bị từ chối?",
+        a: "Pod không sai: ResourceQuota là giới hạn của namespace, sửa đúng chỗ là quota (người giữ namespace nâng `pods`) hay dọn một Pod không còn dùng; đổi manifest Pod không giúp gì. `fixed/privileged.yaml` vẫn bị từ chối vì admission dừng ở plugin đầu tiên từ chối: trước PodSecurity chặn, giờ PodSecurity nhận và ResourceQuota (chạy cuối) chặn tiếp. Lời từ chối đổi plugin chính là bằng chứng bản sửa đúng.",
+      },
+    ],
+  },
   skeleton({
     id: "d11", stage: "st-d4", domain: "environment", competencies: ["en-configmap", "en-secret", "en-resources", "en-quota"], requires: "d10",
     title: "ConfigMap, Secret, resources và quota bấm giờ",
