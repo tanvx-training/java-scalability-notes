@@ -10,8 +10,8 @@
 #               cfg-reader, token gắn tự động (volume projected serviceAccountToken mount ở
 #               /var/run/secrets/kubernetes.io/serviceaccount), Ready, bản sao spec được PodSecurity nhận ở mức restricted
 #               (`create --dry-run=server` vào ckad-sec: Pod của ckad vi phạm restricted làm PSA_VIOLATIONS của d09 sai);
-#               log trong 2 phút qua có `kube-root-ca.crt` (tên ConfigMap luôn có trong ckad) và không có lời từ chối (chờ
-#               tối đa 40 giây: lần gọi API đầu sau khi VM bật có thể hỏng vì DNS chưa sẵn)
+#               log trong 2 phút qua có `kube-root-ca.crt` (tên ConfigMap luôn có trong ckad: có nghĩa là ít nhất một lần
+#               liệt kê thành công; chờ tối đa 40 giây: lần gọi API đầu sau khi VM bật có thể hỏng vì DNS chưa sẵn)
 #   HELLO_SA    ServiceAccount hello có trong ckad; template của deploy/hello dùng serviceAccountName hello, automount hiệu
 #               lực là tắt (template false, hoặc template không khai và SA hello false); rollout xong, đúng một Pod của
 #               template hiện tại, READY 2/2, Pod dùng SA hello, không có volume serviceAccountToken nào và không container
@@ -30,7 +30,7 @@
 # In dạng KHOÁ=giá-trị. Chạy trên cka-cp bằng user ubuntu (kubectl, python3). Chỉ đọc (mọi lệnh ghi đều --dry-run=server);
 # mỗi lệnh có timeout. Pod đang kết thúc không được tính. $1 của python: $HOME; $2: "tên sha256 …" của ba tệp đề.
 python3 - "$HOME" "${D10_SUMS:-}" <<'PY'
-import hashlib, sys, time
+import hashlib, os, sys, time
 #@prelude
 home, sums_arg = sys.argv[1], sys.argv[2]
 NS, ADM, SEC = "ckad", "ckad-adm", "ckad-sec"
@@ -95,6 +95,10 @@ def dry(path):
     errs = [re.sub(r'^Error from server \(\w+\): error when \w+ "[^"]*": ', "", l.strip())
             for l in err.splitlines() if l.strip() and not l.startswith("Warning:")]
     return ok, errs
+def docs_of(path):
+    # (document là dict, lỗi): YAML sai, tệp thiếu hay document không phải object là lý do đỏ, không làm hỏng cả script.
+    try: return [x for x in load_yaml(path) if isinstance(x, dict)], None
+    except Exception as ex: return [], f"{os.path.basename(path)}: YAML sai: " + first(str(ex))[:60]
 def plugin(msg):
     if "violates PodSecurity" in msg: return "PodSecurity"
     if "exceeded quota" in msg or "status unknown for quota" in msg: return "ResourceQuota"
@@ -209,20 +213,23 @@ else:
             bad.append(f"{key}={ans[key]} chưa đúng plugin đã từ chối rejected/{f}.yaml (đọc lại lời từ chối)")
 quota = kj("-n", ADM, "get", "resourcequota", "adm-quota")
 used = int(re.sub(r"\D", "", str((((quota or {}).get("status") or {}).get("used") or {}).get("pods") or "0")) or 0)
-orig = {f: [o for o in load_yaml(f"{home}/ckad/d10/rejected/{f}.yaml") if o.get("kind") == "Pod"] for f in ("privileged", "big-cpu")}
+# Tệp đề thiếu hay hỏng đã được báo ở vòng trên (sha256): ở đây chỉ lấy image, lỗi thì để trống.
+orig = {f: [o for o in docs_of(f"{home}/ckad/d10/rejected/{f}.yaml")[0] if o.get("kind") == "Pod"] for f in ("privileged", "big-cpu")}
 for f in ("privileged", "big-cpu", "third-pod"):
     path = f"{home}/ckad/d10/fixed/{f}.yaml"
     try: open(path).close()
     except Exception: bad.append(f"chưa có ~/ckad/d10/fixed/{f}.yaml"); continue
-    objs = load_yaml(path)
-    if not objs: bad.append(f"fixed/{f}.yaml không đọc được (YAML lỗi hay rỗng)"); continue
+    objs, err = docs_of(path)
+    if err: bad.append(f"fixed/{err}"); continue
+    if not objs: bad.append(f"fixed/{f}.yaml rỗng (không có object nào)"); continue
     ok, errs = dry(path)
     other = [e for e in errs if plugin(e) != "ResourceQuota"]
-    if other: bad.append(f"fixed/{f}.yaml vẫn bị {plugin(other[0]) or 'từ chối'}: {other[0][:100]}"); continue
+    # Chỉ in lời từ chối thô (đúng lời `kubectl apply` in cho người học), không in tên plugin verify suy ra: đó là đáp án ADM_*.
+    if other: bad.append(f"fixed/{f}.yaml vẫn bị từ chối: {other[0][:100]}"); continue
     if f == "third-pod":
         q = next((o for o in objs if o.get("kind") == "ResourceQuota" and (o.get("metadata") or {}).get("name") == "adm-quota"), None)
         hp = re.sub(r"\D", "", str(((q or {}).get("spec") or {}).get("hard", {}).get("pods") or ""))
-        if q is None: bad.append("fixed/third-pod.yaml: Pod đúng rồi, chỗ cần sửa là ResourceQuota adm-quota (hard pods)")
+        if q is None: bad.append("fixed/third-pod.yaml chưa sửa đúng chỗ: Pod của đề không sai, sửa object thật sự chặn nó")
         elif not hp or int(hp) <= used: bad.append(f"fixed/third-pod.yaml: adm-quota cần hard pods > {used} (số Pod đang dùng)")
         elif errs: bad.append(f"fixed/third-pod.yaml chưa được nhận: {errs[0][:100]}")
     else:
@@ -231,7 +238,7 @@ for f in ("privileged", "big-cpu", "third-pod"):
         imgs = [c.get("image") for c in ((pods or [{}])[0].get("spec") or {}).get("containers") or []]
         want = [c.get("image") for c in (o.get("spec") or {}).get("containers") or []]
         if not pods: bad.append(f"fixed/{f}.yaml cần Pod {f} như đề (sửa tệp, đừng đổi tên)")
-        elif imgs != want: bad.append(f"fixed/{f}.yaml: giữ image như đề ({', '.join(want)})")
+        elif want and imgs != want: bad.append(f"fixed/{f}.yaml: giữ image như đề ({', '.join(want)})")
 say("ADMISSION", bad)
 
 # 5. TOKEN_AUD

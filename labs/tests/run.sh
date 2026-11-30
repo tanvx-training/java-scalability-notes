@@ -1290,6 +1290,65 @@ grep -n 'answers\.env' "$WORK/viavar.txt" | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*
   | grep -Ev '(bad\.append\(|return None, )f?"[^"]*answers\.env' >"$WORK/o" || true
 [ -s "$WORK/o" ]; check "luật load_answers: bắt đường dẫn answers.env gán qua biến" $?
 
+# ---- CKAD d10: facts.sh chạy hết khi fixed/ hỏng, và lời đỏ của fixed/ không nêu tên plugin (đáp án ADM_*) ----
+# kubectl giả: mọi lệnh trả 1, trừ `apply --dry-run=server -f F` trả lời như admission thật theo nội dung F (đo trên VM).
+D10="$LABS/ckad/sessions/d10/files"
+mkdir -p "$WORK/d10bin"
+cat >"$WORK/d10bin/kubectl" <<'SH'
+#!/bin/bash
+f=""; dry=0; prev=""
+for a in "$@"; do [ "$prev" = "-f" ] && f="$a"; [ "$a" = "--dry-run=server" ] && dry=1; prev="$a"; done
+[ "$dry" = 1 ] && [ -n "$f" ] || exit 1
+n="$(sed -n 's/^  name: //p' "$f" | head -n1)"
+if grep -q 'kind: ResourceQuota' "$f"; then echo "resourcequota/adm-quota configured (server dry run)"; exit 0; fi
+if grep -q 'privileged: true' "$f"; then echo "Error from server (Forbidden): error when creating \"$f\": pods \"$n\" is forbidden: violates PodSecurity \"baseline:latest\": privileged (container \"tools\" must not set securityContext.privileged=true)" >&2; exit 1; fi
+if grep -q 'cpu: 200m' "$f"; then echo "Error from server (Forbidden): error when creating \"$f\": pods \"$n\" is forbidden: maximum cpu usage per Container is 100m, but limit is 200m" >&2; exit 1; fi
+echo "Error from server (Forbidden): error when creating \"$f\": pods \"$n\" is forbidden: exceeded quota: adm-quota, requested: pods=1, used: pods=2, limited: pods=2" >&2; exit 1
+SH
+chmod +x "$WORK/d10bin/kubectl"
+# facts.sh đọc YAML bằng PyYAML (có trên cka-cp); load_yaml không có PyYAML thì gọi kubectl (ở đây là bản giả) nên mọi tệp
+# thành rỗng. Dùng python3 nào có PyYAML, kèm PYTHONPATH tới thư mục của nó (PyYAML cài ở site-packages của user phụ thuộc
+# HOME, mà ca thử đổi HOME); không có thì bỏ qua các ca d10 (báo rõ).
+D10PY=""; D10PP=""
+for p in python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
+  command -v "$p" >/dev/null 2>&1 && "$p" -c 'import yaml' 2>/dev/null || continue
+  D10PY="$(command -v "$p")"; D10PP="$("$p" -c 'import os, yaml; print(os.path.dirname(os.path.dirname(yaml.__file__)))')"; break
+done
+[ -n "$D10PY" ] && ln -sf "$D10PY" "$WORK/d10bin/python3"
+ckad_facts "$D10/facts.sh" >"$WORK/d10facts.sh"
+D10_SUMS_T="$(cd "$D10/rejected" && shasum -a 256 privileged.yaml third-pod.yaml big-cpu.yaml | awk '{printf "%s %s ", $2, $1}')"
+d10_case() { # d10_case <tên> : dựng HOME với ba tệp đề, answers.env đúng, ba bản sửa đúng; rồi người gọi làm hỏng một tệp
+  H="$WORK/d10home-$1"; mkdir -p "$H/ckad/d10/rejected" "$H/ckad/d10/fixed" "$H/drills/d10"
+  cp "$D10"/rejected/*.yaml "$H/ckad/d10/rejected/"
+  printf 'TOKEN_AUD=x\nADM_PRIVILEGED=PodSecurity\nADM_THIRD_POD=ResourceQuota\nADM_BIG_CPU=LimitRanger\n' >"$H/drills/d10/answers.env"
+  sed '/privileged: true/d; /securityContext:/d' "$D10/rejected/privileged.yaml" >"$H/ckad/d10/fixed/privileged.yaml"
+  sed 's/cpu: 200m/cpu: 50m/' "$D10/rejected/big-cpu.yaml" >"$H/ckad/d10/fixed/big-cpu.yaml"
+  cp "$D10/adm-quota.yaml" "$H/ckad/d10/fixed/third-pod.yaml"; sed -i.bak 's/pods: "2"/pods: "3"/' "$H/ckad/d10/fixed/third-pod.yaml"
+}
+d10_run() { HOME="$H" PATH="$WORK/d10bin:$PATH" PYTHONPATH="$D10PP" D10_SUMS="$D10_SUMS_T" bash "$WORK/d10facts.sh" >"$WORK/d10out" 2>"$WORK/d10err"; }
+if [ -z "$D10PY" ]; then
+  check "d10 facts: bỏ qua năm ca (không có python3 nào có PyYAML trên máy chạy test)" 0
+else
+d10_case ok; d10_run
+grep -q '^ADMISSION=đạt$' "$WORK/d10out"; check "d10 facts: ba bản sửa đúng (Pod chỉ còn vướng quota, quota nâng) -> ADMISSION đạt" $?
+d10_case yaml; printf 'apiVersion: v1\nkind: Pod\nmetadata: [name: x\n' >"$H/ckad/d10/fixed/privileged.yaml"; RC=0; d10_run || RC=$?
+[ "$RC" -eq 0 ]; a=$?; grep -q '^ADMISSION=.*fixed/privileged.yaml: YAML sai' "$WORK/d10out"; b=$?; grep -q '^TOKEN_AUD=' "$WORK/d10out"; c=$?
+check "d10 facts: fixed/ YAML sai -> lý do 'YAML sai' trên dòng ADMISSION, script chạy tới TOKEN_AUD" $((a+b+c))
+d10_case scalar; printf 'chỉ một chuỗi\n' >"$H/ckad/d10/fixed/big-cpu.yaml"; RC=0; d10_run || RC=$?
+[ "$RC" -eq 0 ]; a=$?; grep -q '^ADMISSION=.*fixed/big-cpu.yaml' "$WORK/d10out"; b=$?; grep -q '^TOKEN_AUD=' "$WORK/d10out"; c=$?
+check "d10 facts: fixed/ là một chuỗi (không phải object) -> đỏ có lý do, script chạy hết" $((a+b+c))
+d10_case norej; rm "$H/ckad/d10/rejected/big-cpu.yaml"; RC=0; d10_run || RC=$?
+[ "$RC" -eq 0 ]; a=$?; grep -q '^ADMISSION=.*không có ~/ckad/d10/rejected/big-cpu.yaml' "$WORK/d10out"; b=$?; grep -q '^TOKEN_AUD=' "$WORK/d10out"; c=$?
+check "d10 facts: thiếu tệp đề -> lý do 'không có …', script chạy hết" $((a+b+c))
+leak=0
+for f in privileged big-cpu third-pod; do
+  d10_case "leak-$f"; grep -v '^#' "$D10/rejected/$f.yaml" >"$H/ckad/d10/fixed/$f.yaml"; d10_run
+  grep -q "^ADMISSION=.*fixed/$f.yaml" "$WORK/d10out" || leak=1
+  grep -Eq '^ADMISSION=.*(vẫn bị (PodSecurity|LimitRanger|ResourceQuota)|là (PodSecurity|LimitRanger|ResourceQuota))' "$WORK/d10out" && leak=1
+done
+check "d10 facts: chép tệp đề vào fixed/ -> đỏ, lời không nêu tên plugin verify suy ra" $leak
+fi
+
 # ---- CKAD d02: vòng chờ theo time.monotonic(), không time.time() ----
 ! grep -n 'time\.time()' "$LABS/ckad/sessions/d02/files/facts.sh" >"$WORK/o" 2>&1; check "d02 facts.sh: vòng chờ không dùng time.time()" $?
 

@@ -4,7 +4,8 @@
 # ghi đè). Tạo bằng create_keep (đã có thì giữ nguyên, lỗi khác thì dừng): namespace ckad-adm (enforce=baseline) với LimitRange
 # adm-limits (files/adm-ns.yaml); hai Pod busy-1, busy-2 rồi ResourceQuota adm-quota pods: 2 (files/adm-busy.yaml,
 # adm-quota.yaml), chỉ khi quota chưa có: ResourceQuota chấm cả lần tạo trùng tên trước khi kiểm AlreadyExists, nên tạo lại
-# Pod khi quota đã đầy bị từ chối. Rồi chờ quota đếm xong (used pods = 2, tối đa 90 giây). Không đụng ServiceAccount, Role,
+# Pod khi quota đã đầy bị từ chối. Rồi chờ quota đếm xong (used pods = 2, tối đa 90 giây; lệch, vd. người học đã apply
+# bản sửa quota thật, thì dừng và chỉ cách dựng lại: xoá namespace ckad-adm rồi begin lại). Không đụng ServiceAccount, Role,
 # deploy/hello hay object của d01–d09. Nạp bởi `lab` trên Mac (bash 3.2, set -e).
 cp="$LAB_CP"
 for w in cka-w1 cka-w2; do
@@ -29,7 +30,7 @@ rm -f /tmp/d10-*.yaml
 # Quota mới tạo chưa có status: Pod tạo lúc đó bị từ chối với "status unknown for quota". Chờ controller đếm xong.
 end=$((SECONDS + 90))
 until [ "$(kubectl --request-timeout=15s -n ckad-adm get resourcequota adm-quota -o jsonpath="{.status.used.pods}/{.status.hard.pods}" 2>/dev/null)" = 2/2 ]; do
-  [ "$SECONDS" -lt "$end" ] || { echo "d10: quota adm-quota chưa đếm đủ 2/2 Pod sau 90 giây ($(kubectl --request-timeout=15s -n ckad-adm get resourcequota adm-quota -o jsonpath="{.status.used.pods}/{.status.hard.pods}" 2>&1))" >&2; exit 1; }
+  [ "$SECONDS" -lt "$end" ] || { echo "d10: quota adm-quota chưa là 2/2 Pod sau 90 giây (đang $(kubectl --request-timeout=15s -n ckad-adm get resourcequota adm-quota -o jsonpath="{.status.used.pods}/{.status.hard.pods}" 2>&1)). Đã apply bản sửa quota thật hay xoá Pod busy-*: k delete ns ckad-adm, chờ lệnh đó xong (namespace còn Terminating thì begin lỗi \"being terminated\"), rồi begin lại." >&2; exit 1; }
   sleep 2
 done'
 vm "$cp" "$(cat "$SESSION_DIR/../../common/vm-create-keep.sh")
