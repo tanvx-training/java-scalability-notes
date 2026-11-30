@@ -1,5 +1,4 @@
-// Chặng d4 — Môi trường, cấu hình và bảo mật. d09–d11 đầy đủ, d12 khung.
-import { skeleton } from "./skeleton.js";
+// Chặng d4 — Môi trường, cấu hình và bảo mật. d09–d12 đầy đủ.
 
 export const sessions = [
   // ───────────────────────────── d09 ─────────────────────────────
@@ -1240,7 +1239,7 @@ rm drill-lr.yaml
 ./labs/lab verify ckad d11
 \`\`\`
 
-Verify đọc sự thật trên cluster, chạy khoảng 6–8 giây trên cluster đã khoẻ (đo). Dòng ConfigMap so \`app-config\` với từng byte của \`app.properties\`, \`app-env\` với các cặp \`KHOÁ=giá-trị\` của \`db.env\` theo luật env-file của kubectl, \`app-flags\` đúng \`FEATURE_X=on\` và \`immutable\`; ba tệp đề phải còn nguyên (sha256), sửa tệp đề thì đỏ \`đã bị sửa\`. Dòng Secret giải base64 một lần và so với mật khẩu \`setup.sh\` đã sinh (không bao giờ in ra); mã hai lần thì đỏ với gợi ý (đo), viết bằng \`stringData\` thì đạt (đo). Dòng quota so năm giới hạn của \`cfg-quota\` và mặc định của \`cfg-limits\`, đòi \`ckad-cfg\` đúng hai Pod \`cfg-app\`, \`hungry\` và \`status.used\` khớp tổng resources của chúng (xoá \`hungry\` thì đỏ, đo). Dòng \`cfg-app\` đòi \`envFrom\` (\`prefix: DB_\`), \`valueFrom\`, mount \`/etc/app/app.properties\` bằng \`subPath\` với \`items\`, resources do LimitRange điền (annotation \`kubernetes.io/limit-ranger\`; tự khai đúng 10m/16Mi – 50m/32Mi vẫn đỏ, đo), rồi \`exec\` đọc \`env\` và sha256 của tệp. Dòng cuối chạy \`k create --dry-run=server\` trên chính \`hungry.yaml\` gốc, lấy tài nguyên sau \`requested:\` trong lời thật làm đáp án (lời đỏ không bao giờ nêu tên đó), kiểm Pod \`hungry\` 32Mi Ready, và trạng thái gốc còn khoẻ. Mọi thứ verify đọc nằm trong etcd, Pod trần, tệp ở \`~/ckad/d11\`, \`~/drills/d11\` và \`/root/.lab/ckad-d11\`, nên không mất khi VM tắt; verify chờ apiserver và Pod Ready sau khi VM bật (lần soạn này chưa đo \`down\` + \`up\` riêng cho d11, xem README của lab).
+Verify đọc sự thật trên cluster, chạy khoảng 6–8 giây trên cluster đã khoẻ (đo). Dòng ConfigMap so \`app-config\` với từng byte của \`app.properties\`, \`app-env\` với các cặp \`KHOÁ=giá-trị\` của \`db.env\` theo luật env-file của kubectl, \`app-flags\` đúng \`FEATURE_X=on\` và \`immutable\`; ba tệp đề phải còn nguyên (sha256), sửa tệp đề thì đỏ \`đã bị sửa\`. Dòng Secret giải base64 một lần và so với mật khẩu \`setup.sh\` đã sinh (không bao giờ in ra); mã hai lần thì đỏ với gợi ý (đo), viết bằng \`stringData\` thì đạt (đo). Dòng quota so năm giới hạn của \`cfg-quota\` và mặc định của \`cfg-limits\`, đòi \`ckad-cfg\` đúng hai Pod \`cfg-app\`, \`hungry\` và \`status.used\` khớp tổng resources của chúng (xoá \`hungry\` thì đỏ, đo). Dòng \`cfg-app\` đòi \`envFrom\` (\`prefix: DB_\`), \`valueFrom\`, mount \`/etc/app/app.properties\` bằng \`subPath\` với \`items\`, resources do LimitRange điền (annotation \`kubernetes.io/limit-ranger\`; tự khai đúng 10m/16Mi – 50m/32Mi vẫn đỏ, đo), rồi \`exec\` đọc \`env\` và sha256 của tệp. Dòng cuối chạy \`k create --dry-run=server\` trên chính \`hungry.yaml\` gốc, lấy tài nguyên sau \`requested:\` trong lời thật làm đáp án (lời đỏ không bao giờ nêu tên đó), kiểm Pod \`hungry\` 32Mi Ready, và trạng thái gốc còn khoẻ. Mọi thứ verify đọc nằm trong etcd, Pod trần, tệp ở \`~/ckad/d11\`, \`~/drills/d11\` và \`/root/.lab/ckad-d11\`; verify chờ apiserver và Pod Ready sau khi VM bật. Đo: VM tắt khoảng 3 giờ 40 phút rồi \`up\`, \`verify ckad d11\` đạt 5/5, xong 1 phút 37 giây sau khi \`up\` xong (gồm vòng chờ); lần \`down\` + \`up\` thứ hai (trong buổi d12) cũng 5/5.
 
 Verify không phân biệt được: bạn tạo ConfigMap, Secret bằng lệnh hay bằng YAML; Secret dùng \`data\` hay \`stringData\`; bản sửa của hungry nằm ở tệp nào (miễn \`hungry.yaml\` còn nguyên). Nó không chấm thời gian: tự bấm giờ theo \`exam.timeTargetMin\`.`,
       verifyOutput: `lab: kiểm d11
@@ -1276,17 +1275,421 @@ Verify không phân biệt được: bạn tạo ConfigMap, Secret bằng lệnh
       },
     ],
   },
-  skeleton({
-    id: "d12", stage: "st-d4", domain: "environment", competencies: ["en-crd"], requires: "d11",
-    title: "CRD và operator góc developer",
+  // ───────────────────────────── d12 ─────────────────────────────
+  {
+    id: "d12",
+    stage: "st-d4",
+    title: "Dùng CR của cert-manager và ShopFeature, đọc status và events",
+    durationMin: 70,
+    domain: "environment",
+    competencies: ["en-crd"],
+    requires: ["d11"],
+    status: "published",
+    pieces: [],
     goals: [
-      "Dò CR có sẵn bằng `api-resources` và `explain` trên cluster có cert-manager và ShopFeature.",
-      "Tạo và sửa một CR của operator đã cài (Certificate, ShopFeature).",
-      "Đọc status và events của CR để biết operator đã xử lý chưa.",
+      "Dò CR có sẵn trên cluster bằng `api-resources --api-group` và `explain`, rồi viết CR đúng spec mà không đoán `apiVersion`.",
+      "Tạo Issuer và Certificate của cert-manager, theo dõi tới Ready, đọc Secret TLS do controller sinh ra bằng openssl.",
+      "Đọc một Certificate hỏng qua `describe`, CertificateRequest và events, sửa đúng chỗ; thấy schema của CRD (default, maximum) chạy ở apiserver với ShopFeature không có controller.",
     ],
-    skills: [["k-cr-discover", "g"], ["k-cr-create-edit", "v"], ["k-cr-status-events", "g"]],
-    docs: [["CKAD Study Guide, chương 16 (CustomResourceDefinitions)", "16"]],
-    stateIn: "Đầu ra d11; trạng thái gốc có cert-manager và CRD ShopFeature từ s39.",
-    stateOut: "Bạn tạo và sửa CR của hai operator có sẵn mà không cần tra.",
-  }),
+    skills: [
+      { skill: "k-cr-discover", level: "Gõ được không tra" },
+      { skill: "k-cr-create-edit", level: "Viết được không tra" },
+      { skill: "k-cr-status-events", level: "Gõ được không tra" },
+    ],
+    uses: [],
+    foundation: null,
+    mindset: `CKA s39 đã viết CRD ShopFeature (\`shopfeatures.shop.example.com\`: schema, \`default\`, \`minimum\`/\`maximum\`) và cài cert-manager bằng Helm; cả hai nằm sẵn trong trạng thái gốc của cluster. Buổi này không viết CRD, không cài operator. Nó đứng ở chỗ của developer trong đề CKAD: cluster đã có CR, bạn phải tìm ra chúng, viết đúng spec, và đọc được câu trả lời của controller.
+
+**CR là đơn đặt hàng, controller là người xử lý.** Một Certificate chỉ là vài dòng YAML lưu trong etcd: "tôi muốn một cert cho \`web.ckad.local\`, 720 giờ, khoá ECDSA 256, ký bởi Issuer \`ckad-selfsigned\`". Không có gì trong apiserver biết sinh khoá hay ký cert. Controller của cert-manager (Pod trong namespace \`cert-manager\`) watch các Certificate, tạo CertificateRequest, ký, rồi ghi Secret \`ckad-web-tls\`. Đo trên lab: Certificate \`ckad-web\` tạo lúc 13:34:07 thì cũng Ready lúc 13:34:07, Secret có \`tls.crt\` với SAN \`DNS:web.ckad.local\` và khoá \`id-ecPublicKey\`, 256 bit. Bỏ controller đi thì CR vẫn được nhận, chỉ là không ai làm gì với nó.
+
+**ShopFeature là đơn đặt hàng không có người xử lý.** s39 chỉ viết CRD, không viết controller. Bạn tạo ShopFeature \`dark-mode\` thì apiserver lưu nó, \`k get sf\` in đủ cột Enabled/Rollout (do \`additionalPrinterColumns\` của CRD), nhưng \`status\` trống và \`describe\` ghi \`Events: <none>\` (đo). Nó giống một \`@ConfigurationProperties\` không bean nào đọc: dữ liệu đúng kiểu, được kiểm, nhưng không gây ra hành vi nào. Đề CKAD hay có CR kiểu này: việc của bạn chỉ là tạo đúng object.
+
+**\`status\` và \`conditions\` là kênh trả lời của controller, giống một \`Future\`.** Bạn ghi \`spec\` (yêu cầu), controller ghi \`status\` (kết quả). Condition \`Ready\` của Certificate là \`isDone()\` cộng lý do: \`True\` là xong, \`False\` kèm \`reason\` và \`message\` là chưa xong và vì sao. Events là log của controller gắn vào object. Muốn biết operator đã xử lý CR chưa, đọc ba chỗ theo thứ tự: \`k describe <cr>\` (Status, Events), các object con nó tạo (ở đây CertificateRequest), rồi events của object con.
+
+**Đọc một Certificate hỏng.** \`setup.sh\` tạo \`ckad-api\` với \`issuerRef.name: ckad-selfsign\` (thiếu \`ed\`). Đo: Certificate có \`Ready=False\` sau khoảng 1 giây và đứng yên ở đó (theo dõi 4 phút không đổi), message \`Issuing certificate as Secret does not exist\`. Lỗi thật không nằm ở Certificate mà ở object con: CertificateRequest \`ckad-api-1\` có \`READY False\`, cột STATUS \`Referenced "Issuer" not found: issuer.cert-manager.io "ckad-selfsign" not found\`, và năm event \`IssuerNotFound\`. Condition \`Ready\` của CertificateRequest có reason riêng (\`Pending\`), khác reason của Certificate: đề hỏi object nào thì đọc đúng object đó. Sửa \`issuerRef.name\` thì cert-manager tạo lại CertificateRequest và Certificate Ready trong khoảng 1 giây (đo: patch lúc 13:34:08, Ready lúc 13:34:08). Một chi tiết đo được: xoá \`ckad-api\` mà để Secret \`ckad-api-tls\` cũ lại rồi tạo lại bản hỏng, reason đổi thành \`IncorrectIssuer\` (Secret cũ do Issuer khác ký). Reason phụ thuộc trạng thái, nên \`setup.sh\` dọn Secret sót trước khi tạo \`ckad-api\` và ghi đúng reason nó thấy lúc đó; verify so với giá trị ghi lại này, không so với một chuỗi đoán trước.
+
+**Schema của CRD chạy ở apiserver, trước mọi controller.** \`default\` và \`maximum\` trong \`openAPIV3Schema\` không cần controller nào: apiserver điền default khi lưu và từ chối giá trị ngoài khoảng trước khi lưu. Đo: \`beta-cart\` không khai \`rolloutPercent\` thì đọc lại thấy \`{"enabled":false,"rolloutPercent":0}\`; \`rolloutPercent: 150\` bị từ chối ngay: \`spec.rolloutPercent in body should be less than or equal to 100\`; thiếu \`enabled\` thì \`spec.enabled: Required value\`. Giống Bean Validation (\`@Max(100)\`) chạy trước khi object tới service. Có một cái bẫy: \`k explain shopfeature.spec.rolloutPercent\` chỉ in description và kiểu, **không** in \`default\` hay \`maximum\` (đo). Muốn biết giới hạn, đọc lời từ chối hay đọc CRD: \`k get crd shopfeatures.shop.example.com -o jsonpath='{.spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.rolloutPercent}'\`.
+
+**Dò trước, đừng đoán.** \`apiVersion\` của CR là \`<group>/<version>\` do CRD định nghĩa (\`cert-manager.io/v1\`, \`shop.example.com/v1\`), còn \`apiextensions.k8s.io/v1\` là apiVersion của chính CRD. \`k api-resources --api-group=cert-manager.io\` cho tên, shortName (\`cert\`, \`cr\`, \`iss\`, \`ciss\`), APIVERSION, NAMESPACED một lượt; \`k explain certificate.spec\` cho tên trường và trường bắt buộc (\`issuerRef\`, \`secretName\`). Issuer có namespace, ClusterIssuer thì không: đề nói "Issuer trong namespace X" thì ClusterIssuer là sai đề, dù cert vẫn ra.`,
+    refs: [
+      { label: "CKAD Study Guide, chương 16 (CustomResourceDefinitions)", href: "#/docs/ckadbook-16" },
+      { label: "Bài lộ trình CKAD: CRD và Operators (mức nhận biết)", href: "#/roadmap/ckad/w7-6" },
+      { label: "CKA s39: CRD ShopFeature và cert-manager (buổi viết CRD và cài operator)", href: "#/practice/cka/s39" },
+      { label: "kubernetes.io: Custom Resources", href: "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/" },
+      { label: "kubernetes.io: Extend the Kubernetes API with CustomResourceDefinitions (validation, defaulting)", href: "https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/" },
+      { label: "cert-manager: Certificate resource", href: "https://cert-manager.io/docs/usage/certificate/" },
+      { label: "cert-manager: SelfSigned issuer", href: "https://cert-manager.io/docs/configuration/selfsigned/" },
+    ],
+    stateIn: "Đầu ra d11 (`./labs/lab verify ckad d11` đạt 5/5); trạng thái gốc có cert-manager v1.21.3 (controller trên cka-cp) và CRD ShopFeature từ CKA s39, Issuer `shop/selfsigned` của s39 (đừng đụng). Lab chưa ở đó thì chạy trên Mac `./labs/lab restore ckad d11`. Rồi `./labs/lab begin ckad d12`: kiểm đầu vào bằng verify của d11, chờ cert-manager nếu VM vừa bật (tối đa 240 giây), tạo `~/ckad/d12` và `~/drills/d12`, xoá `~/drills/d12/answers.env` của lần trước, chép `~/ckad/d12/ckad-api-cert.yaml` (bản setup đã tạo). Certificate `ckad-api` (issuerRef hỏng) được tạo nếu chưa có, đã có thì giữ nguyên bản bạn đã sửa; lúc tạo, `setup.sh` chờ tới khi nó có `Ready=False` kèm reason và ghi reason đó vào `/root/.lab/ckad-d12/reason` (root 0600) để verify so. Muốn làm lại tình huống hỏng: `k -n ckad delete certificate ckad-api` rồi `begin` lại. Không có Pod hay image mới. Đo `free -m` lúc bắt đầu: cka-w2 480 MiB available, trên ngưỡng 300 MiB, nên không thu nhỏ gì.",
+    stateOut: "Trong `ckad`: Issuer `ckad-selfsigned` (selfSigned); Certificate `ckad-web` (Secret `ckad-web-tls`, `web.ckad.local`, 720h/240h, ECDSA 256) và `ckad-api` (issuerRef đã sửa, Secret `ckad-api-tls`), cả hai Ready; ShopFeature `dark-mode` (true, 25, web) và `beta-cart` (false, rolloutPercent 0 do schema điền). `~/drills/d12/answers.env` có `CERT_REASON`, `CERT_RENEWAL`, `SF_MAX`; bản nháp ở `~/ckad/d12/`. Không thêm Pod nào vào `ckad` (cert-manager cấp cert tự ký không tạo Pod): `./labs/lab verify ckad d09`, `d10`, `d11` vẫn 5/5.",
+    tasks: [
+      {
+        id: "t1",
+        text: "Trên Mac: `./labs/lab begin ckad d12`. Trên cka-cp: `k api-resources --api-group=cert-manager.io`, `k api-resources --api-group=shop.example.com`, `k explain certificate.spec`, `k explain certificate.spec.privateKey`, `k -n ckad get certificate`. Bước dò này không chấm.",
+      },
+      {
+        id: "t2",
+        text: "Trong `ckad`, tạo Issuer `ckad-selfsigned` loại `selfSigned: {}`. Rồi Certificate `ckad-web`: `secretName: ckad-web-tls`, `dnsNames: [web.ckad.local]`, `duration: 720h`, `renewBefore: 240h`, khoá ECDSA 256, ký bởi Issuer đó (kind Issuer, không phải ClusterIssuer). Theo dõi `k -n ckad get certificate -w` tới Ready, rồi đọc `tls.crt` trong Secret bằng openssl: SAN và ngày hết hạn.",
+      },
+      {
+        id: "t3",
+        text: "**Tình huống hỏng.** Certificate `ckad-api` trong `ckad` không bao giờ Ready. Đọc `k -n ckad describe certificate ckad-api`, `k -n ckad get certificaterequest`, events của cả hai. Ghi `reason` của condition `Ready` **trên Certificate `ckad-api`** (lúc nó còn hỏng) vào `~/drills/d12/answers.env` dạng `CERT_REASON=<reason>`. Rồi sửa đúng `issuerRef` của chính object đó (giữ tên, `secretName`, `dnsNames`) và chờ Ready.",
+      },
+      {
+        id: "t4",
+        text: "Ghi thời điểm cert-manager sẽ gia hạn `ckad-web` (`status.renewalTime`, nguyên dạng như trong status) vào `answers.env` dạng `CERT_RENEWAL=<thời điểm>`. Kiểm bằng tay: nó cách `notBefore` bao lâu, và vì sao.",
+      },
+      {
+        id: "t5",
+        text: "`k explain shopfeature.spec`, rồi trong `ckad` tạo hai ShopFeature: `dark-mode` với `enabled: true`, `rolloutPercent: 25`, `owner: web`; `beta-cart` với `enabled: false` và **không** khai `rolloutPercent`. Đọc lại `beta-cart`. Thử `dark-mode` với `rolloutPercent: 150` (dùng `--dry-run=server`), ghi giá trị lớn nhất schema cho phép vào `answers.env` dạng `SF_MAX=<số>`. Xem `status` và events của một ShopFeature.",
+      },
+      { id: "t6", text: "Trên Mac: `./labs/lab verify ckad d12` phải đạt 5/5." },
+    ],
+    hints: [
+      "Không nhớ apiVersion: `k api-resources --api-group=cert-manager.io` có cột APIVERSION. Không nhớ trường: `k explain certificate.spec.privateKey` (có enum `RSA, ECDSA, Ed25519`), `k explain certificate.spec.issuerRef`.",
+      "Issuer tự ký là ba dòng spec: `spec: {selfSigned: {}}`. `issuerRef` của Certificate cần `name` và `kind: Issuer` (bỏ `kind` thì mặc định cũng là Issuer).",
+      "`duration` và `renewBefore` là chuỗi thời lượng kiểu Go: `720h`, `240h` (không có đơn vị ngày `d`). `k get certificate -w` thoát bằng Ctrl-C khi cột READY thành True.",
+      "Đọc cert trong Secret: `k -n ckad get secret ckad-web-tls -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -ext subjectAltName -dates`. Dấu chấm trong tên key phải thoát bằng `\\.` trong jsonpath.",
+      "Certificate hỏng: cột STATUS của `k get certificaterequest -o wide` (hay `describe certificaterequest`) nói thẳng lỗi. `CERT_REASON` là reason của Certificate, không phải của CertificateRequest; đọc nó trước khi sửa, vì sửa xong reason thành `Ready`.",
+      "Sửa nhanh một trường: `k -n ckad patch certificate ckad-api --type merge -p '{\"spec\":{\"issuerRef\":{\"name\":\"...\"}}}'` hay `k -n ckad edit certificate ckad-api`. Đừng xoá rồi tạo bản tên khác: đề đòi sửa đúng object.",
+      "`k explain` không in `maximum` hay `default` của schema. Thử giá trị sai với `k apply --dry-run=server -f -` và đọc lời từ chối, hoặc đọc CRD bằng `k get crd … -o jsonpath`.",
+    ],
+    solution: `Output là của máy soạn bài (2026-11-30, Kubernetes 1.37.2, cert-manager v1.21.3, sau \`begin ckad d12\`); giờ, tên Secret tạm và thời điểm của bạn sẽ khác. Mọi lệnh chạy trên cka-cp với \`alias k=kubectl\`, trong \`~/ckad/d12\`.
+
+**1. Dò CR (khoảng 2 phút)**
+
+\`\`\`bash
+cd ~/ckad/d12
+k api-resources --api-group=cert-manager.io
+# NAME                  SHORTNAMES   APIVERSION           NAMESPACED   KIND
+# certificaterequests   cr,crs       cert-manager.io/v1   true         CertificateRequest
+# certificates          cert,certs   cert-manager.io/v1   true         Certificate
+# clusterissuers        ciss         cert-manager.io/v1   false        ClusterIssuer
+# issuers               iss          cert-manager.io/v1   true         Issuer
+k explain certificate.spec.privateKey | sed -n '/^FIELDS:/,$p' | grep -E '^  [a-zA-Z]'
+#   algorithm	<string>
+#   enum: RSA, ECDSA, Ed25519
+#   encoding	<string>
+#   enum: PKCS1, PKCS8
+#   rotationPolicy	<string>
+#   enum: Never, Always
+#   size	<integer>
+\`\`\`
+
+\`k explain certificate.spec\` (bản đầy đủ) đánh dấu \`issuerRef <Object> -required-\` và \`secretName <string> -required-\`.
+
+**2. Issuer và Certificate ckad-web (khoảng 5 phút)**
+
+\`~/ckad/d12/issuer.yaml\`:
+
+\`\`\`yaml
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ckad-selfsigned
+  namespace: ckad
+spec:
+  selfSigned: {}
+\`\`\`
+
+\`~/ckad/d12/ckad-web.yaml\`:
+
+\`\`\`yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ckad-web
+  namespace: ckad
+spec:
+  secretName: ckad-web-tls
+  dnsNames:
+  - web.ckad.local
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: ckad-selfsigned
+    kind: Issuer
+\`\`\`
+
+\`\`\`bash
+k apply -f issuer.yaml
+# issuer.cert-manager.io/ckad-selfsigned created
+k apply -f ckad-web.yaml
+# certificate.cert-manager.io/ckad-web created
+k -n ckad wait --for=condition=Ready certificate/ckad-web --timeout=90s
+# certificate.cert-manager.io/ckad-web condition met
+k -n ckad get certificate ckad-web
+# NAME       READY   SECRET         AGE
+# ckad-web   True    ckad-web-tls   1s
+k -n ckad get secret ckad-web-tls -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -ext subjectAltName -dates
+# X509v3 Subject Alternative Name: critical
+#     DNS:web.ckad.local
+# notBefore=Nov 30 13:34:07 2026 GMT
+# notAfter=Dec 30 13:34:07 2026 GMT
+\`\`\`
+
+Secret \`ckad-web-tls\` kiểu \`kubernetes.io/tls\` có ba key (\`ca.crt\`, \`tls.crt\`, \`tls.key\`); \`openssl x509 -noout -text\` thấy \`Public Key Algorithm: id-ecPublicKey\`, \`Public-Key: (256 bit)\`, \`NIST CURVE: P-256\`. Subject trống là bình thường: cert chỉ có SAN (trình duyệt và client hiện đại chỉ xét SAN).
+
+**3. ckad-api hỏng (khoảng 5 phút)**
+
+\`\`\`bash
+k -n ckad describe certificate ckad-api | sed -n '/^Status:/,$p'
+# Status:
+#   Conditions:
+#     Last Transition Time:        2026-11-30T13:33:25Z
+#     Message:                     Issuing certificate as Secret does not exist
+#     Observed Generation:         1
+#     Reason:                      DoesNotExist
+#     Status:                      False
+#     Type:                        Ready
+#     Last Transition Time:        2026-11-30T13:33:25Z
+#     Message:                     Issuing certificate as Secret does not exist
+#     Observed Generation:         1
+#     Reason:                      DoesNotExist
+#     Status:                      True
+#     Type:                        Issuing
+#   Next Private Key Secret Name:  ckad-api-l27r2
+# Events:
+#   Type    Reason     Age   From                                       Message
+#   ----    ------     ----  ----                                       -------
+#   Normal  Issuing    6s    cert-manager-certificates-trigger          Issuing certificate as Secret does not exist
+#   Normal  Generated  6s    cert-manager-certificates-key-manager      Stored new private key in temporary Secret resource "ckad-api-l27r2"
+#   Normal  Requested  5s    cert-manager-certificates-request-manager  Created new CertificateRequest resource "ckad-api-1"
+k -n ckad get certificaterequest -o wide
+# NAME         APPROVED   DENIED   READY   ISSUER          REQUESTER                                         STATUS                                                                            AGE
+# ckad-api-1   True                False   ckad-selfsign   system:serviceaccount:cert-manager:cert-manager   Referenced "Issuer" not found: issuer.cert-manager.io "ckad-selfsign" not found   5s
+k -n ckad get events --field-selector involvedObject.kind=CertificateRequest | grep IssuerNotFound | head -n 2
+# 5s          Normal   IssuerNotFound       certificaterequest/ckad-api-1   Referenced "Issuer" not found: issuer.cert-manager.io "ckad-selfsign" not found
+# 5s          Normal   IssuerNotFound       certificaterequest/ckad-api-1   Referenced "Issuer" not found: issuer.cert-manager.io "ckad-selfsign" not found
+echo CERT_REASON=DoesNotExist > ~/drills/d12/answers.env
+k -n ckad patch certificate ckad-api --type merge -p '{"spec":{"issuerRef":{"name":"ckad-selfsigned"}}}'
+# certificate.cert-manager.io/ckad-api patched
+k -n ckad wait --for=condition=Ready certificate/ckad-api --timeout=90s
+# certificate.cert-manager.io/ckad-api condition met
+k -n ckad get certificate
+# NAME       READY   SECRET         AGE
+# ckad-api   True    ckad-api-tls   44s
+# ckad-web   True    ckad-web-tls   2s
+\`\`\`
+
+Certificate nói "chưa có Secret nên đang cấp" (\`DoesNotExist\`, đúng giá trị \`setup.sh\` đã ghi ở lần soạn này); CertificateRequest mới nói vì sao cấp không xong: Issuer \`ckad-selfsign\` không có. Năm event \`IssuerNotFound\` đến từ năm bộ ký (acme, ca, selfsigned, vault, venafi), mỗi bộ tự xem CertificateRequest có phải việc của mình không. Lúc bạn đọc, reason trên cluster của bạn mới là đáp án: verify so với giá trị \`setup.sh\` thấy, không so với chữ trên trang này.
+
+**4. CERT_RENEWAL (khoảng 1 phút)**
+
+\`\`\`bash
+k -n ckad get certificate ckad-web -o jsonpath='{.status.notBefore} {.status.notAfter} {.status.renewalTime}'; echo
+# 2026-11-30T13:34:07Z 2026-12-30T13:34:07Z 2026-12-20T13:34:07Z
+echo CERT_RENEWAL=2026-12-20T13:34:07Z >> ~/drills/d12/answers.env
+\`\`\`
+
+\`renewalTime\` = \`notAfter\` − \`renewBefore\` = 13:34:07 ngày 30/12 trừ 240 giờ (10 ngày), tức 480 giờ sau \`notBefore\`. Cert cấp lại (đổi spec như \`issuerRef\`, xoá Secret) thì cả ba mốc đổi: đọc lại rồi mới ghi.
+
+**5. ShopFeature (khoảng 4 phút)**
+
+\`\`\`bash
+k explain shopfeature.spec | sed -n '/^FIELDS:/,$p' | grep -E '^  [a-zA-Z]'
+#   enabled	<boolean> -required-
+#   owner	<string>
+#   rolloutPercent	<integer>
+\`\`\`
+
+\`~/ckad/d12/shopfeatures.yaml\`:
+
+\`\`\`yaml
+apiVersion: shop.example.com/v1
+kind: ShopFeature
+metadata:
+  name: dark-mode
+  namespace: ckad
+spec:
+  enabled: true
+  rolloutPercent: 25
+  owner: web
+---
+apiVersion: shop.example.com/v1
+kind: ShopFeature
+metadata:
+  name: beta-cart
+  namespace: ckad
+spec:
+  enabled: false
+\`\`\`
+
+\`\`\`bash
+k apply -f shopfeatures.yaml
+# shopfeature.shop.example.com/dark-mode created
+# shopfeature.shop.example.com/beta-cart created
+k -n ckad get shopfeature
+# NAME        ENABLED   ROLLOUT   AGE
+# beta-cart   false     0         0s
+# dark-mode   true      25        0s
+k -n ckad get shopfeature beta-cart -o jsonpath='{.spec}'; echo
+# {"enabled":false,"rolloutPercent":0}
+sed 's/rolloutPercent: 25/rolloutPercent: 150/' shopfeatures.yaml | k apply --dry-run=server -f -
+# shopfeature.shop.example.com/beta-cart unchanged (server dry run)
+# The ShopFeature "dark-mode" is invalid: spec.rolloutPercent: Invalid value: 150: spec.rolloutPercent in body should be less than or equal to 100
+echo SF_MAX=100 >> ~/drills/d12/answers.env
+k -n ckad describe shopfeature dark-mode | tail -n 5
+# Spec:
+#   Enabled:          true
+#   Owner:            web
+#   Rollout Percent:  25
+# Events:             <none>
+\`\`\`
+
+\`rolloutPercent: 0\` của \`beta-cart\` do apiserver điền từ \`default\` của schema lúc lưu. Không có \`Status:\`, không có event: không controller nào đọc ShopFeature. \`cat ~/drills/d12/answers.env\` lúc này có ba dòng \`CERT_REASON\`, \`CERT_RENEWAL\`, \`SF_MAX\`.
+
+Lời giải tự động: \`labs/ckad/sessions/d12/apply.sh\` (chạy \`setup.sh\` rồi \`files/solve.sh\`). Bản tự động lưu reason vào \`~/ckad/d12/cert-reason.txt\` lúc \`ckad-api\` còn hỏng để chạy lại được sau khi đã sửa, thử lại \`apply\` khi webhook của cert-manager chưa nhận (ngay sau khi VM bật), chờ \`ckad-web\` cấp xong rồi mới đọc \`renewalTime\`, và đọc \`SF_MAX\` từ lời từ chối của \`--dry-run=server\`.`,
+    exam: {
+      patterns: [
+        "\"Cluster có CRD của operator X; liệt kê kind và shortName của nhóm G\" — `k api-resources --api-group=G`; `k get crd | grep G`.",
+        "\"Tạo CR loại K trong N với các trường …\" — lấy `apiVersion` từ `api-resources`, tên trường từ `k explain k.spec` (đi sâu: `k explain k.spec.<trường>`), viết YAML, `k apply -f`.",
+        "\"Tạo Issuer tự ký và Certificate C (secret S, dnsNames D, duration, khoá ECDSA) trong N\" — `spec.selfSigned: {}`; Certificate `secretName`, `dnsNames`, `duration`, `privateKey.algorithm`, `issuerRef {name, kind: Issuer}`; `k -n N wait --for=condition=Ready certificate/C`.",
+        "\"CR C không bao giờ Ready; tìm lý do, ghi vào T, sửa\" — `k describe` (Status.Conditions, Events), object con (CertificateRequest với `-o wide`), events của object con; sửa đúng trường trên chính object.",
+        "\"Ghi giá trị status.X của CR vào T\" — `k get <cr> C -o jsonpath='{.status.X}'`, chép nguyên dạng.",
+        "\"Tạo CR với trường F bỏ trống / giá trị ngoài khoảng; ghi giá trị mặc định / lớn nhất\" — đọc lại object (default do apiserver điền), `--dry-run=server` với giá trị sai để đọc lời từ chối; `explain` không in default hay maximum.",
+      ],
+      timeTargetMin: 6,
+      drills: [
+        {
+          text: "Trong 4 phút, namespace mới `ckad-drill12`: Issuer tự ký `d` và Certificate `quick` (Secret `quick-tls`, `quick.local`, `duration: 24h`, `renewBefore: 8h`). Chờ Ready, in `revision`, `notAfter`, `renewalTime`. Xoá Secret `quick-tls`, đoán trước chuyện gì xảy ra, rồi kiểm. Xoá namespace.",
+          timeLimitMin: 4,
+          solution: `\`\`\`bash
+k create ns ckad-drill12
+cat > drill-quick.yaml <<'YAML'
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: d
+  namespace: ckad-drill12
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: quick
+  namespace: ckad-drill12
+spec:
+  secretName: quick-tls
+  dnsNames: [quick.local]
+  duration: 24h
+  renewBefore: 8h
+  issuerRef: {name: d, kind: Issuer}
+YAML
+k apply -f drill-quick.yaml
+k -n ckad-drill12 wait --for=condition=Ready certificate/quick
+k -n ckad-drill12 get certificate quick -o jsonpath='{.status.revision} {.status.notAfter} {.status.renewalTime}{"\\n"}'
+# 1 2026-12-01T13:37:48Z 2026-12-01T05:37:48Z
+k -n ckad-drill12 delete secret quick-tls
+t=$SECONDS; until k -n ckad-drill12 get secret quick-tls >/dev/null 2>&1 || [ $((SECONDS-t)) -ge 60 ]; do sleep 1; done
+echo "Secret có lại sau $((SECONDS-t))s"
+# Secret có lại sau 1s
+k -n ckad-drill12 wait --for=condition=Ready certificate/quick
+k -n ckad-drill12 get certificate quick -o jsonpath='{.status.revision} {.status.notAfter} {.status.renewalTime}{"\\n"}'
+# 2 2026-12-01T13:37:48Z 2026-12-01T05:37:48Z
+k -n ckad-drill12 get events --field-selector involvedObject.name=quick --sort-by=.lastTimestamp | tail -n 4
+# 1s          Normal   Requested   certificate/quick   Created new CertificateRequest resource "quick-1"
+# 1s          Normal   Issuing     certificate/quick   The certificate has been successfully issued
+# 1s          Normal   Generated   certificate/quick   Stored new private key in temporary Secret resource "quick-k74wm"
+# 1s          Normal   Requested   certificate/quick   Created new CertificateRequest resource "quick-2"
+k delete ns ckad-drill12
+rm drill-quick.yaml
+\`\`\`
+Đo trên cka-cp với đúng các lệnh này: Secret mất thì controller thấy "trạng thái thật khác spec" và cấp lại trong khoảng 1 giây (\`revision\` 1 → 2, CertificateRequest \`quick-2\`, khoá mới); \`notAfter\` trùng giây vì hai lần cấp cùng một giây. Đó là vòng reconcile: bạn không ra lệnh "cấp lại", bạn chỉ làm lệch trạng thái. \`renewalTime\` = \`notAfter\` − 8h. Lab không chấm drill này.`,
+        },
+        {
+          text: "Trong 4 phút: tìm kind và shortName của nhóm `shop.example.com`. Namespace mới `ckad-drill12b`: tạo ShopFeature `promo` với `owner: growth`, `rolloutPercent: -5` (thiếu `enabled`) và đọc lời từ chối; sửa thành `enabled: true` bỏ `rolloutPercent`, tạo lại, đọc `spec` và `status`. Xoá namespace.",
+          timeLimitMin: 4,
+          solution: `\`\`\`bash
+k api-resources --api-group=shop.example.com
+# NAME           SHORTNAMES   APIVERSION            NAMESPACED   KIND
+# shopfeatures   sf           shop.example.com/v1   true         ShopFeature
+k create ns ckad-drill12b
+cat > drill-sf.yaml <<'YAML'
+apiVersion: shop.example.com/v1
+kind: ShopFeature
+metadata:
+  name: promo
+  namespace: ckad-drill12b
+spec:
+  owner: growth
+  rolloutPercent: -5
+YAML
+k apply -f drill-sf.yaml
+# The ShopFeature "promo" is invalid:
+# * spec.rolloutPercent: Invalid value: -5: spec.rolloutPercent in body should be greater than or equal to 0
+# * spec.enabled: Required value
+sed -i 's/rolloutPercent: -5/enabled: true/' drill-sf.yaml
+k apply -f drill-sf.yaml
+# shopfeature.shop.example.com/promo created
+k -n ckad-drill12b get sf
+# NAME    ENABLED   ROLLOUT   AGE
+# promo   true      0         0s
+k -n ckad-drill12b get sf promo -o jsonpath='{.spec}{" status="}{.status}{"\\n"}'
+# {"enabled":true,"owner":"growth","rolloutPercent":0} status=
+k -n ckad-drill12b describe sf promo | tail -n 3
+#   Owner:            growth
+#   Rollout Percent:  0
+# Events:             <none>
+k delete ns ckad-drill12b
+rm drill-sf.yaml
+\`\`\`
+Đo trên cka-cp với đúng các lệnh này: apiserver gom mọi lỗi schema vào một lời (\`minimum\` và \`required\` cùng lúc) và không lưu gì; bản sửa được điền \`rolloutPercent: 0\` từ \`default\`; \`status\` rỗng và không event vì không có controller. Tất cả xảy ra trước khi có bất kỳ controller nào, nên CR của operator chưa cài cũng bị kiểm y như vậy. Lab không chấm drill này.`,
+        },
+      ],
+    },
+    tips: [
+      "`k get <cr> -A` khi \"không thấy\" CR: CRD là cluster-scoped nhưng CR thường có namespace.",
+      "`k describe` một CR luôn kết thúc bằng Events; với operator, đọc cả object con nó tạo (`k get certificaterequest -o wide` có cột STATUS nói thẳng lỗi).",
+      "`k -n N wait --for=condition=Ready certificate/C --timeout=90s` thay cho `get -w` khi viết script hay cần biết chắc đã xong.",
+      "Đề hỏi giá trị trong status (`renewalTime`, `revision`, reason): `-o jsonpath='{.status…}'` rồi chép nguyên dạng, đừng gõ lại tay.",
+      "ShortName tiết kiệm thời gian thi: `cert`, `cr`, `iss`, `ciss`, `sf` (đều đọc được ở cột SHORTNAMES của `api-resources`).",
+    ],
+    outcome: {
+      md: `Trong \`ckad\` có Issuer \`ckad-selfsigned\`, hai Certificate Ready, hai ShopFeature; \`answers.env\` có ba đáp án. Trên Mac:
+
+\`\`\`bash
+./labs/lab verify ckad d12
+\`\`\`
+
+Verify đọc sự thật trên cluster, chạy khoảng 3 giây trên cluster đã khoẻ (đo). Dòng Issuer đòi đúng Issuer \`ckad-selfsigned\` trong \`ckad\` với \`selfSigned\` và Ready; ClusterIssuer cùng tên thì đỏ có gợi ý (đo). Dòng \`ckad-web\` so spec (issuerRef kind Issuer, Secret, \`dnsNames\`, 720h/240h, ECDSA 256), đòi Ready, rồi đọc \`tls.crt\` trong \`ckad-web-tls\` bằng openssl: SAN \`web.ckad.local\`, khoá EC 256 bit, hạn đúng 720 giờ. Dòng \`ckad-api\` đòi issuerRef đã sửa trên chính object \`setup.sh\` tạo (xoá rồi tạo bản tên khác thì đỏ, đo), Ready, Secret có SAN \`api.ckad.local\`, và \`CERT_REASON\` khớp reason \`setup.sh\` đã ghi lúc nó hỏng. Dòng \`CERT_RENEWAL\` so với \`status.renewalTime\` hiện tại của \`ckad-web\` (cert cấp lại thì phải đọc lại). Dòng cuối đọc \`default\` và \`maximum\` của \`rolloutPercent\` từ chính CRD, so \`beta-cart\` và \`SF_MAX\`, kiểm \`dark-mode\`, và trạng thái gốc còn khoẻ. Lời đỏ không bao giờ in reason đã ghi, \`renewalTime\` của cluster, \`maximum\` hay \`default\` của schema. Mọi thứ verify đọc nằm trong etcd và \`/root/.lab/ckad-d12\`; sau \`down\` + \`up\` verify chờ apiserver, cert-manager và các Certificate Ready rồi mới chấm. DOWNUP_PLACEHOLDER
+
+Verify không phân biệt được: bạn sửa \`ckad-api\` bằng \`patch\`, \`edit\` hay \`apply\`; \`beta-cart\` để trống \`rolloutPercent\` hay tự khai đúng bằng default (chỉ chấm giá trị); Certificate có thêm \`privateKey.rotationPolicy: Always\` (vẫn 5/5, đo). Nó không chấm thời gian: tự bấm giờ theo \`exam.timeTargetMin\`.`,
+      verifyOutput: `lab: kiểm d12
+  (chờ apiserver, shop, cert-manager và Certificate của ckad, nếu đang khởi động: tối đa ~13 phút)
+  ✓ Issuer ckad-selfsigned (selfSigned) trong ckad, Ready
+  ✓ Certificate ckad-web: Issuer ckad-selfsigned, 720h/240h, ECDSA 256, Ready; Secret ckad-web-tls có SAN web.ckad.local
+  ✓ Certificate ckad-api: issuerRef đã sửa, Ready; CERT_REASON khớp reason lúc hỏng
+  ✓ CERT_RENEWAL khớp status.renewalTime của ckad-web
+  ✓ ShopFeature dark-mode, beta-cart (default của schema); SF_MAX khớp schema; gốc còn khoẻ
+  → 5/5 đạt`,
+      projectDelta: "Namespace `ckad` có cert TLS do operator cấp và tự gia hạn (Issuer tự ký, hai Certificate, Secret `kubernetes.io/tls`), và cờ tính năng dạng ShopFeature được apiserver kiểm schema. Bạn dò, viết và sửa CR của operator có sẵn, đọc status, CertificateRequest và events để biết operator đã làm gì. Buổi d13 chuyển sang Service, Ingress và NetworkPolicy nhiều namespace.",
+    },
+    review: [
+      {
+        q: "Bạn tạo một ShopFeature với `rolloutPercent: 150`. Ai từ chối nó, và vì sao không cần controller?",
+        a: "apiserver, theo `maximum: 100` trong `openAPIV3Schema` của CRD: `spec.rolloutPercent in body should be less than or equal to 100` (đo). Kiểm schema và điền `default` chạy lúc apiserver nhận và lưu object, trước mọi controller, giống Bean Validation chạy trước service. ShopFeature không có controller nào mà vẫn bị kiểm.",
+      },
+      {
+        q: "Certificate `ckad-api` đứng ở `Ready=False` mãi. `describe certificate` chỉ nói `Issuing certificate as Secret does not exist`. Bạn tìm lỗi thật ở đâu?",
+        a: "Ở object con: `k get certificaterequest -o wide` (cột STATUS) hay `describe certificaterequest` và events của nó: `Referenced \"Issuer\" not found: issuer.cert-manager.io \"ckad-selfsign\" not found`, kèm event `IssuerNotFound`. Certificate chỉ biết \"chưa có Secret nên đang cấp\"; CertificateRequest mới biết vì sao cấp không xong. Sửa `issuerRef.name` trên Certificate, cert-manager tạo CertificateRequest mới và Ready trong khoảng 1 giây (đo).",
+      },
+      {
+        q: "Vì sao đề nói \"Issuer trong namespace ckad\" mà bạn dùng ClusterIssuer thì sai, dù cert vẫn ra?",
+        a: "Issuer có namespace, chỉ Certificate cùng namespace dùng được; ClusterIssuer là cluster-scoped, mọi namespace dùng được, nên quyền và phạm vi khác hẳn (ai sửa được nó, ai ký được bằng nó). Đề đòi một object cụ thể. Verify kiểm Issuer `ckad-selfsigned` trong `ckad` và `issuerRef.kind: Issuer`: dùng ClusterIssuer thì hai dòng đỏ (đo).",
+      },
+      {
+        q: "`renewalTime` của `ckad-web` là gì, tính từ đâu, và khi nào nó đổi?",
+        a: "Thời điểm cert-manager sẽ cấp lại cert: `notAfter` − `renewBefore`, ở đây 720h − 240h = 480 giờ sau `notBefore`. Nó đổi mỗi lần cert được cấp lại: đổi spec làm cert khác đi (vd. `issuerRef`), xoá Secret (drill 1: `revision` 1 → 2), hay tới hạn gia hạn. `privateKey.rotationPolicy: Always` chỉ quyết định có sinh khoá mới khi cấp lại; tự nó không làm cert cấp lại (đo: thêm vào thì `revision` và `renewalTime` giữ nguyên).",
+      },
+      {
+        q: "ShopFeature `dark-mode` có `status` không, và điều đó nói gì về nó?",
+        a: "Không: `status` trống, `describe` ghi `Events: <none>` (đo), vì s39 chỉ viết CRD, không viết controller. CR khi đó chỉ là dữ liệu có kiểu và được kiểm, giống một `@ConfigurationProperties` không bean nào đọc. Một operator thật sẽ watch ShopFeature và ghi `status`/conditions để trả lời, như cert-manager với Certificate.",
+      },
+    ],
+  },
 ];
