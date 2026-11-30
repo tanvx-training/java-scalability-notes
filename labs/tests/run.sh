@@ -1469,6 +1469,169 @@ d12_case rsa; sed 's/"ECDSA","size":256/"RSA","size":2048/; s/"720h"/"2160h"/' "
 grep -q '^CERT_WEB=.*duration 2160h không phải 720h.*privateKey cần algorithm ECDSA' "$WORK/d12out"; check "d12 facts: ckad-web sai duration, RSA -> CERT_WEB đỏ" $?
 fi
 
+# ---- CKAD d13: hành vi mạng thử thật (kubectl, curl giả theo bảng), Pod tạm luôn bị xoá, lời đỏ không lộ cluster domain ----
+# kubectl giả (Python) đọc $D13FIX/state.json: object theo "<ns>/<loại>/<tên>" hay "<ns>/<loại>/-l <selector>", và bảng hành vi
+# "beh": khoá "<ns> <url>" (curl trong Pod) hay "ing <url>" (curl của cka-cp) → danh sách [mã, thân]; mỗi lần gọi lấy phần tử
+# kế, phần tử cuối lặp lại. Mọi lệnh ghi vào $D13FIX/log. Cluster domain cố tình lạ (corp9.example) để grep bắt nếu bị in ra.
+D13="$LABS/ckad/sessions/d13/files"
+mkdir -p "$WORK/d13bin"
+cat >"$WORK/d13bin/kubectl" <<'PYK'
+#!/usr/bin/env python3
+import json, os, sys
+F = os.environ["D13FIX"]; st = json.load(open(f"{F}/state.json"))
+a = [x for x in sys.argv[1:] if not x.startswith("--request-timeout")]
+open(f"{F}/log", "a").write(" ".join(a) + "\n")
+ns = "-"
+if "-n" in a: i = a.index("-n"); ns = a[i + 1]; del a[i:i + 2]
+def beh(key):
+    seq = st["beh"].get(key)
+    if seq is None: sys.stderr.write(f"no beh {key}\n"); sys.exit(99)
+    cf = f"{F}/cnt-" + key.replace("/", "_").replace(" ", "_").replace(":", "_")
+    n = int(open(cf).read()) if os.path.exists(cf) else 0
+    open(cf, "w").write(str(n + 1))
+    rc, out = seq[min(n, len(seq) - 1)]
+    sys.stdout.write(out); sys.exit(rc)
+v = a[0]
+if v == "get":
+    if a[1] == "cm":
+        o = st.get("kube-system/cm/kubelet-config")
+        if o is None: sys.exit(1)
+        sys.stdout.write(o); sys.exit(0)
+    key = f"{ns}/{a[1]}/" + (f"-l {a[a.index('-l') + 1]}" if "-l" in a else a[2])
+    o = st.get(key)
+    if o is None: sys.stderr.write(f"NotFound {key}\n"); sys.exit(1)
+    if "-l" in a: o = {"items": o}
+    print(json.dumps(o)); sys.exit(0)
+if v == "exec":
+    cmd = a[a.index("--") + 1:]
+    if cmd[0] == "curl": beh(f"{ns} {cmd[-1]}")
+    if cmd[0] == "nslookup": beh(f"{ns} nslookup")
+    if cmd[0] == "cat": sys.stdout.write(st.get("resolv", "")); sys.exit(0 if "resolv" in st else 1)
+    sys.exit(98)
+if v == "create": sys.stdin.read(); sys.exit(st.get("create_rc", 0))
+if v == "wait": sys.exit(st.get("wait_rc", 0))
+if v == "delete": sys.exit(0)
+sys.exit(97)
+PYK
+cat >"$WORK/d13bin/curl" <<'PYC'
+#!/usr/bin/env python3
+import json, os, sys
+F = os.environ["D13FIX"]; st = json.load(open(f"{F}/state.json"))
+key = "ing " + sys.argv[-1]
+seq = st["beh"][key]
+cf = f"{F}/cnt-" + key.replace("/", "_").replace(" ", "_").replace(":", "_")
+n = int(open(cf).read()) if os.path.exists(cf) else 0
+open(cf, "w").write(str(n + 1))
+rc, out = seq[min(n, len(seq) - 1)]
+sys.stdout.write(out); sys.exit(rc)
+PYC
+chmod +x "$WORK/d13bin/kubectl" "$WORK/d13bin/curl"
+cat >"$WORK/d13gen.py" <<'PYG'
+# d13gen.py <thư mục> <ca>: dựng state.json của trạng thái đúng rồi làm hỏng theo ca.
+import json, sys
+d, case = sys.argv[1], sys.argv[2]
+def pod(ns, name, lab, ip):
+    return {"metadata": {"name": name, "namespace": ns, "labels": lab},
+            "spec": {"containers": [{"name": name.split("-")[0], "ports": [{"containerPort": 8080}]}]},
+            "status": {"podIP": ip, "conditions": [{"type": "Ready", "status": "True"}]}}
+fp = pod("ckad-front", "front-a1", {"app": "front"}, "10.0.1.5")
+ap = [pod("ckad-back", "api-b1", {"app": "api", "tier": "back"}, "10.0.2.6"), pod("ckad-back", "api-b2", {"app": "api", "tier": "back"}, "10.0.3.7")]
+dp = pod("ckad-back", "db-c1", {"app": "db"}, "10.0.2.8")
+def ing(name, ns, path, svc):
+    return {"metadata": {"name": name, "namespace": ns}, "spec": {"ingressClassName": "nginx", "rules": [{"host": "shop.ckad.local", "http": {"paths": [
+        {"path": path, "pathType": "Prefix", "backend": {"service": {"name": svc, "port": {"number": 8080}}}}]}}]}}
+NK = "kubernetes.io/metadata.name"
+st = {
+  "-/ns/ckad-front": {"metadata": {"name": "ckad-front", "labels": {NK: "ckad-front"}}},
+  "-/ns/ckad-back": {"metadata": {"name": "ckad-back", "labels": {NK: "ckad-back"}}},
+  "ckad-front/pod/-l app=front": [fp], "ckad-back/pod/-l app=api": ap, "ckad-back/pod/-l app=db": [dp],
+  "ckad-back/svc/api": {"spec": {"selector": {"app": "api"}, "ports": [{"port": 8080, "targetPort": 8080}]}},
+  "ckad-back/endpointslices/-l kubernetes.io/service-name=api": [{"endpoints": [{"addresses": ["10.0.2.6"], "conditions": {"ready": True}},
+      {"addresses": ["10.0.3.7"], "conditions": {"ready": True}}], "ports": [{"port": 8080}]}],
+  "ckad-front/ingress/shop-front": ing("shop-front", "ckad-front", "/", "front"),
+  "ckad-back/ingress/shop-api": ing("shop-api", "ckad-back", "/api", "api"),
+  "-/node/cka-w1": {"status": {"addresses": [{"type": "InternalIP", "address": "192.168.2.11"}]}},
+  "ckad-back/networkpolicy/default-deny": {"spec": {"podSelector": {}, "policyTypes": ["Ingress"]}},
+  "ckad-back/networkpolicy/api-from-front": {"spec": {"podSelector": {"matchLabels": {"app": "api"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [
+      {"namespaceSelector": {"matchLabels": {NK: "ckad-front"}}, "podSelector": {"matchLabels": {"app": "front"}}},
+      {"namespaceSelector": {"matchLabels": {NK: "ingress-nginx"}}}], "ports": [{"protocol": "TCP", "port": 8080}]}]}},
+  "ckad-front/networkpolicy/front-egress": {"spec": {"podSelector": {"matchLabels": {"app": "front"}}, "policyTypes": ["Egress"], "egress": [
+      {"to": [{"namespaceSelector": {"matchLabels": {NK: "kube-system"}}}], "ports": [{"protocol": "UDP", "port": 53}, {"protocol": "TCP", "port": 53}]},
+      {"to": [{"namespaceSelector": {"matchLabels": {NK: "ckad-back"}}, "podSelector": {"matchLabels": {"app": "api"}}}], "ports": [{"protocol": "TCP", "port": 8080}]}]}},
+  "kube-system/cm/kubelet-config": "apiVersion: kubelet.config.k8s.io/v1beta1\nclusterDNS:\n- 10.96.0.10\nclusterDomain: corp9.example\nkind: KubeletConfiguration\n",
+  "resolv": "search ckad-front.svc.corp9.example svc.corp9.example corp9.example\nnameserver 10.96.0.10\noptions ndots:5\n",
+  "beh": {
+    "ing http://192.168.2.11:30080/": [[0, "front-a1"]], "ing http://192.168.2.11:30080/api": [[0, "api-b1"]],
+    "ckad-front http://api.ckad-back:8080/": [[0, "api-b2"]], "ckad-front http://10.0.2.8:8080/": [[28, ""]],
+    "ckad-front http://1.1.1.1:80/": [[28, ""]], "ckad nslookup": [[0, "Name: api.ckad-back.svc.corp9.example"]],
+    "ckad http://10.0.2.6:8080/": [[28, ""]], "ckad http://10.0.2.8:8080/": [[28, ""]],
+  },
+}
+b = st["beh"]
+if case == "openall":   # policy mở hết ckad-back: Pod của ckad tới được db (api thì vẫn hết giờ để ca chạy nhanh)
+    st["ckad-back/networkpolicy/open-all"] = {"spec": {"podSelector": {}, "ingress": [{}]}}
+    b["ckad http://10.0.2.8:8080/"] = [[0, "db-c1"]]
+if case == "nodns":     # front-egress thiếu DNS: tên không phân giải được
+    st["ckad-front/networkpolicy/front-egress"]["spec"]["egress"].pop(0)
+    b["ckad-front http://api.ckad-back:8080/"] = [[6, ""]]
+if case == "late":      # policy vừa áp: db còn tới được hai lần rồi mới hết giờ; api hết giờ một lần rồi được
+    b["ckad-front http://10.0.2.8:8080/"] = [[0, "db-c1"], [0, "db-c1"], [28, ""], [28, ""]]
+    b["ckad-front http://api.ckad-back:8080/"] = [[28, ""], [0, "api-b2"]]
+if case == "flaky":     # một lần hết giờ lẻ rồi lại tới được: chưa đủ hai lần liền, phải đỏ
+    b["ckad http://10.0.2.6:8080/"] = [[28, ""], [0, "api-b1"]]
+if case == "svc":       # Service api còn nguyên lỗi đặt sẵn
+    st["ckad-back/svc/api"] = {"spec": {"selector": {"app": "apis"}, "ports": [{"port": 8080, "targetPort": 8081}]}}
+    st["ckad-back/endpointslices/-l kubernetes.io/service-name=api"] = [{"endpoints": None, "ports": None}]
+if case == "noready":   # Pod tạm không Ready: đỏ, vẫn xoá
+    st["wait_rc"] = 1
+if case == "nocm":      # không có kubelet-config: cluster domain lấy từ resolv.conf của front
+    del st["kube-system/cm/kubelet-config"]
+if case == "ingress":   # một Ingress cho cả hai path ở ckad-front (backend api không có trong ckad-front): /api 503
+    del st["ckad-back/ingress/shop-api"]
+    b["ing http://192.168.2.11:30080/api"] = [[0, "<html><head><title>503 Service Temporarily Unavailable</title></head></html>"]]
+json.dump(st, open(f"{d}/state.json", "w"))
+PYG
+ckad_facts "$D13/facts.sh" >"$WORK/d13facts.sh"
+d13_case() { # d13_case <ca> [API_FQDN] : dựng cluster giả và HOME với answers.env, chạy facts.sh
+  H="$WORK/d13home-$1"; F="$WORK/d13fix-$1"; mkdir -p "$H/drills/d13" "$F"
+  printf 'API_FQDN=%s\n' "${2-api.ckad-back.svc.corp9.example}" >"$H/drills/d13/answers.env"
+  python3 "$WORK/d13gen.py" "$F" "$1"
+  RC=0; HOME="$H" D13FIX="$F" PATH="$WORK/d13bin:$PATH" bash "$WORK/d13facts.sh" >"$WORK/d13out" 2>"$WORK/d13err" || RC=$?
+  D13ALL="$D13ALL$(cat "$WORK/d13out")"
+}
+d13_probe_gone() { # Pod tạm: tạo đúng một lần, xoá theo tên trong finally, và trap của bash xoá theo nhãn sau cùng
+  [ "$(grep -c '^create -f -' "$F/log")" -le 1 ] && grep -q '^-n ckad delete pod d13-probe-[0-9a-f]\{4\} --ignore-not-found --wait=true' "$F/log" &&
+    tail -n1 "$F/log" | grep -q '^-n ckad delete pod -l ckad.devprep.io/d13-probe=1'
+}
+D13ALL=""
+d13_case ok
+[ "$RC" -eq 0 ]; a=$?; [ "$(grep -c '=đạt$' "$WORK/d13out")" -eq 4 ]; b=$?; d13_probe_gone; c=$?
+check "d13 facts: trạng thái đúng -> bốn khoá đạt, Pod tạm tạo rồi xoá" $((a+b+c))
+d13_case ok "api.ckad-back.svc.cluster.local"
+grep -q '^API_FQDN=API_FQDN=api.ckad-back.svc.cluster.local chưa phải tên DNS đầy đủ' "$WORK/d13out"; check "d13 facts: API_FQDN theo cluster.local khi domain khác -> đỏ, nhắc lại giá trị người học" $?
+d13_case nocm "api.ckad-back.svc"
+grep -q '^API_FQDN=API_FQDN=api.ckad-back.svc chưa phải' "$WORK/d13out"; check "d13 facts: không có kubelet-config, API_FQDN thiếu domain -> đỏ (domain từ resolv.conf)" $?
+d13_case nocm; grep -q '^API_FQDN=đạt$' "$WORK/d13out"; check "d13 facts: không có kubelet-config -> domain từ resolv.conf của front, API_FQDN đạt" $?
+d13_case openall
+grep -q '^NETPOL=Pod trong ckad → db:8080 cần bị chặn, đang kết nối được$' "$WORK/d13out"; a=$?; d13_probe_gone; b=$?
+check "d13 facts: policy mở hết ckad-back -> NETPOL đỏ (Pod trong ckad tới được db), Pod tạm vẫn xoá" $((a+b))
+d13_case nodns
+grep -q '^NETPOL=front-egress: thiếu DNS, cần egress UDP và TCP 53 tới namespace kube-system; front không phân giải được api.ckad-back: egress của front chưa mở DNS' "$WORK/d13out"
+check "d13 facts: front-egress thiếu DNS -> NETPOL đỏ với gợi ý DNS" $?
+d13_case late; grep -q '^NETPOL=đạt$' "$WORK/d13out"; a=$?; [ "$(cat "$F/cnt-ckad-front_http___10.0.2.8_8080_")" -eq 4 ]; b=$?
+check "d13 facts: policy vừa áp (db còn tới được 2 lần, api hết giờ 1 lần) -> NETPOL đạt nhờ thử lại" $((a+b))
+d13_case flaky; grep -q '^NETPOL=Pod trong ckad → api:8080 cần bị chặn, đang kết nối được$' "$WORK/d13out"
+check "d13 facts: một lần hết giờ lẻ rồi kết nối được -> chưa đủ hai lần liền, NETPOL đỏ" $?
+d13_case svc
+grep -q '^SVC=selector của Service api cần app=api (đang app=apis); Service api: targetPort 8081 không tới' "$WORK/d13out"; check "d13 facts: Service api còn lỗi đặt sẵn -> SVC đỏ" $?
+d13_case noready
+grep -q '^NETPOL=Pod thử d13-probe-[0-9a-f]\{4\} trong ckad chưa Ready sau 60 giây$' "$WORK/d13out"; a=$?; d13_probe_gone; b=$?
+check "d13 facts: Pod tạm không Ready -> đỏ có lý do, Pod tạm vẫn xoá" $((a+b))
+d13_case ingress
+grep -q "^INGRESS=chưa có Ingress shop-api trong ckad-back; curl -H 'Host: shop.ckad.local' :30080/api không trả api-" "$WORK/d13out"; check "d13 facts: thiếu shop-api, /api 503 -> INGRESS đỏ" $?
+! printf '%s' "$D13ALL" | grep -q 'corp9'; check "d13 facts: không lời nào in cluster domain hay FQDN verify suy ra" $?
+[ "$(printf '%s' "$D13ALL" | grep -c '^API_FQDN=API_FQDN=')" -eq 2 ]; check "d13 facts: ca không rò rỉ thật sự đi vào nhánh đỏ của API_FQDN (hai ca)" $?
+
 # ---- CKAD d02: vòng chờ theo time.monotonic(), không time.time() ----
 ! grep -n 'time\.time()' "$LABS/ckad/sessions/d02/files/facts.sh" >"$WORK/o" 2>&1; check "d02 facts.sh: vòng chờ không dùng time.time()" $?
 
