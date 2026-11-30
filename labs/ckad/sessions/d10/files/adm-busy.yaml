@@ -1,0 +1,42 @@
+# d10 — hai Pod busybox nhỏ chiếm hết quota pods: 2 của ckad-adm (setup.sh tạo trước adm-quota.yaml, chỉ khi quota chưa có).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: busy-1
+  namespace: ckad-adm
+  labels:
+    app: busy
+spec:
+  terminationGracePeriodSeconds: 5
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sleep", "86400"]
+    resources:
+      requests:
+        cpu: 5m
+        memory: 8Mi
+      limits:
+        cpu: 20m
+        memory: 16Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: busy-2
+  namespace: ckad-adm
+  labels:
+    app: busy
+spec:
+  terminationGracePeriodSeconds: 5
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sleep", "86400"]
+    resources:
+      requests:
+        cpu: 5m
+        memory: 8Mi
+      limits:
+        cpu: 20m
+        memory: 16Mi
