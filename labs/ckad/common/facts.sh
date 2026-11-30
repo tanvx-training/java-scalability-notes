@@ -7,6 +7,7 @@ _CKAD_COMMON="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ckad_facts() {
   local f="$1" n
   [ -f "$f" ] || { echo "ckad_facts: không có tệp $f" >&2; return 2; }
+  [ -r "$_CKAD_COMMON/prelude.py" ] || { echo "ckad_facts: không đọc được $_CKAD_COMMON/prelude.py" >&2; return 2; }
   n="$(grep -c '^#@prelude$' "$f" || true)"
   if [ "$n" != 1 ]; then
     echo "ckad_facts: $f cần đúng một dòng '#@prelude', đang có $n" >&2

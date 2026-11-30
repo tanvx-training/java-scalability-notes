@@ -1217,6 +1217,13 @@ RC=0; ckad_facts "$WORK/two.sh" >"$WORK/o" 2>"$WORK/e" || RC=$?
 [ "$RC" -eq 2 ]; check "ckad_facts: hai dòng #@prelude -> mã 2" $?
 RC=0; ckad_facts "$WORK/khong-co.sh" >"$WORK/o" 2>"$WORK/e" || RC=$?
 [ "$RC" -eq 2 ]; check "ckad_facts: tệp không tồn tại -> mã 2" $?
+printf '#@prelude\nprint(1)\n' >"$WORK/one.sh"
+RC=0; ckad_facts "$WORK/one.sh" >"$WORK/o" 2>"$WORK/e" || RC=$?
+[ "$RC" -eq 0 ]; a=$?; has "$WORK/o" '^def run'; b=$?; has "$WORK/o" '^print(1)$'; c=$?
+check "ckad_facts: tệp có một #@prelude -> mã 0, đầu ra chứa prelude (def run) và phần thân" $((a+b+c))
+RC=0; (_CKAD_COMMON=/khong-co; ckad_facts "$WORK/one.sh") >"$WORK/o" 2>"$WORK/e" || RC=$?
+[ "$RC" -eq 2 ]; a=$?; [ ! -s "$WORK/o" ]; b=$?; has "$WORK/e" 'prelude.py'; c=$?
+check "ckad_facts: prelude.py không đọc được -> mã 2, stdout rỗng, lỗi ra stderr (không im lặng bỏ prelude)" $((a+b+c))
 # người gửi: mọi verify.sh/check.sh gửi facts qua ckad_facts, không còn cat trực tiếp
 ! grep -n 'cat ".*facts\.sh"' "$LABS"/ckad/sessions/*/*.sh >"$WORK/o" 2>&1; check "verify/check của CKAD không còn gửi facts.sh bằng cat" $?
 
