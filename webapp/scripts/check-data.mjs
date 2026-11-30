@@ -116,7 +116,7 @@ const EXPECTED = {
     // hành TĂNG DẦN theo từng đợt nội dung; sửa ở đây TRƯỚC khi phát hành buổi.
     "practice-sessions:ckad": 43,
     "practice-sessions:cka": 53,
-    "practice-published:ckad": 34,
+    "practice-published:ckad": 35,
     "practice-published:cka": 53,
     // Chương trình ssia: 17 chặng (chương 2–18 của sách), 53 buổi. Số buổi đã phát hành TĂNG DẦN
     // theo từng đợt nội dung (đợt 1 = st02–st04, s01–s08); sửa ở đây TRƯỚC khi phát hành buổi.

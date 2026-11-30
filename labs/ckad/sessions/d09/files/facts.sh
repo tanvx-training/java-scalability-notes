@@ -91,7 +91,7 @@ def psa_check(pods):
     for l in err.splitlines():
         m = re.search(r'pods "([^"]+)" is forbidden: violates PodSecurity', l)
         if m: rej.add(m.group(1))
-        elif l.strip(): other.append(l.strip())
+        elif l.strip() and not l.startswith("Warning:"): other.append(l.strip())  # cảnh báo (vd. warn=…) không phải lỗi
     if other: return None, "dry-run lỗi khác PodSecurity: " + other[0][:100]
     if ok | rej != set(names) or ok & rej: return None, f"dry-run chỉ trả lời {len(ok | rej)} trên {len(names)} bản sao"
     return {names[n] for n in rej}, None
