@@ -1398,6 +1398,77 @@ d11_case yaml "$(b64 shop)" "$(b64 "$D11PW")"; printf 'apiVersion: v1\nkind: Pod
 check "d11 facts: hungry.yaml YAML sai, thiếu db.env -> đỏ có lý do, script vẫn in đủ năm khoá" $((a+b+c+d))
 ! printf '%s' "$D11ALL" | grep -q -e "$D11PW" -e "$(b64 "$D11PW")"; check "d11 facts: không lời nào in mật khẩu hay base64 của nó" $?
 
+# ---- CKAD d12: lời đỏ không lộ reason của tệp root, renewalTime của cluster, maximum/default của schema ----
+# kubectl giả: `get <loại> <tên>` trả $D12FIX/<loại>-<tên>.json (thiếu thì lỗi), `get shopfeatures…` trả $D12FIX/sf.json;
+# sudo giả in reason; openssl thật đọc chứng chỉ tự ký sinh lúc chạy test (SAN, EC 256, 30 ngày = 720h). Giá trị của cluster
+# cố tình lạ (reason ReasonX9, maximum 87, default 3) để grep toàn bộ output bắt được nếu bị in ra.
+D12="$LABS/ckad/sessions/d12/files"
+D12R="ReasonX9"; D12RT="2026-12-20T10:11:12Z"
+mkdir -p "$WORK/d12bin"
+cat >"$WORK/d12bin/kubectl" <<'SH'
+#!/bin/bash
+a=" $* "
+case "$a" in
+  *" get shopfeatures.shop.example.com "*) cat "$D12FIX/sf.json" 2>/dev/null; exit $? ;;
+esac
+set -- $(echo "$a" | sed -n 's/.* get \([a-z.]*\) \([a-z.-]*\) .*/\1 \2/p')
+[ -n "$2" ] && [ -f "$D12FIX/$1-$2.json" ] && cat "$D12FIX/$1-$2.json" && exit 0
+exit 1
+SH
+printf '#!/bin/bash\n[ "$*" = "-n cat /root/.lab/ckad-d12/reason" ] && echo "$D12R" && exit 0\nexit 1\n' >"$WORK/d12bin/sudo"
+chmod +x "$WORK/d12bin/kubectl" "$WORK/d12bin/sudo"
+ckad_facts "$D12/facts.sh" >"$WORK/d12facts.sh"
+d12_pem() { # d12_pem <dns> : base64 một dòng của chứng chỉ tự ký EC P-256, 30 ngày, SAN DNS:<dns>
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$WORK/d12k.pem" -subj "/" \
+    -addext "subjectAltName=DNS:$1" -days 30 -out "$WORK/d12c.pem" >/dev/null 2>&1 && base64 <"$WORK/d12c.pem" | tr -d '\n'
+}
+D12WEB="$(d12_pem web.ckad.local)"; D12API="$(d12_pem api.ckad.local)"
+d12_cert() { # d12_cert <tên> <dns> <secret> <issuer kind> <Ready status> [reason]
+  printf '{"kind":"Certificate","metadata":{"name":"%s"},"spec":{"secretName":"%s","dnsNames":["%s"],"duration":"720h","renewBefore":"240h","privateKey":{"algorithm":"ECDSA","size":256},"issuerRef":{"name":"ckad-selfsigned","kind":"%s"}},"status":{"renewalTime":"%s","conditions":[{"type":"Ready","status":"%s","reason":"%s","message":"Issuing certificate as Secret does not exist (%s)"}]}}\n' \
+    "$1" "$3" "$2" "$4" "$D12RT" "$5" "${6:-Ready}" "${6:-Ready}"
+}
+d12_case() { # d12_case <tên> : HOME có answers.env đúng; cluster giả ở trạng thái đúng (người gọi làm hỏng sau)
+  H="$WORK/d12home-$1"; F="$WORK/d12fix-$1"; mkdir -p "$H/drills/d12" "$F"
+  printf 'CERT_REASON=%s\nCERT_RENEWAL=%s\nSF_MAX=87\n' "$D12R" "$D12RT" >"$H/drills/d12/answers.env"
+  printf '{"kind":"Issuer","metadata":{"name":"ckad-selfsigned"},"spec":{"selfSigned":{}},"status":{"conditions":[{"type":"Ready","status":"True"}]}}\n' >"$F/issuer-ckad-selfsigned.json"
+  d12_cert ckad-web web.ckad.local ckad-web-tls Issuer True >"$F/certificate-ckad-web.json"
+  d12_cert ckad-api api.ckad.local ckad-api-tls Issuer True >"$F/certificate-ckad-api.json"
+  printf '{"kind":"Secret","data":{"tls.crt":"%s"}}\n' "$D12WEB" >"$F/secret-ckad-web-tls.json"
+  printf '{"kind":"Secret","data":{"tls.crt":"%s"}}\n' "$D12API" >"$F/secret-ckad-api-tls.json"
+  printf '{"spec":{"versions":[{"name":"v1","served":true,"storage":true,"schema":{"openAPIV3Schema":{"properties":{"spec":{"properties":{"rolloutPercent":{"type":"integer","default":3,"maximum":87}}}}}}}]}}\n' >"$F/crd-shopfeatures.shop.example.com.json"
+  d12_sf 3
+}
+d12_sf() { # d12_sf <rolloutPercent của beta-cart>
+  printf '{"items":[{"metadata":{"name":"dark-mode"},"spec":{"enabled":true,"rolloutPercent":25,"owner":"web"}},{"metadata":{"name":"beta-cart"},"spec":{"enabled":false,"rolloutPercent":%s}}]}\n' "$1" >"$F/sf.json"
+}
+d12_run() { HOME="$H" D12FIX="$F" D12R="$D12R" PATH="$WORK/d12bin:$PATH" bash "$WORK/d12facts.sh" >"$WORK/d12out" 2>"$WORK/d12err"; }
+if [ -z "$D12WEB" ] || [ -z "$D12API" ]; then
+  check "d12 facts: bỏ qua các ca (openssl trên máy chạy test không sinh được chứng chỉ EC có -addext)" 0
+else
+D12ALL=""
+d12_case ok; RC=0; d12_run || RC=$?; D12ALL="$D12ALL$(cat "$WORK/d12out")"
+[ "$RC" -eq 0 ]; a=$?; [ "$(grep -c '=đạt$' "$WORK/d12out")" -eq 5 ]; b=$?
+check "d12 facts: trạng thái đúng -> năm khoá đều đạt" $((a+b))
+# Đáp án sai cả ba, beta-cart khai rolloutPercent, ckad-api còn hỏng (reason của cluster = reason của tệp root): đi vào mọi
+# nhánh đỏ có thể lộ đáp án.
+d12_case leak; printf 'CERT_REASON=Pending\nCERT_RENEWAL=2026-12-01T00:00:00Z\nSF_MAX=100\n' >"$H/drills/d12/answers.env"; d12_sf 7
+d12_cert ckad-api api.ckad.local ckad-api-tls Issuer False "$D12R" >"$F/certificate-ckad-api.json"; d12_run; D12ALL="$D12ALL$(cat "$WORK/d12out")"
+grep -q '^CERT_API=.*ckad-api chưa Ready.*CERT_REASON=Pending chưa khớp' "$WORK/d12out"; a=$?
+grep -q '^CERT_RENEWAL=CERT_RENEWAL=2026-12-01T00:00:00Z khác status.renewalTime' "$WORK/d12out"; b=$?
+grep -q '^SHOPFEATURE=.*beta-cart: rolloutPercent 7 không phải default.*SF_MAX=100 chưa khớp maximum' "$WORK/d12out"; c=$?
+check "d12 facts: CERT_REASON, CERT_RENEWAL, SF_MAX sai, beta-cart khai 7, ckad-api hỏng -> đỏ đúng dòng" $((a+b+c))
+! printf '%s' "$D12ALL" | grep -q -e "$D12R" -e "$D12RT" -e '87' -e 'rolloutPercent 3'; check "d12 facts: không lời nào in reason của tệp root/condition, renewalTime, maximum hay default của schema" $?
+d12_case cluster; rm "$F/issuer-ckad-selfsigned.json"; cp "$WORK/d12fix-ok/issuer-ckad-selfsigned.json" "$F/clusterissuer-ckad-selfsigned.json"
+d12_cert ckad-web web.ckad.local ckad-web-tls ClusterIssuer True >"$F/certificate-ckad-web.json"; d12_run
+grep -q '^ISSUER=chưa có Issuer ckad-selfsigned trong ckad (có ClusterIssuer cùng tên' "$WORK/d12out"; a=$?
+grep -q '^CERT_WEB=ckad-web dùng ClusterIssuer' "$WORK/d12out"; b=$?
+check "d12 facts: ClusterIssuer thay cho Issuer -> ISSUER và CERT_WEB đỏ" $((a+b))
+d12_case noans; rm "$H/drills/d12/answers.env"; d12_run
+[ "$(grep -c 'chưa có ~/drills/d12/answers.env' "$WORK/d12out")" -eq 3 ]; check "d12 facts: thiếu answers.env -> đỏ ở cả ba dòng có đáp án" $?
+d12_case rsa; sed 's/"ECDSA","size":256/"RSA","size":2048/; s/"720h"/"2160h"/' "$WORK/d12fix-ok/certificate-ckad-web.json" >"$F/certificate-ckad-web.json"; d12_run
+grep -q '^CERT_WEB=.*duration 2160h không phải 720h.*privateKey cần algorithm ECDSA' "$WORK/d12out"; check "d12 facts: ckad-web sai duration, RSA -> CERT_WEB đỏ" $?
+fi
+
 # ---- CKAD d02: vòng chờ theo time.monotonic(), không time.time() ----
 ! grep -n 'time\.time()' "$LABS/ckad/sessions/d02/files/facts.sh" >"$WORK/o" 2>&1; check "d02 facts.sh: vòng chờ không dùng time.time()" $?
 
