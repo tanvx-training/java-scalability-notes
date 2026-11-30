@@ -1349,6 +1349,55 @@ done
 check "d10 facts: chép tệp đề vào fixed/ -> đỏ, lời không nêu tên plugin verify suy ra" $leak
 fi
 
+# ---- CKAD d11: Secret mã base64 hai lần đỏ có gợi ý, lời đỏ không lộ mật khẩu hay tài nguyên của QUOTA_REJECT ----
+# kubectl giả: `create --dry-run=server` trả lời từ chối của quota (đo trên VM), `get secret db-cred` trả $D11FIX/secret.json
+# (thiếu thì lỗi), mọi lệnh khác trả 1; sudo giả in mật khẩu. facts.sh không đọc YAML nên không cần PyYAML.
+D11="$LABS/ckad/sessions/d11/files"
+D11PW="Ab3dEf6hIj9kLm2n"
+mkdir -p "$WORK/d11bin"
+cat >"$WORK/d11bin/kubectl" <<'SH'
+#!/bin/bash
+case " $* " in
+  *" create --dry-run=server "*) echo "Error from server (Forbidden): error when creating \"hungry.yaml\": pods \"hungry\" is forbidden: exceeded quota: cfg-quota, requested: requests.memory=300Mi, used: requests.memory=48Mi, limited: requests.memory=256Mi" >&2; exit 1 ;;
+  *" get secret db-cred "*) [ -f "$D11FIX/secret.json" ] && cat "$D11FIX/secret.json" && exit 0; exit 1 ;;
+esac
+exit 1
+SH
+printf '#!/bin/bash\n[ "$*" = "-n cat /root/.lab/ckad-d11/password" ] && echo "$D11PW" && exit 0\nexit 1\n' >"$WORK/d11bin/sudo"
+chmod +x "$WORK/d11bin/kubectl" "$WORK/d11bin/sudo"
+ckad_facts "$D11/facts.sh" >"$WORK/d11facts.sh"
+D11_SUMS_T="$(cd "$D11" && shasum -a 256 app.properties db.env hungry.yaml | awk '{printf "%s %s ", $2, $1}')"
+d11_case() { # d11_case <tên> <username base64> <password base64> : HOME có ba tệp đề và answers.env đúng, Secret giả
+  H="$WORK/d11home-$1"; F="$WORK/d11fix-$1"; mkdir -p "$H/ckad/d11" "$H/drills/d11" "$F"
+  cp "$D11/app.properties" "$D11/db.env" "$D11/hungry.yaml" "$H/ckad/d11/"
+  printf 'QUOTA_REJECT=requests.memory\n' >"$H/drills/d11/answers.env"
+  printf '{"kind":"Secret","type":"Opaque","metadata":{"name":"db-cred"},"data":{"username":"%s","password":"%s"}}\n' "$2" "$3" >"$F/secret.json"
+}
+d11_run() { HOME="$H" D11FIX="$F" D11PW="$D11PW" PATH="$WORK/d11bin:$PATH" D11_SUMS="$D11_SUMS_T" bash "$WORK/d11facts.sh" >"$WORK/d11out" 2>"$WORK/d11err"; }
+b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+D11ALL=""
+d11_case ok "$(b64 shop)" "$(b64 "$D11PW")"; RC=0; d11_run || RC=$?; D11ALL="$D11ALL$(cat "$WORK/d11out")"
+[ "$RC" -eq 0 ]; a=$?; grep -q '^SECRET=đạt$' "$WORK/d11out"; b=$?; [ "$(grep -c '^[A-Z_]*=' "$WORK/d11out")" -eq 5 ]; c=$?
+check "d11 facts: Secret mã một lần -> SECRET đạt, đủ năm khoá" $((a+b+c))
+d11_case double "$(b64 "$(b64 shop)")" "$(b64 "$(b64 "$D11PW")")"; d11_run; D11ALL="$D11ALL$(cat "$WORK/d11out")"
+grep -q '^SECRET=username, password bị mã base64 hai lần: đưa chuỗi thô$' "$WORK/d11out"; a=$?
+! grep -q '^SECRET=.*không phải shop' "$WORK/d11out"; b=$?
+check "d11 facts: Secret mã base64 hai lần -> SECRET đỏ, gợi ý mã hai lần" $((a+b))
+d11_case wrongpw "$(b64 shop)" "$(b64 sai-mat-khau-16kt)"; d11_run; D11ALL="$D11ALL$(cat "$WORK/d11out")"
+grep -q '^SECRET=password không khớp mật khẩu trong ~/ckad/d11/README.txt$' "$WORK/d11out"; check "d11 facts: sai mật khẩu -> đỏ, không gợi ý mã hai lần" $?
+d11_case ans "$(b64 shop)" "$(b64 "$D11PW")"; d11_run
+! grep -q '^HUNGRY=.*QUOTA_REJECT' "$WORK/d11out"; check "d11 facts: QUOTA_REJECT đúng tài nguyên trong lời từ chối -> không đỏ phần đáp án" $?
+d11_case leak "$(b64 shop)" "$(b64 "$D11PW")"; printf 'QUOTA_REJECT=limits.memory\n' >"$H/drills/d11/answers.env"; d11_run
+grep -q '^HUNGRY=.*QUOTA_REJECT=limits.memory chưa đúng' "$WORK/d11out"; a=$?; ! grep -q 'requests\.memory' "$WORK/d11out"; b=$?
+check "d11 facts: QUOTA_REJECT sai -> đỏ, lời không nêu tài nguyên verify suy ra (requests.memory)" $((a+b))
+d11_case colon "$(b64 shop)" "$(b64 "$D11PW")"; printf 'QUOTA_REJECT: requests.memory\n' >"$H/drills/d11/answers.env"; d11_run
+grep -q '^HUNGRY=.*answers.env chưa có QUOTA_REJECT' "$WORK/d11out"; check "d11 facts: answers.env dạng 'KHOÁ: v' -> chưa có QUOTA_REJECT" $?
+d11_case yaml "$(b64 shop)" "$(b64 "$D11PW")"; printf 'apiVersion: v1\nkind: Pod\nmetadata: [name: x\n' >"$H/ckad/d11/hungry.yaml"; rm "$H/ckad/d11/db.env"; RC=0; d11_run || RC=$?
+[ "$RC" -eq 0 ]; a=$?; grep -q '^HUNGRY=.*hungry.yaml đã bị sửa' "$WORK/d11out"; b=$?; grep -q '^CONFIG=.*không có ~/ckad/d11/db.env' "$WORK/d11out"; c=$?
+[ "$(grep -c '^[A-Z_]*=' "$WORK/d11out")" -eq 5 ]; d=$?
+check "d11 facts: hungry.yaml YAML sai, thiếu db.env -> đỏ có lý do, script vẫn in đủ năm khoá" $((a+b+c+d))
+! printf '%s' "$D11ALL" | grep -q -e "$D11PW" -e "$(b64 "$D11PW")"; check "d11 facts: không lời nào in mật khẩu hay base64 của nó" $?
+
 # ---- CKAD d02: vòng chờ theo time.monotonic(), không time.time() ----
 ! grep -n 'time\.time()' "$LABS/ckad/sessions/d02/files/facts.sh" >"$WORK/o" 2>&1; check "d02 facts.sh: vòng chờ không dùng time.time()" $?
 

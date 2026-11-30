@@ -1,0 +1,21 @@
+# d11 — tệp đề (setup.sh chép sang ~/ckad/d11/hungry.yaml, luôn ghi đè). Đừng sửa tệp này: viết bản 32Mi ra tệp khác.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hungry
+  namespace: ckad-cfg
+  labels:
+    app: hungry
+spec:
+  terminationGracePeriodSeconds: 5
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sleep", "86400"]
+    resources:
+      requests:
+        cpu: 10m
+        memory: 300Mi
+      limits:
+        cpu: 50m
+        memory: 300Mi
