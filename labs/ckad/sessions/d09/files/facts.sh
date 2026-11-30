@@ -152,6 +152,10 @@ bad = []
 sec = kj("get", "ns", SEC)
 ckad = kj("get", "ns", NS)
 sec_ok = False
+# ckad trước: gợi ý gỡ nhãn luôn đứng đầu (verify chỉ hiện 80 ký tự đầu của lý do).
+if ckad is None: bad.append("không đọc được namespace ckad")
+elif ENF in (ckad["metadata"].get("labels") or {}):
+    bad.append(f"gỡ nhãn enforce của ckad: k label ns ckad {ENF}- (đang {ENF}={(ckad['metadata']['labels'])[ENF]}; Pod tạo lại ở buổi sau sẽ bị từ chối)")
 if sec is None: bad.append("chưa có namespace ckad-sec")
 else:
     lb = sec["metadata"].get("labels") or {}
@@ -160,9 +164,6 @@ else:
         v = lb.get(ENF + "-version")
         if v not in (None, "latest", f"v1.{minor}"): bad.append(f"ckad-sec có {ENF}-version={v}: bỏ nhãn đó hay đặt latest")
         else: sec_ok = True
-if ckad is None: bad.append("không đọc được namespace ckad")
-elif ENF in (ckad["metadata"].get("labels") or {}):
-    bad.append(f"gỡ nhãn enforce của ckad: k label ns ckad {ENF}- (đang {ENF}={(ckad['metadata']['labels'])[ENF]}; Pod tạo lại ở buổi sau sẽ bị từ chối)")
 say("PSA_NS", bad)
 
 # 3. PSA_WEB
@@ -209,7 +210,6 @@ else:
             m = re.search(r"CapEff:\s*([0-9a-f]+)", out)
             if not m: bad.append(f"không đọc được CapEff: {first(err) or rc}")
             elif int(m.group(1), 16) != 1 << 13: bad.append(f"CapEff của tiến trình 1 là {m.group(1)}, cần đúng NET_RAW (0000000000002000)")
-            # Đích ping: Pod hello hiện tại (không có thì psa-web), một Pod khác trên mạng Pod của Calico.
             # Đích ping: Pod hello hiện tại; không có thì một Pod Running khác của ckad (không hostNetwork).
             ip = ((hpod or {}).get("status") or {}).get("podIP")
             if not ip:

@@ -136,7 +136,13 @@ EOF
 # Pod đang có mà spec khác (Pod gần như bất biến: apply bị từ chối) thì xoá (chờ tối đa 90 giây) rồi tạo lại.
 k apply -f cap-ping.yaml || { timeout 120 kubectl delete -f cap-ping.yaml --timeout=90s; k apply -f cap-ping.yaml; }
 k -n ckad wait --for=condition=Ready pod/cap-ping --timeout=90s
-IP=$(k -n ckad get pod -l app=hello -o jsonpath='{.items[0].status.podIP}')
+# Đích ping: Pod hello hiện tại (chưa bị xoá; ngay sau rollout Pod cũ còn Terminating), chờ tối đa 120 giây.
+end=$((SECONDS + 120)); IP=""
+until IP=$(k -n ckad get pod -l app=hello -o json | jq -r '[.items[] | select(.metadata.deletionTimestamp | not)]
+    | if length == 1 then (.[0].status.podIP // empty) else empty end') && [ -n "$IP" ]; do
+  [ "$SECONDS" -lt "$end" ] || { echo "d09: chưa có đúng một Pod hello sống có IP sau 120 giây" >&2; exit 1; }
+  sleep 2
+done
 k -n ckad exec cap-ping -- grep Cap /proc/1/status
 k -n ckad exec cap-ping -- ping -c1 -W3 "$IP"
 
