@@ -9,13 +9,14 @@ fi
 run="${MP_LOG:-/dev/null}.run"
 case "$sub" in
   info)
-    # info <VM> --snapshots --format csv: header Instance,Snapshot,Parent,Comment, mỗi snapshot một dòng.
-    # Snapshot lấy từ MP_SNAPS (dạng <VM>.<tên>); MP_SNAPLIST_FAIL=1 giả lỗi mã 1.
+    # info <VM> --snapshots --format csv (hình dạng thật của multipass 1.16): header Snapshot,Instance,CPU(s),…,Comment,
+    # mỗi snapshot một dòng <tên>,<VM>,2,20.0GiB,3.0GiB,,<ngày>,<cha>,<con>,"".
+    # Snapshot lấy từ MP_SNAPS (dạng <VM>.<tên>); MP_SNAPLIST_FAIL=1 giả lỗi mã 1; MP_SNAPHDR thay dòng tiêu đề.
     case " $* " in *" --snapshots "*)
       [ -n "${MP_SNAPLIST_FAIL:-}" ] && { echo "stub: info --snapshots failed" >&2; exit 1; }
       vmn=""; for a in "$@"; do case "$a" in -*|info|csv) ;; *) [ -z "$vmn" ] && vmn="$a" ;; esac; done
-      echo "Instance,Snapshot,Parent,Comment"
-      for s in ${MP_SNAPS:-}; do case "$s" in "$vmn".*) echo "$vmn,${s#*.},,\"\"" ;; esac; done
+      echo "${MP_SNAPHDR:-Snapshot,Instance,CPU(s),Disk space,Memory size,Mounts,Created,Parent,Children,Comment}"
+      for s in ${MP_SNAPS:-}; do case "$s" in "$vmn".*) echo "${s#*.},$vmn,2,20.0GiB,3.0GiB,,Sat Nov 14 00:36:08 2026 +07,,x;y,\"\"" ;; esac; done
       exit 0 ;;
     esac
     # <VM>.<snapshot> chỉ tồn tại nếu có trong MP_SNAPS (các từ cách nhau bằng khoảng trắng)

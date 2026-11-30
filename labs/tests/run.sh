@@ -17,7 +17,7 @@ new_case() {
   : > "$MP_LOG"
   export DK_LOG="$WORK/dk.log"; : > "$DK_LOG"
   OUT="$WORK/out"; ERR="$WORK/err"
-  unset MP_LIST MP_FAIL MP_FAIL_RC MP_SNAPS MP_NOCTR DK_MISSING TRACE FAIL DF_AVAIL_KB DF_FAIL LAB_SNAPSHOT_MIN_FREE_GB LAB_DISK_PATH
+  unset MP_SNAPHDR MP_LIST MP_FAIL MP_FAIL_RC MP_SNAPS MP_NOCTR DK_MISSING TRACE FAIL DF_AVAIL_KB DF_FAIL LAB_SNAPSHOT_MIN_FREE_GB LAB_DISK_PATH
 }
 # run_lab <stdin> args... : chạy lab với stub, đặt RC
 run_lab() {
@@ -1148,6 +1148,26 @@ check "snapshot bse bse-x: cho phép (tên bắt đầu bằng bse-)" $((a+b))
 sess_case; MP_SNAPS="$SNAPS_A1"; STRAY_COUNT="$WORK/stray"; rm -f "$STRAY_COUNT"; export MP_SNAPS STRAY_COUNT; run_lab "" restore bsz b2 --yes; unset STRAY_COUNT
 [ "$RC" -ne 0 ]; a=$?; ! has "$MP_LOG" "$NOMUT"; b=$?; trace_is ""; c=$?
 check "gốc in thêm rác ra stdout: base_milestone không phải tên hợp lệ, từ chối" $((a+b+c))
+
+# ---- vm_snapshot_names: tên ở cột có tiêu đề `Snapshot` (đầu ra thật: cột 1; cột 2 là tên VM) ----
+names_direct() { # names_direct <vm>: gọi vm_snapshot_names qua stub, RC/OUT/ERR
+  RC=0
+  env PATH="$STUBPATH" LAB_ROOT="$HERE/fixtures" MP_LOG="$MP_LOG" /bin/bash -c '
+    . "$1/lib/core.sh"; . "$1/lib/multipass.sh"; . "$1/lib/snapshot.sh"; load_program tst; vm_snapshot_names "$2"' _ "$LABS" "$1" >"$OUT" 2>"$ERR" || RC=$?
+}
+new_case; MP_SNAPS="tst-a.st0-done tst-a.ckad-mid tst-b.other"; export MP_SNAPS
+names_direct tst-a
+[ "$RC" -eq 0 ]; a=$?; [ "$(cat "$OUT")" = "st0-done
+ckad-mid" ]; b=$?
+check "vm_snapshot_names: đầu ra dạng thật (Snapshot,Instance,…) cho tên snapshot, không phải tên VM" $((a+b))
+new_case; MP_SNAPS="tst-a.st0-done"; MP_SNAPHDR="Instance,Snapshot,Parent,Comment"; export MP_SNAPS MP_SNAPHDR
+names_direct tst-a
+[ "$RC" -eq 0 ]; a=$?; ! has "$OUT" '^st0-done$'; b=$?
+check "vm_snapshot_names: tiêu đề đổi thứ tự cột thì theo tiêu đề (không cứng cột 1)" $((a+b))
+new_case; MP_SNAPS="tst-a.st0-done"; MP_SNAPHDR="Name,Instance,Parent"; export MP_SNAPS MP_SNAPHDR
+names_direct tst-a
+[ "$RC" -ne 0 ]; a=$?; has "$ERR" 'không có cột Snapshot'; b=$?; [ ! -s "$OUT" ]; c=$?
+check "vm_snapshot_names: tiêu đề không có cột Snapshot -> die (fail-closed), không in tên nào" $((a+b+c))
 
 # ---- CKAD: ghép prelude.py vào facts.sh (ckad_facts) ----
 CKAD_COMMON="$LABS/ckad/common"

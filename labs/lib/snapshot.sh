@@ -40,17 +40,27 @@ snap_exists() {
 }
 
 # vm_snapshot_names <vm>: in mỗi dòng một tên snapshot của VM (`info <vm> --snapshots --format csv`: dòng tiêu đề
-# rồi mỗi snapshot một dòng, tên ở cột 2). Fail-closed: lỗi hoặc đầu ra lạ thì die, vì không biết sẽ mất gì
-# thì không được xoá VM. Gọi trong $(…) thì người gọi PHẢI kiểm mã thoát.
+# `Snapshot,Instance,CPU(s),…` rồi mỗi snapshot một dòng). Tên lấy ở cột có tiêu đề đúng là `Snapshot` (multipass 1.16:
+# cột 1, cột 2 là tên VM). Fail-closed: lỗi, tiêu đề không có cột `Snapshot` hoặc đầu ra lạ thì die, vì không biết sẽ
+# mất gì thì không được xoá VM. Gọi trong $(…) thì người gọi PHẢI kiểm mã thoát.
 vm_snapshot_names() {
-  local out rc=0 line name n=0
+  local out rc=0 line name n=0 col=0 i f
+  local -a fields
   out="$(mp info "$1" --snapshots --format csv 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || die "không liệt kê được snapshot của $1 (multipass trả mã $rc), dừng lại, không xoá gì"
   while IFS= read -r line || [ -n "$line" ]; do
     n=$((n+1))
-    [ "$n" -gt 1 ] || continue
+    if [ "$n" -eq 1 ]; then
+      i=0; IFS=, read -r -a fields <<< "$line"
+      for f in "${fields[@]}"; do
+        i=$((i+1))
+        [ "$f" = "Snapshot" ] && { col=$i; break; }
+      done
+      [ "$col" -gt 0 ] || die "không liệt kê được snapshot của $1 (tiêu đề không có cột Snapshot), dừng lại, không xoá gì"
+      continue
+    fi
     [ -n "$line" ] || continue
-    name="$(printf '%s\n' "$line" | awk -F, '{print $2}')"
+    name="$(printf '%s\n' "$line" | awk -F, -v c="$col" '{print $c}')"
     snap_name_ok "$name" || die "không liệt kê được snapshot của $1 (tên lạ '$name' trong đầu ra), dừng lại, không xoá gì"
     echo "$name"
   done <<< "$out"
