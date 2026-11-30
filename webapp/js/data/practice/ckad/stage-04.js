@@ -873,7 +873,7 @@ Verify không phân biệt được: bạn tạo Role bằng lệnh hay bằng Y
 - \`--from-env-file=db.env\`: mỗi dòng \`KHOÁ=giá-trị\` thành một key; dòng trống và dòng \`#\` bị bỏ; giá trị giữ nguyên sau dấu \`=\` đầu tiên, kể cả khoảng trắng: \`JAVA_OPTS\` là \`-Xmx64m -Dfile.encoding=UTF-8\`. Nháy cũng giữ nguyên, không bị bỏ như trong shell.
 - \`--from-literal=FEATURE_X=on\`: từng cặp gõ tay.
 
-Lỗi hay gặp khi vội: \`--from-file=db.env\` thay cho \`--from-env-file\` cho một key duy nhất \`db.env\` chứa cả tệp; \`envFrom\` khi đó tạo biến tên \`db.env\`, không tạo \`DB_HOST\` (verify đỏ \`app-env có một key db.env\`, đo).
+Lỗi hay gặp khi vội: \`--from-file=db.env\` thay cho \`--from-env-file\` cho một key duy nhất \`db.env\` chứa cả tệp; \`envFrom\` khi đó không có biến \`DB_HOST\` nào (verify đỏ \`app-env có một key db.env\`, đo).
 
 **Secret chỉ là base64, và base64 đúng một lần.** \`k create secret generic db-cred --from-literal=password=…\` tự mã base64; trong YAML, \`data:\` đòi giá trị đã mã, còn \`stringData:\` nhận chuỗi thô và apiserver mã giúp. Mã tay rồi đưa vào \`--from-literal\` (hay vào \`stringData\`) là mã hai lần: \`k get secret -o jsonpath='{.data.username}'\` ra \`YzJodmNBPT0=\` thay vì \`c2hvcA==\`, và app nhận chuỗi base64 làm mật khẩu. Verify đỏ \`username, password bị mã base64 hai lần\` (đo). \`envFrom\` với \`prefix: DB_\` ghép tiền tố vào tên key nguyên dạng: \`DB_username\`, \`DB_password\` (key viết thường giữ viết thường).
 
@@ -929,7 +929,7 @@ Lỗi hay gặp khi vội: \`--from-file=db.env\` thay cho \`--from-env-file\` c
     ],
     hints: [
       "`k create configmap app-env --from-env-file=db.env`, không phải `--from-file=db.env`: bản sau cho một key tên `db.env`. Kiểm nhanh bằng `k -n ckad-cfg get cm app-env -o jsonpath='{.data}'; echo`.",
-      "`k create configmap` không có cờ `--immutable`: `k -n ckad-cfg create cm app-flags --from-literal=FEATURE_X=on --dry-run=client -o yaml > app-flags.yaml`, thêm dòng `immutable: true` ở cấp cao nhất (ngang `data:`), rồi `k apply -f`. Trong YAML viết `FEATURE_X: \"on\"` có nháy: `on` trần là boolean trong YAML 1.1.",
+      "`k create configmap` không có cờ `--immutable`: `k -n ckad-cfg create cm app-flags --from-literal=FEATURE_X=on --dry-run=client -o yaml > app-flags.yaml`, thêm dòng `immutable: true` ở cấp cao nhất (ngang `data:`), rồi `k apply -f`. Trong YAML viết `FEATURE_X: \"on\"` có nháy cho chắc giá trị là chuỗi.",
       "`--from-literal=password=\"$PW\"` nhận chuỗi thô, kubectl tự mã base64. Đừng `echo -n … | base64` trước. Viết YAML thì dùng `stringData:` cho chuỗi thô, hoặc `data:` với giá trị mã đúng một lần.",
       "Quota không có lệnh tạo LimitRange đi kèm: `k create quota cfg-quota --hard=requests.cpu=200m,requests.memory=256Mi,limits.cpu=400m,limits.memory=512Mi,pods=4`, còn LimitRange phải viết YAML (`k explain limitrange.spec.limits`: `default` là limit mặc định, `defaultRequest` là request mặc định).",
       "Khung Pod nhanh: `k -n ckad-cfg run cfg-app --image=busybox:1.37 --dry-run=client -o yaml -- sleep 86400 > cfg-app.yaml`, xoá dòng `resources: {}`, thêm `envFrom`, `env`, `volumeMounts`, `volumes`. Trong `envFrom`, `prefix` đứng ngang `secretRef`, không nằm trong nó.",
@@ -1227,9 +1227,9 @@ rm drill-lr.yaml
       ],
     },
     tips: [
-      "Ba cờ nguồn của `create configmap` dùng chung được trong một lệnh (`--from-file` nhiều lần, `--from-literal` nhiều lần); riêng `--from-env-file` không trộn được với `--from-file`/`--from-literal`. `--from-file=tên-key=đường-dẫn` đặt tên key khác tên tệp.",
+      "`--from-file=tên-key=đường-dẫn` đặt tên key khác tên tệp; `--from-literal` lặp được nhiều lần trong một lệnh.",
       "Đọc nhanh một Secret: `k get secret S -o jsonpath='{.data.password}' | base64 -d; echo`. Thấy kết quả vẫn còn dạng base64 (kết thúc bằng `=`, toàn chữ và số) là đã mã hai lần.",
-      "`k set env pod/P --list` hay `k exec P -- env` để kiểm biến; `k set env deploy/D --from=configmap/C --prefix=X_` thêm `envFrom` cho Deployment mà không mở YAML.",
+      "Kiểm biến từ bên trong: `k exec P -- env | grep -E '^(X_|Y)' | sort`; kiểm tệp: `k exec P -- ls -l /đường/dẫn` (tệp `subPath` là tệp thường, mount cả volume thì thấy `..data`).",
       "Trước khi tạo Pod trong namespace lạ: `k describe quota,limitrange -n N`. Có quota CPU/bộ nhớ mà không có LimitRange thì mọi container phải khai đủ requests và limits.",
       "Tệp gắn bằng `subPath` và biến môi trường không đổi khi ConfigMap đổi; cần cấu hình tự cập nhật thì mount cả volume vào một thư mục riêng (không phải thư mục có sẵn tệp của image).",
     ],
@@ -1240,7 +1240,7 @@ rm drill-lr.yaml
 ./labs/lab verify ckad d11
 \`\`\`
 
-Verify đọc sự thật trên cluster, chạy khoảng 6–8 giây trên cluster đã khoẻ (đo). Dòng ConfigMap so \`app-config\` với từng byte của \`app.properties\`, \`app-env\` với các cặp \`KHOÁ=giá-trị\` của \`db.env\` theo luật env-file của kubectl, \`app-flags\` đúng \`FEATURE_X=on\` và \`immutable\`; ba tệp đề phải còn nguyên (sha256), sửa tệp đề thì đỏ \`đã bị sửa\`. Dòng Secret giải base64 một lần và so với mật khẩu \`setup.sh\` đã sinh (không bao giờ in ra); mã hai lần thì đỏ với gợi ý (đo), viết bằng \`stringData\` thì đạt (đo). Dòng quota so năm giới hạn của \`cfg-quota\` và mặc định của \`cfg-limits\`, đòi \`ckad-cfg\` đúng hai Pod \`cfg-app\`, \`hungry\` và \`status.used\` khớp tổng resources của chúng (xoá \`hungry\` thì đỏ, đo). Dòng \`cfg-app\` đòi \`envFrom\` (\`prefix: DB_\`), \`valueFrom\`, mount \`/etc/app/app.properties\` bằng \`subPath\` với \`items\`, resources do LimitRange điền (annotation \`kubernetes.io/limit-ranger\`; tự khai đúng 10m/16Mi – 50m/32Mi vẫn đỏ, đo), rồi \`exec\` đọc \`env\` và sha256 của tệp. Dòng cuối chạy \`k create --dry-run=server\` trên chính \`hungry.yaml\` gốc, lấy tài nguyên sau \`requested:\` trong lời thật làm đáp án (lời đỏ không bao giờ nêu tên đó), kiểm Pod \`hungry\` 32Mi Ready, và trạng thái gốc còn khoẻ. Sau \`down\` + \`up\` vẫn đạt (đo, xem README của lab): Pod trần sống qua lần khởi động lại, mọi object nằm trong etcd.
+Verify đọc sự thật trên cluster, chạy khoảng 6–8 giây trên cluster đã khoẻ (đo). Dòng ConfigMap so \`app-config\` với từng byte của \`app.properties\`, \`app-env\` với các cặp \`KHOÁ=giá-trị\` của \`db.env\` theo luật env-file của kubectl, \`app-flags\` đúng \`FEATURE_X=on\` và \`immutable\`; ba tệp đề phải còn nguyên (sha256), sửa tệp đề thì đỏ \`đã bị sửa\`. Dòng Secret giải base64 một lần và so với mật khẩu \`setup.sh\` đã sinh (không bao giờ in ra); mã hai lần thì đỏ với gợi ý (đo), viết bằng \`stringData\` thì đạt (đo). Dòng quota so năm giới hạn của \`cfg-quota\` và mặc định của \`cfg-limits\`, đòi \`ckad-cfg\` đúng hai Pod \`cfg-app\`, \`hungry\` và \`status.used\` khớp tổng resources của chúng (xoá \`hungry\` thì đỏ, đo). Dòng \`cfg-app\` đòi \`envFrom\` (\`prefix: DB_\`), \`valueFrom\`, mount \`/etc/app/app.properties\` bằng \`subPath\` với \`items\`, resources do LimitRange điền (annotation \`kubernetes.io/limit-ranger\`; tự khai đúng 10m/16Mi – 50m/32Mi vẫn đỏ, đo), rồi \`exec\` đọc \`env\` và sha256 của tệp. Dòng cuối chạy \`k create --dry-run=server\` trên chính \`hungry.yaml\` gốc, lấy tài nguyên sau \`requested:\` trong lời thật làm đáp án (lời đỏ không bao giờ nêu tên đó), kiểm Pod \`hungry\` 32Mi Ready, và trạng thái gốc còn khoẻ. Mọi thứ verify đọc nằm trong etcd, Pod trần, tệp ở \`~/ckad/d11\`, \`~/drills/d11\` và \`/root/.lab/ckad-d11\`, nên không mất khi VM tắt; verify chờ apiserver và Pod Ready sau khi VM bật (lần soạn này chưa đo \`down\` + \`up\` riêng cho d11, xem README của lab).
 
 Verify không phân biệt được: bạn tạo ConfigMap, Secret bằng lệnh hay bằng YAML; Secret dùng \`data\` hay \`stringData\`; bản sửa của hungry nằm ở tệp nào (miễn \`hungry.yaml\` còn nguyên). Nó không chấm thời gian: tự bấm giờ theo \`exam.timeTargetMin\`.`,
       verifyOutput: `lab: kiểm d11
@@ -1256,7 +1256,7 @@ Verify không phân biệt được: bạn tạo ConfigMap, Secret bằng lệnh
     review: [
       {
         q: "Bạn tạo `app-env` bằng `--from-file=db.env` thay cho `--from-env-file=db.env`. Pod dùng `envFrom: configMapRef: app-env` có biến `DB_HOST` không? Vì sao?",
-        a: "Không. `--from-file` cho một key duy nhất tên `db.env` với giá trị là cả tệp; `envFrom` biến mỗi key thành một biến, nên chỉ có (hay bị bỏ qua vì tên không hợp lệ) một biến `db.env`. `--from-env-file` mới tách từng dòng `KHOÁ=giá-trị` thành key, bỏ dòng trống và dòng `#`. Verify đỏ `app-env có một key db.env` (đo).",
+        a: "Không. `--from-file` cho một key duy nhất tên `db.env` với giá trị là cả tệp; `envFrom` biến mỗi key thành một biến, nên không có `DB_HOST`, `DB_PORT` hay `JAVA_OPTS`. `--from-env-file` mới tách từng dòng `KHOÁ=giá-trị` thành key, bỏ dòng trống và dòng `#`. Verify đỏ `app-env có một key db.env` (đo).",
       },
       {
         q: "`k get secret db-cred -o jsonpath='{.data.username}'` in `YzJodmNBPT0=`. Chuyện gì đã xảy ra, và app thấy gì?",

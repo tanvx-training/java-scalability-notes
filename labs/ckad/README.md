@@ -285,7 +285,7 @@ cka-w2 không xuống dưới 300 MiB available (thấp nhất 401, ngay sau `up
 - **d09/d10 sau d11:** `verify ckad d10` 5/5 và `verify ckad d09` 5/5 ngay sau `apply.sh` của d11 (d11 không tạo Pod nào trong `ckad`, nên `PSA_VIOLATIONS` không đổi).
 - **Drill:** drill 1 (mount cả volume và `subPath` cùng ConfigMap) đo: bản cả thư mục đổi sau 73 giây, bản `subPath` giữ `INFO`; drill 2: Pod không resources bị `failed quota … must specify`, có LimitRange thì `a`, `b` chạy, `c` bị `exceeded quota: q, requested: requests.memory=16Mi, used: requests.memory=32Mi, limited: requests.memory=32Mi`. Cả hai chạy trong namespace riêng rồi xoá; verify d11 sau đó vẫn 5/5.
 - **Bấm giờ (`timeTargetMin` 6):** máy chạy mỗi câu dưới 6 giây; thời gian người làm ước theo lượng phải gõ của lời giải (đếm ký tự: 435 / 418 / 487 / 1109 / 637 kể cả lệnh kiểm) và thao tác vim: ConfigMap ~4 phút, Secret ~2, quota + LimitRange ~4, Pod `cfg-app` ~8, hungry ~3, tổng ~21 phút; trung bình mỗi dạng câu ~6 phút (khung 4–8 của plan).
-DOWNUP_PLACEHOLDER
+- **Sau `down` + `up`: chưa đo.** `down` lúc 16:42–16:48 sau khi xong buổi; cổng máy chủ (tải 1 phút < 4, 5 phút < 5) không qua trong hơn 45 phút sau đó (tải Mac 9–38 do tiến trình node của dự án khác), nên không bật lại VM. Trạng thái chấm nằm trong etcd, Pod trần (`restartPolicy: Always`), tệp ở `~/ckad/d11`, `~/drills/d11` và `/root/.lab/ckad-d11`; verify chờ như d10 (s26 `wait.sh`, Pod Ready tối đa 180 giây). Lần bật sau: `./labs/lab up ckad` rồi `verify ckad d11`, `d10`, `d09`.
 
 `free -m` (used/available, MiB) và đĩa VM, 2026-11-30:
 
@@ -294,7 +294,6 @@ DOWNUP_PLACEHOLDER
 | trước d11 (sau `up`, verify d10 5/5) | 1491 / 1464 | 1427 / 527 | 1492 / 463 |
 | sau d11 (`apply.sh`, phép thử) | 1640 / 1315 | 1313 / 641 | 1518 / 436 |
 | sau hai drill, trước `down` | 1587 / 1368 | 1332 / 622 | 1528 / 427 |
-FREE_PLACEHOLDER
 
 Đĩa: `cka-cp` 8.5G/19G, `cka-w1` 7.2G/14G, `cka-w2` 6.6G/14G (không đổi); đĩa Mac 17 GiB trống. cka-w2 thấp nhất 427 MiB available, trên ngưỡng 300 MiB: không thu nhỏ object nào.
 
