@@ -12,7 +12,8 @@
 #             Pod front; cổng 8080), front-egress (ckad-front: chọn Pod front, Egress, UDP và TCP 53 tới kube-system); rồi
 #             thử thật: front → api.ckad-back:8080 được (theo tên, thử lại tới 10 giây); front → IP Pod db:8080 và
 #             front → 1.1.1.1:80 bị chặn; Pod tạm trong ckad → IP Pod api:8080 và IP Pod db:8080 bị chặn (Pod tạm phân giải
-#             được tên trước đã, để "bị chặn" không phải do Pod tạm hỏng mạng); ingress-nginx → api được (curl `/api`)
+#             được tên trước đã, để "bị chặn" không phải do Pod tạm hỏng mạng); front → 1.1.1.1 bị chặn chỉ tính khi Pod tạm
+#             (không policy nào chọn) tới được 1.1.1.1:80; ingress-nginx → api được (curl `/api`)
 #   API_FQDN  API_FQDN trong answers.env là tên DNS đầy đủ của Service api theo cluster domain thật (clusterDomain của
 #             kubelet-config, không có thì search của /etc/resolv.conf trong Pod front)
 # Đường bị chặn: curl hết giờ 3 giây hai lần liền (Calico bỏ gói, không trả RST); kết nối được thì thử lại tới 10 giây (policy
@@ -111,6 +112,7 @@ api_ready = [p for p in api_all if cond(p, "Ready") == "True" and (p.get("status
 db_ready = ready_pods(BACK, "app=db")
 db_all = pods(BACK, "app=db")
 fpod = front_pods[0]["metadata"]["name"] if front_pods else None
+ext_blocked = None  # front → 1.1.1.1:80 hết giờ hai lần liền; chỉ có nghĩa khi Pod không bị policy nào chọn tới được đó
 
 # 1. SVC
 bad = []
@@ -222,8 +224,8 @@ else:
     else:
         ok, r = blocked(fx(f"http://{db_ip}:8080/"))
         if not ok: bad.append(f"front → db:8080 cần bị chặn, đang {what(r)}")
-    ok, r = blocked(fx("http://1.1.1.1:80/"))
-    if not ok: bad.append(f"front → 1.1.1.1:80 (ra ngoài) cần bị chặn, đang {what(r)}")
+    ext_blocked, r = blocked(fx("http://1.1.1.1:80/"))
+    if not ext_blocked: bad.append(f"front → 1.1.1.1:80 (ra ngoài) cần bị chặn, đang {what(r)}")
 if ing_api is False: bad.append("ingress-nginx → api cần được (curl /api qua 30080 không tới api)")
 # Thử thật từ một Pod tạm trong ckad (không có policy nào chọn nó): api và db phải bị chặn.
 probe = f"d13-probe-{secrets.token_hex(2)}"
@@ -255,6 +257,10 @@ try:
                     if ip is None: continue
                     ok, r = blocked(px(f"http://{ip}:8080/"))
                     if not ok: bad.append(f"Pod trong ckad → {nm}:8080 cần bị chặn, đang {what(r)}")
+                if ext_blocked:
+                    # front hết giờ tới 1.1.1.1 chỉ chứng minh front-egress chặn nếu Pod không policy tới được chính địa chỉ đó.
+                    ok, r = allowed(px("http://1.1.1.1:80/"), "")
+                    if not ok: bad.append(f"không kết luận được front → ngoài: Pod không policy trong ckad cũng không tới được 1.1.1.1:80 ({what(r)}; VM có ra Internet không?)")
 finally:
     k("-n", "ckad", "delete", "pod", probe, "--ignore-not-found", "--wait=true", "--timeout=30s", timeout=40)
 say("NETPOL", bad)

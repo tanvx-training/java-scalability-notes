@@ -1569,6 +1569,7 @@ st = {
     "ckad-front http://api.ckad-back:8080/": [[0, "api-b2"]], "ckad-front http://10.0.2.8:8080/": [[28, ""]],
     "ckad-front http://1.1.1.1:80/": [[28, ""]], "ckad nslookup": [[0, "Name: api.ckad-back.svc.corp9.example"]],
     "ckad http://10.0.2.6:8080/": [[28, ""]], "ckad http://10.0.2.8:8080/": [[28, ""]],
+    "ckad http://1.1.1.1:80/": [[0, "<html>301 Moved Permanently</html>"]],
   },
 }
 b = st["beh"]
@@ -1583,6 +1584,8 @@ if case == "late":      # policy vừa áp: db còn tới được hai lần r�
     b["ckad-front http://api.ckad-back:8080/"] = [[28, ""], [0, "api-b2"]]
 if case == "flaky":     # một lần hết giờ lẻ rồi lại tới được: chưa đủ hai lần liền, phải đỏ
     b["ckad http://10.0.2.6:8080/"] = [[28, ""], [0, "api-b1"]]
+if case == "nonet":     # VM không ra Internet: front hết giờ tới 1.1.1.1 nhưng Pod không policy cũng vậy -> không kết luận được
+    b["ckad http://1.1.1.1:80/"] = [[28, ""]]
 if case == "svc":       # Service api còn nguyên lỗi đặt sẵn
     st["ckad-back/svc/api"] = {"spec": {"selector": {"app": "apis"}, "ports": [{"port": 8080, "targetPort": 8081}]}}
     st["ckad-back/endpointslices/-l kubernetes.io/service-name=api"] = [{"endpoints": None, "ports": None}]
@@ -1626,6 +1629,9 @@ d13_case late; grep -q '^NETPOL=đạt$' "$WORK/d13out"; a=$?; [ "$(cat "$F/cnt-
 check "d13 facts: policy vừa áp (db còn tới được 2 lần, api hết giờ 1 lần) -> NETPOL đạt nhờ thử lại" $((a+b))
 d13_case flaky; grep -q '^NETPOL=Pod trong ckad → api:8080 cần bị chặn, đang kết nối được$' "$WORK/d13out"
 check "d13 facts: một lần hết giờ lẻ rồi kết nối được -> chưa đủ hai lần liền, NETPOL đỏ" $?
+d13_case nonet
+grep -q '^NETPOL=không kết luận được front → ngoài: Pod không policy trong ckad cũng không tới được 1.1.1.1:80' "$WORK/d13out"
+check "d13 facts: Pod không policy cũng không tới được 1.1.1.1 -> NETPOL đỏ (không xanh giả khi VM không ra Internet)" $?
 d13_case svc
 grep -q '^SVC=selector của Service api cần app=api (đang app=apis); Service api: targetPort 8081 không tới' "$WORK/d13out"; check "d13 facts: Service api còn lỗi đặt sẵn -> SVC đỏ" $?
 d13_case nocreate
