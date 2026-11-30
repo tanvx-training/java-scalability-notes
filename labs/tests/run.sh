@@ -1453,7 +1453,7 @@ check "d12 facts: trạng thái đúng -> năm khoá đều đạt" $((a+b))
 # nhánh đỏ có thể lộ đáp án.
 d12_case leak; printf 'CERT_REASON=Pending\nCERT_RENEWAL=2026-12-01T00:00:00Z\nSF_MAX=100\n' >"$H/drills/d12/answers.env"; d12_sf 7
 d12_cert ckad-api api.ckad.local ckad-api-tls Issuer False "$D12R" >"$F/certificate-ckad-api.json"; d12_run; D12ALL="$D12ALL$(cat "$WORK/d12out")"
-grep -q '^CERT_API=.*ckad-api chưa Ready.*CERT_REASON=Pending chưa khớp' "$WORK/d12out"; a=$?
+grep -q "^CERT_API=.*ckad-api chưa Ready; CERT_REASON=Pending chưa khớp" "$WORK/d12out"; a=$?
 grep -q '^CERT_RENEWAL=CERT_RENEWAL=2026-12-01T00:00:00Z khác status.renewalTime' "$WORK/d12out"; b=$?
 grep -q '^SHOPFEATURE=.*beta-cart: rolloutPercent 7 không phải default.*SF_MAX=100 chưa khớp maximum' "$WORK/d12out"; c=$?
 check "d12 facts: CERT_REASON, CERT_RENEWAL, SF_MAX sai, beta-cart khai 7, ckad-api hỏng -> đỏ đúng dòng" $((a+b+c))

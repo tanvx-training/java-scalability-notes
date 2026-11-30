@@ -72,6 +72,14 @@ k -n ckad get events --field-selector involvedObject.name=ckad-api --sort-by=.la
 k -n ckad patch certificate ckad-api --type merge -p '{"spec":{"issuerRef":{"name":"ckad-selfsigned"}}}'
 k -n ckad wait --for=condition=Ready certificate/ckad-api --timeout=90s
 k -n ckad get certificate
+# Lần chạy lại sau khi ckad-web bị đổi spec (vd. issuerRef): `apply` cho cấp lại, `wait` ở trên có thể đã thấy Ready cũ.
+# Chờ hết condition Issuing (cert-manager gỡ nó khi cấp xong) rồi mới đọc renewalTime.
+end=$((SECONDS + 60))
+while [ -n "$(k -n ckad get certificate ckad-web -o jsonpath='{.status.conditions[?(@.type=="Issuing")].status}')" ]; do
+  [ "$SECONDS" -lt "$end" ] || { echo "d12: ckad-web vẫn đang cấp lại sau 60 giây" >&2; exit 1; }
+  sleep 2
+done
+k -n ckad wait --for=condition=Ready certificate/ckad-web --timeout=60s
 renewal=$(k -n ckad get certificate ckad-web -o jsonpath='{.status.renewalTime}')
 
 echo "== 4. ShopFeature"

@@ -43,7 +43,7 @@ def issuer_ref(c, name):
     kind, group = ref.get("kind") or "Issuer", ref.get("group") or "cert-manager.io"
     if kind == "ClusterIssuer": return f"{name} dùng ClusterIssuer: đề đòi Issuer {ISS} trong ckad"
     if kind != "Issuer" or group != "cert-manager.io": return f"{name}: issuerRef cần kind Issuer, group cert-manager.io (đang {kind}, {group})"
-    if ref.get("name") != ISS: return f"{name}: issuerRef.name {str(ref.get('name'))[:30]} không phải Issuer {ISS}"
+    if ref.get("name") != ISS: return f"{name}: issuerRef.name {str(ref.get('name'))[:30]} sai"
     return None
 def tls(secret, dns):
     # Đọc tls.crt của Secret bằng openssl: (thông tin, lý do đỏ hay None).
@@ -121,7 +121,7 @@ else:
     if r: bad.append(r)
     if sp.get("secretName") != "ckad-api-tls" or sp.get("dnsNames") != ["api.ckad.local"]:
         bad.append("ckad-api: chỉ sửa issuerRef, giữ secretName ckad-api-tls và dnsNames [api.ckad.local] như setup")
-    if cond(api, "Ready") != "True": bad.append("ckad-api chưa Ready (k -n ckad describe certificate ckad-api)")
+    if cond(api, "Ready") != "True": bad.append("ckad-api chưa Ready")
     elif not r:
         info, err = tls("ckad-api-tls", "api.ckad.local")
         if err: bad.append(err)
@@ -132,7 +132,7 @@ if not want: bad.append("không đọc được reason setup.sh đã ghi (/root/
 if why: bad.append(why)
 elif want and got != want:
     # Không in reason của tệp root: đó là đáp án. Người học đọc nó ở describe certificate lúc ckad-api còn hỏng.
-    bad.append(f"CERT_REASON={got[:30]} chưa khớp reason của condition Ready lúc ckad-api hỏng")
+    bad.append(f"CERT_REASON={got[:30]} chưa khớp reason của Ready lúc ckad-api hỏng")
 say("CERT_API", bad)
 
 # 4. CERT_RENEWAL
