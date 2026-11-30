@@ -1227,30 +1227,93 @@ check "ckad_facts: prelude.py không đọc được -> mã 2, stdout rỗng, l�
 # người gửi: mọi verify.sh/check.sh gửi facts qua ckad_facts, không còn cat trực tiếp
 ! grep -n 'cat ".*facts\.sh"' "$LABS"/ckad/sessions/*/*.sh >"$WORK/o" 2>&1; check "verify/check của CKAD không còn gửi facts.sh bằng cat" $?
 
-# ---- CKAD: idiom "create giữ nguyên object đã có" trong setup.sh của d05/d08 ----
-# Khối `if ! k create … fi` phải dừng (mã ≠ 0, in lỗi) với lỗi khác AlreadyExists, và đi tiếp nếu chỉ có AlreadyExists.
-# Tách đúng khối từ setup.sh, trỏ tệp lỗi về $WORK, giả k bằng hàm ghi nội dung $FAKE_ERR rồi trả mã 1.
-for d in d05 d08; do
-  sed -n '/^if ! k create /,/^fi$/p' "$LABS/ckad/sessions/$d/setup.sh" | sed "s#/tmp/$d-create.err#$WORK/$d-create.err#g; s#~/ckad#$WORK/ckad#g" >"$WORK/idiom-$d.sh"
-  [ -s "$WORK/idiom-$d.sh" ]; check "setup.sh $d: có khối if ! k create … fi để thử" $?
-  idiom_run() { # $1 = nội dung lỗi giả; in "tiếp" nếu khối không dừng
-    FAKE_ERR="$1" bash -c 'set -e; k() { printf "%s" "$FAKE_ERR" >&2; return 1; }; . "$1"; echo tiếp' _ "$WORK/idiom-$d.sh" >"$WORK/o" 2>"$WORK/e"
-  }
-  RC=0; idiom_run 'Error from server (AlreadyExists): configmaps "x" already exists
+# ---- CKAD: create_keep (common/vm-create-keep.sh) — "tạo nếu chưa có, lỗi khác thì dừng" trong setup.sh ----
+# create_keep chạy trong VM; thử trên Mac với hàm kubectl giả: ghi $FAKE_ERR ra stderr, trả $FAKE_RC (mặc định 0).
+CK="$LABS/ckad/common/vm-create-keep.sh"
+[ -r "$CK" ]; check "vm-create-keep.sh có và đọc được" $?
+ck_run() { # $1 = stderr giả, $2 = mã trả; in "tiếp" nếu create_keep trả 0
+  FAKE_ERR="$1" FAKE_RC="$2" bash -c 'set -e; kubectl() { printf "%s" "$FAKE_ERR" >&2; return "$FAKE_RC"; }; . "$1"; create_keep /x.yaml || exit 1; echo tiếp' _ "$CK" >"$WORK/o" 2>"$WORK/e"
+}
+RC=0; ck_run '' 0 || RC=$?
+[ "$RC" -eq 0 ]; a=$?; has "$WORK/o" '^tiếp$'; b=$?
+check "create_keep: tạo được -> 0" $((a+b))
+RC=0; ck_run 'Error from server (AlreadyExists): configmaps "x" already exists
 Error from server (AlreadyExists): deployments.apps "y" already exists
-' || RC=$?
-  [ "$RC" -eq 0 ]; a=$?; has "$WORK/o" '^tiếp$'; b=$?
-  check "setup.sh $d: chỉ có AlreadyExists -> đi tiếp" $((a+b))
-  RC=0; idiom_run 'Unable to connect to the server: net/http: TLS handshake timeout
-' || RC=$?
-  [ "$RC" -ne 0 ]; a=$?; ! has "$WORK/o" '^tiếp$'; b=$?; has "$WORK/e" 'TLS handshake timeout'; c=$?
-  check "setup.sh $d: lỗi khác -> dừng mã khác 0, in lỗi ra stderr" $((a+b+c))
-  RC=0; idiom_run 'Error from server (AlreadyExists): configmaps "x" already exists
+' 1 || RC=$?
+[ "$RC" -eq 0 ]; a=$?; has "$WORK/o" '^tiếp$'; b=$?
+check "create_keep: chỉ AlreadyExists -> 0" $((a+b))
+RC=0; ck_run 'Unable to connect to the server: net/http: TLS handshake timeout
+' 1 || RC=$?
+[ "$RC" -ne 0 ]; a=$?; ! has "$WORK/o" '^tiếp$'; b=$?; has "$WORK/e" 'TLS handshake timeout'; c=$?
+check "create_keep: TLS handshake timeout -> 1, in lỗi ra stderr" $((a+b+c))
+RC=0; ck_run 'Error from server (AlreadyExists): configmaps "x" already exists
 Error from server (Forbidden): deployments.apps is forbidden
-' || RC=$?
-  [ "$RC" -ne 0 ]; a=$?; has "$WORK/e" 'Forbidden'; b=$?
-  check "setup.sh $d: AlreadyExists lẫn lỗi khác -> dừng" $((a+b))
+' 1 || RC=$?
+[ "$RC" -ne 0 ]; a=$?; has "$WORK/e" 'Forbidden'; b=$?
+check "create_keep: AlreadyExists lẫn lỗi khác -> 1" $((a+b))
+RC=0; ck_run '' 1 || RC=$?
+[ "$RC" -ne 0 ]; a=$?; ! has "$WORK/o" '^tiếp$'; b=$?; [ -s "$WORK/e" ]; c=$?
+check "create_keep: mã ≠ 0 với stderr rỗng -> 1 và có lời báo" $((a+b+c))
+RC=0; ck_run '
+
+' 1 || RC=$?
+[ "$RC" -ne 0 ]; check "create_keep: stderr chỉ có dòng trắng -> 1" $?
+# setup.sh của CKAD dùng create_keep, không còn idiom cũ
+! grep -n '|| ! grep' "$LABS"/ckad/sessions/*/setup.sh >"$WORK/o" 2>&1; check "không setup.sh nào của ckad còn '|| ! grep'" $?
+for d in d05 d08; do
+  has "$LABS/ckad/sessions/$d/setup.sh" 'create_keep ~/ckad'; a=$?; has "$LABS/ckad/sessions/$d/setup.sh" 'common/vm-create-keep.sh'; b=$?
+  check "setup.sh $d: ghép vm-create-keep.sh và gọi create_keep" $((a+b))
 done
+
+# ---- CKAD d07: hai bảng sha256 kubectl-convert (solve.sh, facts.sh) phải trùng nhau ----
+sed -n 's/^ *v1\.37\.[0-9]*) pinned=\([0-9a-f]\{64\}\) ;;.*/\1/p' "$LABS/ckad/sessions/d07/files/solve.sh" | sort >"$WORK/sha-solve"
+sed -n '/^SHA_ARM64 = {/,/^}/p' "$LABS/ckad/sessions/d07/files/facts.sh" | grep -o '[0-9a-f]\{64\}' | sort >"$WORK/sha-facts"
+[ -s "$WORK/sha-solve" ]; a=$?; cmp -s "$WORK/sha-solve" "$WORK/sha-facts"; b=$?
+check "d07: bảng sha256 kubectl-convert của solve.sh và facts.sh giống hệt nhau" $((a+b))
+# cặp phiên bản<->sha cũng phải khớp
+sed -n 's/^ *\(v1\.37\.[0-9]*\)) pinned=\([0-9a-f]\{64\}\) ;;.*/\2 \1/p' "$LABS/ckad/sessions/d07/files/solve.sh" | sort >"$WORK/shav-solve"
+sed -n '/^SHA_ARM64 = {/,/^}/p' "$LABS/ckad/sessions/d07/files/facts.sh" | sed -n 's/^ *"\([0-9a-f]\{64\}\)": "\(v1\.37\.[0-9]*\)".*/\1 \2/p' | sort >"$WORK/shav-facts"
+[ -s "$WORK/shav-solve" ]; a=$?; cmp -s "$WORK/shav-solve" "$WORK/shav-facts"; b=$?
+check "d07: mỗi sha256 ứng đúng cùng một phiên bản ở solve.sh và facts.sh" $((a+b))
+
+# ---- CKAD facts: mọi lần nhắc answers.env phải đi qua load_answers( ----
+# Cho phép: dòng chú thích (ký tự đầu tiên khác khoảng trắng là #), dòng có `load_answers(`, và chuỗi thông báo lỗi
+# (bad.append("…answers.env…") hoặc return None, "…"). Đường dẫn gán qua biến hay open(…answers.env) thì bị bắt.
+grep -n 'answers\.env' "$LABS"/ckad/sessions/*/files/*facts.sh \
+  | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*#' | grep -v 'load_answers(' \
+  | grep -Ev '(bad\.append\(|return None, )f?"[^"]*answers\.env' >"$WORK/o" || true
+[ ! -s "$WORK/o" ]; check "facts.sh của ckad: answers.env chỉ qua load_answers( (hoặc chú thích, chuỗi báo lỗi)" $?
+cat "$WORK/o"
+# chính luật phải bắt được đường dẫn qua biến
+printf 'p = f"{home}/drills/d09/answers.env"\nans = load_answers(p)\n' >"$WORK/viavar.txt"
+grep -n 'answers\.env' "$WORK/viavar.txt" | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*#' | grep -v 'load_answers(' \
+  | grep -Ev '(bad\.append\(|return None, )f?"[^"]*answers\.env' >"$WORK/o" || true
+[ -s "$WORK/o" ]; check "luật load_answers: bắt đường dẫn answers.env gán qua biến" $?
+
+# ---- CKAD d02: vòng chờ theo time.monotonic(), không time.time() ----
+! grep -n 'time\.time()' "$LABS/ckad/sessions/d02/files/facts.sh" >"$WORK/o" 2>&1; check "d02 facts.sh: vòng chờ không dùng time.time()" $?
+
+# ---- CKAD d05: curl của facts.sh thử lại đúng một lần khi hết giờ ----
+sed -n '/^def curl(/,/^$/p' "$LABS/ckad/sessions/d05/files/facts.sh" >"$WORK/curl-fn.py"
+[ -s "$WORK/curl-fn.py" ]; check "d05 facts.sh: tách được hàm curl" $?
+cat >"$WORK/curl-t.py" <<'PY'
+import sys
+calls = []
+script = sys.argv[1]
+def run(*a, timeout=30, stdin=None):
+    calls.append(a)
+    rc, o = script_rc.pop(0)
+    return rc, o, ""
+exec(open(sys.argv[2]).read())
+cases = {"ok": [(0, "a")], "retry": [(28, ""), (0, "b")], "fail": [(28, ""), (28, ""), (0, "NOPE")]}
+script_rc = list(cases[script])
+r = curl("1.2.3.4", 8080, 1)
+print(r, len(calls))
+PY
+for c in ok retry fail; do python3 "$WORK/curl-t.py" $c "$WORK/curl-fn.py" >"$WORK/o-$c" 2>&1 || true; done
+has "$WORK/o-ok" "^\['a'\] 1$"; check "d05 curl: thành công ngay -> một lần gọi" $?
+has "$WORK/o-retry" "^\['b'\] 2$"; check "d05 curl: hết giờ rồi được -> thử lại một lần, trả kết quả" $?
+has "$WORK/o-fail" "^\[''\] 2$"; check "d05 curl: hết giờ hai lần -> đúng hai lần gọi, tính là lỗi" $?
 
 echo "---"
 echo "$((CASES-FAILS))/$CASES ca đạt"

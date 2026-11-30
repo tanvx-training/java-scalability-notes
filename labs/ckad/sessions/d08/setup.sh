@@ -11,16 +11,14 @@ for w in cka-w1 cka-w2; do
 done'
 done
 vm_put "$SESSION_DIR/files/crashy.yaml" "$cp" /tmp/d08-crashy.yaml
-vm "$cp" 'set -e
-k() { kubectl --request-timeout=15s "$@"; }
+body='set -e
 mkdir -p ~/ckad/d08 ~/drills/d08
 install -m 644 /tmp/d08-crashy.yaml ~/ckad/d08/crashy.yaml
 rm -f /tmp/d08-crashy.yaml ~/drills/d08/answers.env
 # create (không apply): object đã có thì báo AlreadyExists và giữ nguyên; lỗi khác thì dừng.
-if ! k create --save-config -f ~/ckad/d08/crashy.yaml 2>/tmp/d08-create.err; then
-  if grep -v AlreadyExists /tmp/d08-create.err >&2; then rm -f /tmp/d08-create.err; exit 1; fi
-fi
-rm -f /tmp/d08-create.err'
+create_keep ~/ckad/d08/crashy.yaml || exit 1'
+vm "$cp" "$(cat "$SESSION_DIR/../../common/vm-create-keep.sh")
+$body"
 vm "$cp" "D08_KEEP_DONE=${D08_KEEP_DONE:-0}
 $(cat "$SESSION_DIR/files/load.sh")"
 echo "d08: ~/ckad/d08/crashy.yaml sẵn sàng (ConfigMap crashy-config + Deployment crashy: tạo nếu chưa có, đã có thì giữ nguyên); image agnhost 2.67.0, busybox:1.37 có trên cka-w1, cka-w2; đã xoá ~/drills/d08/answers.env của lần trước (nếu có)."

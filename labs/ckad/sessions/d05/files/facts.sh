@@ -44,7 +44,9 @@ def intstr(v, total, up):
 def curl(ip, port, n):
     out = []
     for _ in range(n):
-        rc, o, _ = run("curl", "-s", "--max-time", "2", f"http://{ip}:{port}/", timeout=5)
+        for _try in (0, 1):   # một request hết giờ (kube-proxy, CPU bận) được thử lại đúng một lần trước khi tính là lỗi
+            rc, o, _ = run("curl", "-s", "--max-time", "2", f"http://{ip}:{port}/", timeout=5)
+            if rc == 0: break
         out.append(o.strip() if rc == 0 else "")
     return out
 

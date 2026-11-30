@@ -118,8 +118,8 @@ else:
     if not out.startswith("hello-shop"): bad.append(f"GET /{tok} trả '" + (out or first(err))[:50] + "'")
     else:
         seen, last = False, ""
-        end = time.time() + 20
-        while time.time() < end:
+        end = time.monotonic() + 20
+        while time.monotonic() < end:
             rc, out, err = k("-n", "ckad", "logs", pod["metadata"]["name"], "-c", "log-shipper", "--tail=200")
             if rc == 0 and tok in out: seen = True; break
             last = first(err) if rc else (out.splitlines() or ["(trống)"])[-1][:60]
