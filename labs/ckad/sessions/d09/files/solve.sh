@@ -102,7 +102,8 @@ spec:
         cpu: 50m
         memory: 32Mi
 EOF
-k apply -f psa-web-fixed.yaml
+# Pod đang có mà spec khác (Pod gần như bất biến: apply bị từ chối) thì xoá (chờ tối đa 90 giây) rồi tạo lại.
+k apply -f psa-web-fixed.yaml || { timeout 120 kubectl delete -f psa-web-fixed.yaml --timeout=90s; k apply -f psa-web-fixed.yaml; }
 k -n ckad-sec wait --for=condition=Ready pod/psa-web --timeout=90s
 
 echo "== 4. cap-ping"
@@ -132,7 +133,8 @@ spec:
         cpu: 50m
         memory: 32Mi
 EOF
-k apply -f cap-ping.yaml
+# Pod đang có mà spec khác (Pod gần như bất biến: apply bị từ chối) thì xoá (chờ tối đa 90 giây) rồi tạo lại.
+k apply -f cap-ping.yaml || { timeout 120 kubectl delete -f cap-ping.yaml --timeout=90s; k apply -f cap-ping.yaml; }
 k -n ckad wait --for=condition=Ready pod/cap-ping --timeout=90s
 IP=$(k -n ckad get pod -l app=hello -o jsonpath='{.items[0].status.podIP}')
 k -n ckad exec cap-ping -- grep Cap /proc/1/status

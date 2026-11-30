@@ -162,7 +162,7 @@ else:
         else: sec_ok = True
 if ckad is None: bad.append("không đọc được namespace ckad")
 elif ENF in (ckad["metadata"].get("labels") or {}):
-    bad.append(f"ckad có nhãn {ENF}={(ckad['metadata']['labels'])[ENF]}: Pod tạo lại ở buổi sau sẽ bị từ chối; gỡ: k label ns ckad {ENF}-")
+    bad.append(f"gỡ nhãn enforce của ckad: k label ns ckad {ENF}- (đang {ENF}={(ckad['metadata']['labels'])[ENF]}; Pod tạo lại ở buổi sau sẽ bị từ chối)")
 say("PSA_NS", bad)
 
 # 3. PSA_WEB
