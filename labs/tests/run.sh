@@ -1497,6 +1497,8 @@ if v == "get":
         o = st.get("kube-system/cm/kubelet-config")
         if o is None: sys.exit(1)
         sys.stdout.write(o); sys.exit(0)
+    if ns == "ckad" and a[1] == "pod" and a[2].startswith("d13-probe-"):
+        print(json.dumps({"status": {"conditions": [{"type": "Ready", "status": "True"}]}})); sys.exit(0)
     key = f"{ns}/{a[1]}/" + (f"-l {a[a.index('-l') + 1]}" if "-l" in a else a[2])
     o = st.get(key)
     if o is None: sys.stderr.write(f"NotFound {key}\n"); sys.exit(1)
@@ -1508,8 +1510,10 @@ if v == "exec":
     if cmd[0] == "nslookup": beh(f"{ns} nslookup")
     if cmd[0] == "cat": sys.stdout.write(st.get("resolv", "")); sys.exit(0 if "resolv" in st else 1)
     sys.exit(98)
-if v == "create": sys.stdin.read(); sys.exit(st.get("create_rc", 0))
-if v == "wait": sys.exit(st.get("wait_rc", 0))
+if v == "create":
+    sys.stdin.read()
+    if st.get("create_rc"): sys.stderr.write('Error from server (Forbidden): pods "x" is forbidden: exceeded quota\n'); sys.exit(1)
+    sys.exit(0)
 if v == "delete": sys.exit(0)
 sys.exit(97)
 PYK
@@ -1582,8 +1586,8 @@ if case == "flaky":     # một lần hết giờ lẻ rồi lại tới đượ
 if case == "svc":       # Service api còn nguyên lỗi đặt sẵn
     st["ckad-back/svc/api"] = {"spec": {"selector": {"app": "apis"}, "ports": [{"port": 8080, "targetPort": 8081}]}}
     st["ckad-back/endpointslices/-l kubernetes.io/service-name=api"] = [{"endpoints": None, "ports": None}]
-if case == "noready":   # Pod tạm không Ready: đỏ, vẫn xoá
-    st["wait_rc"] = 1
+if case == "nocreate":  # tạo Pod tạm lỗi (vd. quota): đỏ có lý do, finally vẫn xoá theo tên
+    st["create_rc"] = 1
 if case == "nocm":      # không có kubelet-config: cluster domain lấy từ resolv.conf của front
     del st["kube-system/cm/kubelet-config"]
 if case == "ingress":   # một Ingress cho cả hai path ở ckad-front (backend api không có trong ckad-front): /api 503
@@ -1624,9 +1628,9 @@ d13_case flaky; grep -q '^NETPOL=Pod trong ckad → api:8080 cần bị chặn, 
 check "d13 facts: một lần hết giờ lẻ rồi kết nối được -> chưa đủ hai lần liền, NETPOL đỏ" $?
 d13_case svc
 grep -q '^SVC=selector của Service api cần app=api (đang app=apis); Service api: targetPort 8081 không tới' "$WORK/d13out"; check "d13 facts: Service api còn lỗi đặt sẵn -> SVC đỏ" $?
-d13_case noready
-grep -q '^NETPOL=Pod thử d13-probe-[0-9a-f]\{4\} trong ckad chưa Ready sau 60 giây$' "$WORK/d13out"; a=$?; d13_probe_gone; b=$?
-check "d13 facts: Pod tạm không Ready -> đỏ có lý do, Pod tạm vẫn xoá" $((a+b))
+d13_case nocreate
+grep -q '^NETPOL=không tạo được Pod thử trong ckad: Error from server (Forbidden)' "$WORK/d13out"; a=$?; d13_probe_gone; b=$?
+check "d13 facts: tạo Pod tạm lỗi -> NETPOL đỏ có lý do, finally vẫn xoá theo tên" $((a+b))
 d13_case ingress
 grep -q "^INGRESS=chưa có Ingress shop-api trong ckad-back; curl -H 'Host: shop.ckad.local' :30080/api không trả api-" "$WORK/d13out"; check "d13 facts: thiếu shop-api, /api 503 -> INGRESS đỏ" $?
 ! printf '%s' "$D13ALL" | grep -q 'corp9'; check "d13 facts: không lời nào in cluster domain hay FQDN verify suy ra" $?

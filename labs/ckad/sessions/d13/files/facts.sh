@@ -239,8 +239,9 @@ try:
     rc, out, err = k("create", "-f", "-", stdin=json.dumps(spec).encode())
     if rc != 0: bad.append(f"không tạo được Pod thử trong ckad: {first(err)}")
     else:
-        rc, out, err = k("-n", "ckad", "wait", "--for=condition=Ready", f"pod/{probe}", "--timeout=60s", timeout=75)
-        if rc != 0: bad.append(f"Pod thử {probe} trong ckad chưa Ready sau 60 giây")
+        end = time.monotonic() + 60
+        while cond(kj("-n", "ckad", "get", "pod", probe) or {}, "Ready") != "True" and time.monotonic() < end: time.sleep(1)
+        if cond(kj("-n", "ckad", "get", "pod", probe) or {}, "Ready") != "True": bad.append(f"Pod thử {probe} trong ckad chưa Ready sau 60 giây")
         else:
             px = lambda url: (lambda: curl_exec("ckad", probe, "probe", url))
             end = time.monotonic() + 10
