@@ -219,9 +219,11 @@ cka-w2 không xuống dưới 300 MiB available (thấp nhất 401, ngay sau `up
 | Thời điểm | cka-cp | cka-w1 | cka-w2 |
 |---|---|---|---|
 | trước d09 (sau `restore ckad d08`, verify d08 6/6) | 1491 / 1464 | 1257 / 697 | 1383 / 571 |
-| sau d09 (verify d09 5/5), sau `down` + `up` | chưa đo (cổng máy chủ không qua) | | |
+| sau d09, `down` + `up`, verify d09 5/5 (3 phút sau `up`) | 1615 / 1341 | 1254 / 700 | 1572 / 383 |
 
-Đĩa trước buổi: `cka-cp` 8.4G/19G, `cka-w1` 7.1G/14G, `cka-w2` 6.5G/14G; đĩa Mac 18 GiB trống.
+Đĩa trước và sau buổi như nhau: `cka-cp` 8.4G/19G, `cka-w1` 7.1G/14G, `cka-w2` 6.5G/14G; đĩa Mac 18 GiB trống. cka-w2 thấp nhất 383 MiB available (ngay sau `up`), trên ngưỡng 300 MiB.
+
+- **Sau `down` + `up`** (`down` 13:35, `up` 15:10:59 → 15:11:59): `verify ckad d09` 5/5 lúc 15:14:44 (2:38 sau `up`, gồm vòng chờ; tải cka-cp 5.8). Pod trần `cap-ping`, `psa-web` và Pod hello sống qua lần khởi động lại (RESTARTS +1), nhãn của `ckad-sec`, template hello và `answers.env` còn nguyên. Hai drill của trang chạy đúng như đã in (drill 1: `CreateContainerConfigError` 2 giây sau khi tạo, rồi Ready với `uid=65534`; drill 2: `cap-a` `a80425fb` và `cap-b` `1ffffffffff` ping được, `cap-c` `0` thì `permission denied`), rồi verify lại 5/5.
 
 ## Nghiệm thu đợt 2 (2026-11-29)
 

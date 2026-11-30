@@ -324,14 +324,19 @@ k apply -f drill-web.yaml
 # pod/drill-web created
 k -n ckad-sec get pod drill-web
 # NAME        READY   STATUS                       RESTARTS   AGE
-# drill-web   0/1     CreateContainerConfigError   0          3s
+# drill-web   0/1     CreateContainerConfigError   0          2s
 k -n ckad-sec describe pod drill-web | grep Error:
-#   Warning  Failed  …  kubelet  spec.containers{web}: Error: container has runAsNonRoot and image will run as root (pod: "drill-web_ckad-sec(…)", container: web)
+#   Warning  Failed     1s (x2 over 1s)  kubelet            spec.containers{web}: Error: container has runAsNonRoot and image will run as root (pod: "drill-web_ckad-sec(e48ac561-…)", container: web)
 sed -i 's/runAsNonRoot: true/runAsNonRoot: true\\n    runAsUser: 65534/' drill-web.yaml
 k replace --force -f drill-web.yaml && k -n ckad-sec wait --for=condition=Ready pod/drill-web
+# pod "drill-web" deleted from ckad-sec namespace
+# pod/drill-web replaced
+# pod/drill-web condition met
+k -n ckad-sec exec drill-web -- id
+# uid=65534(nobody) gid=65534(nobody) groups=65534(nobody)
 k -n ckad-sec delete pod drill-web
 \`\`\`
-Đo trên một Pod cùng spec (tên \`psa-web\`, trước khi làm bước 3 của lời giải): PSA **nhận** Pod, vì restricted chỉ đòi \`runAsNonRoot: true\` chứ không đòi một uid cụ thể; kubelet mới là bên phát hiện image chạy root (\`USER\` của agnhost trống) và không chạy container, \`CreateContainerConfigError\` 3 giây sau khi tạo. Thêm \`runAsUser: 65534\` (khác 0) thì chạy: Ready 3 giây sau khi tạo, \`id\` cho \`uid=65534(nobody)\`. Hai lớp kiểm khác nhau: admission đọc manifest, kubelet đọc image. Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này (sau \`psa-web-fixed.yaml\` của lời giải): PSA **nhận** Pod, vì restricted chỉ đòi \`runAsNonRoot: true\` chứ không đòi một uid cụ thể; kubelet mới là bên phát hiện image chạy root (\`USER\` của agnhost trống) và không chạy container: \`CreateContainerConfigError\` 2 giây sau khi tạo (lúc máy bận, 5 giây sau vẫn còn \`ContainerCreating\`: chờ rồi \`get\` lại). Thêm \`runAsUser: 65534\` (khác 0) thì chạy: Ready 3 giây sau \`replace\`, \`id\` cho \`uid=65534(nobody)\`. Hai lớp kiểm khác nhau: admission đọc manifest, kubelet đọc image. Lab không chấm drill này.`,
         },
         {
           text: "Trong 4 phút, namespace `ckad`: so `CapEff` của ba Pod busybox:1.37 `sleep 3600` (resources nhỏ): `cap-a` không securityContext, `cap-b` `privileged: true`, `cap-c` `drop: [ALL]` (không add). Trong mỗi Pod chạy `grep CapEff /proc/1/status` và `ping -c1 <IP Pod hello>`. Pod nào ping được và vì sao? Xoá ba Pod.",
@@ -348,12 +353,15 @@ k -n ckad wait --for=condition=Ready pod/cap-a pod/cap-b pod/cap-c
 IP=$(k -n ckad get pod -l app=hello -o jsonpath='{.items[0].status.podIP}')
 for p in cap-a cap-b cap-c; do echo "$p $(k -n ckad exec $p -- grep CapEff /proc/1/status)"; k -n ckad exec $p -- ping -c1 -W3 $IP | tail -1; done
 # cap-a CapEff:	00000000a80425fb
+# round-trip min/avg/max = 1.483/1.483/1.483 ms
 # cap-b CapEff:	000001ffffffffff
+# round-trip min/avg/max = 1.451/1.451/1.451 ms
 # cap-c CapEff:	0000000000000000
-# ping: permission denied (are you root?)      (dòng ping của cap-c)
+# ping: permission denied (are you root?)
+# command terminated with exit code 1
 k -n ckad delete pod cap-a cap-b cap-c
 \`\`\`
-Đo \`CapEff\` trên các Pod thử cùng spec (tên khác): bộ mặc định của containerd cho root \`00000000a80425fb\` (14 capability, có \`NET_RAW\` là bit 13, nên raw socket được phép như ở \`cap-ping\`; ping trên Pod này không đo), \`privileged: true\` cho mọi capability \`000001ffffffffff\` (và mọi thiết bị của node), chỉ \`drop: [ALL]\` thì \`0\` và ping của busybox báo \`permission denied (are you root?)\`. Bài học: bộ mặc định đã rộng hơn app thường cần; \`drop: [ALL]\` rồi add đúng thứ cần là mặc định nên dùng, và \`privileged\` không bao giờ là cách "cho ping chạy". Lab không chấm drill này (verify đỏ nếu chính \`cap-ping\` thành privileged).`,
+Đo trên cka-cp với đúng các lệnh này: \`cap-a\` và \`cap-b\` ping được, \`cap-c\` thì không. Bộ mặc định của containerd cho root là \`00000000a80425fb\` (14 capability, có \`NET_RAW\` là bit 13, nên ping chạy như ở \`cap-ping\`), \`privileged: true\` cho mọi capability \`000001ffffffffff\` (và mọi thiết bị của node), chỉ \`drop: [ALL]\` thì \`0\` và ping của busybox báo \`permission denied (are you root?)\`. Bài học: bộ mặc định đã rộng hơn app thường cần; \`drop: [ALL]\` rồi add đúng thứ cần là mặc định nên dùng, và \`privileged\` không bao giờ là cách "cho ping chạy". Lab không chấm drill này (verify đỏ nếu chính \`cap-ping\` thành privileged).`,
         },
       ],
     },
@@ -371,7 +379,7 @@ k -n ckad delete pod cap-a cap-b cap-c
 ./labs/lab verify ckad d09
 \`\`\`
 
-Verify đọc sự thật trên cluster và trong kernel của container, chạy khoảng 3 giây trên cluster đã khoẻ (đo). Dòng hello so giá trị **hiệu lực** của từng container (cấp container ghi đè cấp Pod): \`runAsNonRoot\`, \`runAsUser\`/\`runAsGroup\` 10001 và seccomp \`RuntimeDefault\` đặt ở cấp Pod hay lặp ở cả ba container đều đạt, còn \`fsGroup\` 10001 phải ở cấp Pod (chỗ duy nhất có trường đó: chỉ khai ở cấp container thì đỏ \`fsGroup chỉ có ở cấp Pod\`, đo); \`allowPrivilegeEscalation: false\`, \`readOnlyRootFilesystem: true\`, \`drop: [ALL]\`, không add, không privileged cho cả \`wait-catalog\`, \`log-shipper\` và \`hello\`; ba probe của d08 còn; rollout xong, đúng một Pod READY \`2/2\`, \`id\` trong \`hello\` cho \`uid=10001 gid=10001\`, \`touch /x\` trong \`hello\` và \`log-shipper\` báo đúng \`Read-only file system\` (lỗi \`Permission denied\` của đầu vào không tính). Dòng namespace đòi \`ckad-sec\` có \`enforce=restricted\` (\`enforce-version\` không có, \`latest\` hay bản của cluster) và \`ckad\` **không** có nhãn enforce: gắn lên \`ckad\` thì đỏ với gợi ý \`gỡ nhãn enforce của ckad: k label ns ckad pod-security.kubernetes.io/enforce-\` (dòng đỏ đã đo; câu gợi ý đứng đầu lý do). \`psa-web\` phải chạy image, args như đề, uid hiệu lực 65534, Ready, và bản sao spec của nó phải được PodSecurity nhận (\`create --dry-run=server\` vào \`ckad-sec\`): Pod root tạo trước khi gắn nhãn vẫn Running nhưng đỏ (đo). \`cap-ping\` phải là busybox:1.37 với resources nhỏ, \`drop\` có ALL, \`add\` đúng \`[NET_RAW]\`, không privileged, \`CapEff\` của PID 1 đúng \`0000000000002000\`, và \`ping -c1\` tới Pod hello thành công: \`privileged: true\` đỏ (\`CapEff 000001ffffffffff\`), thêm \`runAsUser: 1000\` đỏ (\`CapEff\` 0, ping thất bại), đều đo. \`PSA_VIOLATIONS\` so với số verify tự đếm lúc chấm bằng bản sao từng Pod (như gợi ý cuối), không theo cảnh báo của dry-run nhãn (có lúc chỉ kiểm một phần); số sai một đơn vị thì đỏ (đo). Sau \`down\` + \`up\` vẫn đạt: Pod trần \`cap-ping\`, \`psa-web\` sống qua lần khởi động lại, nhãn namespace và template nằm trong etcd.
+Verify đọc sự thật trên cluster và trong kernel của container, chạy khoảng 3 giây trên cluster đã khoẻ (đo). Dòng hello so giá trị **hiệu lực** của từng container (cấp container ghi đè cấp Pod): \`runAsNonRoot\`, \`runAsUser\`/\`runAsGroup\` 10001 và seccomp \`RuntimeDefault\` đặt ở cấp Pod hay lặp ở cả ba container đều đạt, còn \`fsGroup\` 10001 phải ở cấp Pod (chỗ duy nhất có trường đó: chỉ khai ở cấp container thì đỏ \`fsGroup chỉ có ở cấp Pod\`, đo); \`allowPrivilegeEscalation: false\`, \`readOnlyRootFilesystem: true\`, \`drop: [ALL]\`, không add, không privileged cho cả \`wait-catalog\`, \`log-shipper\` và \`hello\`; ba probe của d08 còn; rollout xong, đúng một Pod READY \`2/2\`, \`id\` trong \`hello\` cho \`uid=10001 gid=10001\`, \`touch /x\` trong \`hello\` và \`log-shipper\` báo đúng \`Read-only file system\` (lỗi \`Permission denied\` của đầu vào không tính). Dòng namespace đòi \`ckad-sec\` có \`enforce=restricted\` (\`enforce-version\` không có, \`latest\` hay bản của cluster) và \`ckad\` **không** có nhãn enforce: gắn lên \`ckad\` thì đỏ với gợi ý \`gỡ nhãn enforce của ckad: k label ns ckad pod-security.kubernetes.io/enforce-\` (dòng đỏ đã đo; câu gợi ý đứng đầu lý do). \`psa-web\` phải chạy image, args như đề, uid hiệu lực 65534, Ready, và bản sao spec của nó phải được PodSecurity nhận (\`create --dry-run=server\` vào \`ckad-sec\`): Pod root tạo trước khi gắn nhãn vẫn Running nhưng đỏ (đo). \`cap-ping\` phải là busybox:1.37 với resources nhỏ, \`drop\` có ALL, \`add\` đúng \`[NET_RAW]\`, không privileged, \`CapEff\` của PID 1 đúng \`0000000000002000\`, và \`ping -c1\` tới Pod hello thành công: \`privileged: true\` đỏ (\`CapEff 000001ffffffffff\`), thêm \`runAsUser: 1000\` đỏ (\`CapEff\` 0, ping thất bại), đều đo. \`PSA_VIOLATIONS\` so với số verify tự đếm lúc chấm bằng bản sao từng Pod (như gợi ý cuối), không theo cảnh báo của dry-run nhãn (có lúc chỉ kiểm một phần); số sai một đơn vị thì đỏ (đo). Sau \`down\` + \`up\` vẫn đạt (đo: 5/5, 2 phút 38 giây sau \`up\` vì verify chờ Pod Ready): Pod trần \`cap-ping\`, \`psa-web\` sống qua lần khởi động lại, nhãn namespace và template nằm trong etcd.
 
 Verify không phân biệt được: bạn siết hello bằng \`edit\`, \`patch\` hay \`apply\`; đặt \`runAsUser\` ở cấp Pod hay lặp ở từng container; đếm \`PSA_VIOLATIONS\` bằng dry-run nhãn hay bằng bản sao từng Pod (cùng một số khi dry-run kiểm đủ). Số đó tính lúc chấm: tạo hay xoá Pod trong \`ckad\` sau khi ghi \`answers.env\` thì phải đếm lại.`,
       verifyOutput: `lab: kiểm d09
