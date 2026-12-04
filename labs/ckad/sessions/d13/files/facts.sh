@@ -9,7 +9,8 @@
 #             (đường được phép: thử lại tới 10 giây)
 #   NETPOL    NetworkPolicy default-deny (ckad-back: mọi Pod, Ingress, không rule nào), api-from-front (ckad-back: chọn Pod api,
 #             không chọn db; một peer namespaceSelector theo kubernetes.io/metadata.name khớp ckad-front kèm podSelector khớp
-#             Pod front; cổng 8080), front-egress (ckad-front: chọn Pod front, Egress, UDP và TCP 53 tới kube-system); rồi
+#             Pod front; cổng 8080), front-egress (ckad-front: chọn Pod front, Egress, UDP và TCP 53 tới kube-system, và một
+#             peer namespaceSelector khớp ckad-back kèm podSelector chọn Pod api, không chọn db, cổng 8080); rồi
 #             thử thật: front → api.ckad-back:8080 được (theo tên, thử lại tới 10 giây); front → IP Pod db:8080 và
 #             front → 1.1.1.1:80 bị chặn; Pod tạm trong ckad → IP Pod api:8080 và IP Pod db:8080 bị chặn (Pod tạm phân giải
 #             được tên trước đã, để "bị chặn" không phải do Pod tạm hỏng mạng); front → 1.1.1.1 bị chặn chỉ tính khi Pod tạm
@@ -208,10 +209,26 @@ if fe is None: bad.append("chưa có NetworkPolicy front-egress trong ckad-front
 else:
     if not front_pods or not sel_match(fe["spec"].get("podSelector"), labels(front_pods[0])): bad.append("front-egress: podSelector cần chọn Pod front")
     if "Egress" not in ptypes(fe): bad.append("front-egress: policyTypes cần Egress")
-    dns = [r for r in fe["spec"].get("egress") or [] if r.get("ports") and any(
+    egress = fe["spec"].get("egress") or []
+    dns = [r for r in egress if r.get("ports") and any(
         NAME_KEY in sel_keys(pe.get("namespaceSelector")) and sel_match(pe.get("namespaceSelector"), {NAME_KEY: "kube-system"}) for pe in r.get("to") or [])]
     if not (any(has_port(r, 53, "UDP") for r in dns) and any(has_port(r, 53, "TCP") for r in dns)):
-        bad.append("front-egress: thiếu DNS, cần egress UDP và TCP 53 tới namespace kube-system")
+        # Rule cổng 53 không có `to` mở DNS tới mọi đích: front vẫn phân giải được, nhưng đề đòi giới hạn tới kube-system.
+        if any(r.get("ports") and not r.get("to") and (has_port(r, 53, "UDP") or has_port(r, 53, "TCP")) for r in egress):
+            bad.append("front-egress: DNS chưa giới hạn tới kube-system (rule cổng 53 không có to: mở DNS tới mọi đích)")
+        else: bad.append("front-egress: thiếu DNS, cần egress UDP và TCP 53 tới namespace kube-system")
+    # Lối ra tới api: một peer có namespaceSelector theo kubernetes.io/metadata.name khớp ckad-back và, trong cùng phần tử,
+    # podSelector chọn Pod api mà không chọn db; cổng 8080 khai rõ. default-deny của ckad-back che mất khác biệt về hành vi
+    # (peer chỉ có namespaceSelector, hay hai peer OR, vẫn không tới được db), nên phải chấm theo hình dạng.
+    back_l = {**labels(back_ns), NAME_KEY: BACK}
+    api_l = [labels(p) for p in api_all] or [{"app": "api"}]
+    db_l = [labels(p) for p in db_all] or [{"app": "db"}]
+    to_api = [1 for r in egress for pe in r.get("to") or []
+              if NAME_KEY in sel_keys(pe.get("namespaceSelector")) and sel_match(pe.get("namespaceSelector"), back_l)
+              and pe.get("podSelector") is not None and all(sel_match(pe.get("podSelector"), l) for l in api_l)
+              and not any(sel_match(pe.get("podSelector"), l) for l in db_l) and r.get("ports") and has_port(r, 8080)]
+    if not to_api:
+        bad.append(f"front-egress: tới api cần một peer namespaceSelector {NAME_KEY}=ckad-back kèm podSelector chọn api, không chọn db (cùng phần tử to), cổng 8080")
 # Thử thật từ Pod front
 api_ip = api_ready[0]["status"]["podIP"] if api_ready else None
 db_ip = db_ready[0]["status"]["podIP"] if db_ready else None

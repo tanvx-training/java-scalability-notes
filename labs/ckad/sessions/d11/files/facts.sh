@@ -18,7 +18,9 @@
 #            db.env, FEATURE_X đúng giá trị; /etc/app/app.properties là tệp thường (không phải symlink ..data của cả
 #            volume) có sha256 bằng tệp đề
 #   HUNGRY   `create --dry-run=server` trên chính ~/ckad/d11/hungry.yaml bị cfg-quota từ chối; QUOTA_REJECT trong answers.env
-#            là (các) tài nguyên ghi trong lời từ chối thật (requested: <tài nguyên>=…); không in tên đó trong lời đỏ. Pod
+#            là (các) tài nguyên ghi trong lời từ chối thật (requested: <tài nguyên>=…); lời đỏ của QUOTA_REJECT chỉ nhắc lại
+#            giá trị người học ghi, không in tên verify suy ra. Các lời đỏ khác của QUOTA và HUNGRY có in tên tài nguyên
+#            (vd. requests.memory: "status.used … lệch", "hungry cần requests.memory 32Mi") vì đó là chữ của đề. Pod
 #            hungry chạy (Ready), image busybox:1.37, requests.memory đúng 32Mi, limits ≤ 50m/64Mi
 # In dạng KHOÁ=giá-trị. Chạy trên cka-cp bằng user ubuntu (kubectl, python3, sudo -n). Chỉ đọc (lệnh ghi duy nhất là
 # --dry-run=server); mỗi lệnh có timeout. Pod đang kết thúc không được tính. $1 của python: $HOME; $2: "tên sha256 …".

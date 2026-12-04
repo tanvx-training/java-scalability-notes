@@ -1467,6 +1467,24 @@ d12_case noans; rm "$H/drills/d12/answers.env"; d12_run
 [ "$(grep -c 'chưa có ~/drills/d12/answers.env' "$WORK/d12out")" -eq 3 ]; check "d12 facts: thiếu answers.env -> đỏ ở cả ba dòng có đáp án" $?
 d12_case rsa; sed 's/"ECDSA","size":256/"RSA","size":2048/; s/"720h"/"2160h"/' "$WORK/d12fix-ok/certificate-ckad-web.json" >"$F/certificate-ckad-web.json"; d12_run
 grep -q '^CERT_WEB=.*duration 2160h không phải 720h.*privateKey cần algorithm ECDSA' "$WORK/d12out"; check "d12 facts: ckad-web sai duration, RSA -> CERT_WEB đỏ" $?
+# cert-manager tự gia hạn ckad-web (status.revision > 1, renewalTime nhảy tới lần sau): giá trị ghi trước đó, sớm hơn hẳn, vẫn đạt.
+d12_renew() { # d12_renew <tên> <revision> <CERT_RENEWAL> : trạng thái đúng, ckad-web có status.revision, answers.env ghi giá trị cho trước
+  d12_case "$1"; sed "s/\"status\":{/\"status\":{\"revision\":$2,/" "$WORK/d12fix-ok/certificate-ckad-web.json" >"$F/certificate-ckad-web.json"
+  printf 'CERT_REASON=%s\nCERT_RENEWAL=%s\nSF_MAX=87\n' "$D12R" "$3" >"$H/drills/d12/answers.env"; d12_run; D12REN="$D12REN$(cat "$WORK/d12out")"
+}
+D12REN=""
+d12_renew rev1 1 2026-12-01T00:00:00Z
+grep -q '^CERT_RENEWAL=CERT_RENEWAL=2026-12-01T00:00:00Z khác status.renewalTime' "$WORK/d12out"; a=$?; ! grep -q '^CERT_RENEWAL_NOTE=' "$WORK/d12out"; b=$?
+check "d12 facts: revision 1, CERT_RENEWAL cũ hơn renewalTime -> CERT_RENEWAL đỏ, không ghi chú" $((a+b))
+d12_renew rev2 2 2026-12-01T00:00:00Z
+[ "$(grep -c '=đạt$' "$WORK/d12out")" -eq 5 ]; a=$?; grep -q '^CERT_RENEWAL_NOTE=ckad-web đã được cấp lại sau khi bạn ghi CERT_RENEWAL' "$WORK/d12out"; b=$?
+check "d12 facts: revision 2, CERT_RENEWAL sớm hơn renewalTime hiện tại -> CERT_RENEWAL đạt kèm ghi chú" $((a+b))
+d12_renew rev2late 2 2026-12-30T00:00:00Z
+grep -q '^CERT_RENEWAL=CERT_RENEWAL=2026-12-30T00:00:00Z khác status.renewalTime' "$WORK/d12out"; check "d12 facts: revision 2, CERT_RENEWAL muộn hơn renewalTime hiện tại -> đỏ" $?
+d12_renew rev2junk 2 sắp-gia-hạn
+grep -q '^CERT_RENEWAL=CERT_RENEWAL=sắp-gia-hạn không phải thời điểm' "$WORK/d12out"; a=$?; ! grep -q '^CERT_RENEWAL_NOTE=' "$WORK/d12out"; b=$?
+check "d12 facts: revision 2, CERT_RENEWAL không phải thời điểm -> đỏ, không ghi chú" $((a+b))
+! printf '%s' "$D12REN" | grep -q -e "$D12RT" -e '2026-12-20'; check "d12 facts: các ca gia hạn không in renewalTime hiện tại" $?
 fi
 
 # ---- CKAD d13: hành vi mạng thử thật (kubectl, curl giả theo bảng), Pod tạm luôn bị xoá, lời đỏ không lộ cluster domain ----
@@ -1599,13 +1617,30 @@ if case == "nocm":      # không có kubelet-config: cluster domain lấy từ r
 if case == "ingress":   # một Ingress cho cả hai path ở ckad-front (backend api không có trong ckad-front): /api 503
     del st["ckad-back/ingress/shop-api"]
     b["ing http://192.168.2.11:30080/api"] = [[0, "<html><head><title>503 Service Temporarily Unavailable</title></head></html>"]]
+fe = st["ckad-front/networkpolicy/front-egress"]["spec"]
+if case == "egns":      # lối ra tới api chỉ có namespaceSelector (mọi Pod của ckad-back): default-deny che db, hành vi như bản đúng
+    fe["egress"][1]["to"] = [{"namespaceSelector": {"matchLabels": {NK: "ckad-back"}}}]
+if case == "egor":      # namespaceSelector và podSelector tách thành hai peer (OR): hành vi như bản đúng, hình dạng sai
+    fe["egress"][1]["to"] = [{"namespaceSelector": {"matchLabels": {NK: "ckad-back"}}}, {"podSelector": {"matchLabels": {"app": "api"}}}]
+if case == "dnsnoto":   # rule cổng 53 không có to: DNS mở tới mọi đích, front vẫn phân giải được
+    del fe["egress"][0]["to"]
+if case == "ddeg":      # đường khác: default-deny gộp Ingress và Egress
+    st["ckad-back/networkpolicy/default-deny"]["spec"]["policyTypes"] = ["Ingress", "Egress"]
+if case == "solve":     # đúng ba policy trong heredoc netpol.yaml của solve.sh (đã đổi sang JSON ở $D13NP)
+    import os
+    for np in json.load(open(os.environ["D13NP"])):
+        st[f"{np['metadata']['namespace']}/networkpolicy/{np['metadata']['name']}"] = np
 json.dump(st, open(f"{d}/state.json", "w"))
 PYG
 ckad_facts "$D13/facts.sh" >"$WORK/d13facts.sh"
+# Ba NetworkPolicy của solve.sh (heredoc netpol.yaml) đổi sang JSON bằng python3 có PyYAML (D10PY của phần d10), cho ca "solve".
+D13NP="$WORK/d13-solve-netpol.json"; : >"$D13NP"
+[ -n "$D10PY" ] && sed -n "/^cat > netpol.yaml <<'EOF'\$/,/^EOF\$/p" "$D13/solve.sh" | sed '1d;$d' |
+  PYTHONPATH="$D10PP" "$D10PY" -c 'import json, sys, yaml; print(json.dumps([d for d in yaml.safe_load_all(sys.stdin) if d]))' >"$D13NP"
 d13_case() { # d13_case <ca> [API_FQDN] : dựng cluster giả và HOME với answers.env, chạy facts.sh
   H="$WORK/d13home-$1"; F="$WORK/d13fix-$1"; mkdir -p "$H/drills/d13" "$F"
   printf 'API_FQDN=%s\n' "${2-api.ckad-back.svc.corp9.example}" >"$H/drills/d13/answers.env"
-  python3 "$WORK/d13gen.py" "$F" "$1"
+  D13NP="$D13NP" python3 "$WORK/d13gen.py" "$F" "$1"
   RC=0; HOME="$H" D13FIX="$F" PATH="$WORK/d13bin:$PATH" bash "$WORK/d13facts.sh" >"$WORK/d13out" 2>"$WORK/d13err" || RC=$?
   D13ALL="$D13ALL$(cat "$WORK/d13out")"
 }
@@ -1645,6 +1680,22 @@ grep -q '^NETPOL=không tạo được Pod thử trong ckad: Error from server (
 check "d13 facts: tạo Pod tạm lỗi -> NETPOL đỏ có lý do, finally vẫn xoá theo tên" $((a+b))
 d13_case ingress
 grep -q "^INGRESS=chưa có Ingress shop-api trong ckad-back; curl -H 'Host: shop.ckad.local' :30080/api không trả api-" "$WORK/d13out"; check "d13 facts: thiếu shop-api, /api 503 -> INGRESS đỏ" $?
+d13_case egns
+grep -q '^NETPOL=front-egress: tới api cần một peer namespaceSelector kubernetes.io/metadata.name=ckad-back kèm podSelector chọn api, không chọn db (cùng phần tử to), cổng 8080$' "$WORK/d13out"
+check "d13 facts: front-egress tới api chỉ có namespaceSelector ckad-back (default-deny che db) -> NETPOL đỏ theo hình dạng" $?
+d13_case egor
+grep -q '^NETPOL=front-egress: tới api cần một peer namespaceSelector' "$WORK/d13out"
+check "d13 facts: front-egress tới api tách namespaceSelector và podSelector thành hai peer (OR) -> NETPOL đỏ" $?
+if [ -s "$D13NP" ]; then
+  d13_case solve; [ "$RC" -eq 0 ]; a=$?; [ "$(grep -c '=đạt$' "$WORK/d13out")" -eq 4 ]; b=$?
+  check "d13 facts: đúng ba NetworkPolicy của solve.sh -> bốn khoá đạt" $((a+b))
+else
+  check "d13 facts: bỏ qua ca policy của solve.sh (không có python3 nào có PyYAML trên máy chạy test)" 0
+fi
+d13_case ddeg; grep -q '^NETPOL=đạt$' "$WORK/d13out"; check "d13 facts: đường khác, default-deny với policyTypes Ingress và Egress -> NETPOL đạt" $?
+d13_case dnsnoto
+grep -q '^NETPOL=front-egress: DNS chưa giới hạn tới kube-system (rule cổng 53 không có to: mở DNS tới mọi đích)$' "$WORK/d13out"
+check "d13 facts: rule DNS không có to (mở DNS tới mọi đích) -> NETPOL đỏ 'chưa giới hạn', khác 'thiếu DNS'" $?
 ! printf '%s' "$D13ALL" | grep -q 'corp9'; check "d13 facts: không lời nào in cluster domain hay FQDN verify suy ra" $?
 [ "$(printf '%s' "$D13ALL" | grep -c '^API_FQDN=API_FQDN=')" -eq 2 ]; check "d13 facts: ca không rò rỉ thật sự đi vào nhánh đỏ của API_FQDN (hai ca)" $?
 

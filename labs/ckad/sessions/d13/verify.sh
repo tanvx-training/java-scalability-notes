@@ -8,7 +8,7 @@
 # đường, Pod tạm tối đa 60 giây) và base-facts.sh: chậm nhất ~14 phút, thường dưới 40 giây.
 . "$LAB_ROOT/ckad/common/facts.sh"
 cp="$LAB_CP"
-echo "  (chờ apiserver, shop, CoreDNS, ingress-nginx và Pod của ckad-front, ckad-back, nếu đang khởi động: tối đa ~11 phút)"
+echo "  (chờ apiserver, shop, CoreDNS, ingress-nginx và Pod của ckad-front, ckad-back, nếu đang khởi động: tối đa ~14 phút)"
 vm "$cp" "$(cat "$LAB_ROOT/cka/sessions/s29/files/wait.sh")" >/dev/null 2>&1 || true
 # Vòng chờ theo đồng hồ, bỏ qua Pod đang kết thúc; namespace chưa có Pod thì không chờ.
 vm "$cp" 'end=$((SECONDS + 180))
