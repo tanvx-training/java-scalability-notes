@@ -75,6 +75,8 @@ def curl_exec(ns, pod, cont, url):
     # Một lần curl trong container: ("open", thân) | ("timeout",) | ("refused",) | ("dns",) | ("err", lời).
     rc, out, err = k("-n", ns, "exec", pod, "-c", cont, "--", "curl", "-sS", "--connect-timeout", "3", "--max-time", "3", url, timeout=15)
     if rc == 0: return ("open", out)
+    # DNS bị egress chặn: curl không ra mã 6 mà hết giờ ở bước tra tên (mã 28, `Resolving timed out`, đo trên Calico).
+    if rc == 28 and "Resolving timed out" in err: return ("dns",)
     if rc == 28: return ("timeout",)
     if rc == 7: return ("refused",)
     if rc == 6: return ("dns",)

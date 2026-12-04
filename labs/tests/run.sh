@@ -1489,8 +1489,8 @@ def beh(key):
     cf = f"{F}/cnt-" + key.replace("/", "_").replace(" ", "_").replace(":", "_")
     n = int(open(cf).read()) if os.path.exists(cf) else 0
     open(cf, "w").write(str(n + 1))
-    rc, out = seq[min(n, len(seq) - 1)]
-    sys.stdout.write(out); sys.exit(rc)
+    rc, out, *err = seq[min(n, len(seq) - 1)]
+    sys.stdout.write(out); sys.stderr.write("".join(err)); sys.exit(rc)
 v = a[0]
 if v == "get":
     if a[1] == "cm":
@@ -1579,6 +1579,9 @@ if case == "openall":   # policy mở hết ckad-back: Pod của ckad tới đư
 if case == "nodns":     # front-egress thiếu DNS: tên không phân giải được
     st["ckad-front/networkpolicy/front-egress"]["spec"]["egress"].pop(0)
     b["ckad-front http://api.ckad-back:8080/"] = [[6, ""]]
+if case == "nodns28":   # như trên, nhưng như đo thật trên Calico: curl hết giờ ở bước tra tên (mã 28, Resolving timed out)
+    st["ckad-front/networkpolicy/front-egress"]["spec"]["egress"].pop(0)
+    b["ckad-front http://api.ckad-back:8080/"] = [[28, "", "curl: (28) Resolving timed out after 3002 milliseconds\ncommand terminated with exit code 28\n"]]
 if case == "late":      # policy vừa áp: db còn tới được hai lần rồi mới hết giờ; api hết giờ một lần rồi được
     b["ckad-front http://10.0.2.8:8080/"] = [[0, "db-c1"], [0, "db-c1"], [28, ""], [28, ""]]
     b["ckad-front http://api.ckad-back:8080/"] = [[28, ""], [0, "api-b2"]]
@@ -1625,6 +1628,9 @@ check "d13 facts: policy mở hết ckad-back -> NETPOL đỏ (Pod trong ckad t�
 d13_case nodns
 grep -q '^NETPOL=front-egress: thiếu DNS, cần egress UDP và TCP 53 tới namespace kube-system; front không phân giải được api.ckad-back: egress của front chưa mở DNS' "$WORK/d13out"
 check "d13 facts: front-egress thiếu DNS -> NETPOL đỏ với gợi ý DNS" $?
+d13_case nodns28
+grep -q '^NETPOL=front-egress: thiếu DNS, cần egress UDP và TCP 53 tới namespace kube-system; front không phân giải được api.ckad-back: egress của front chưa mở DNS' "$WORK/d13out"
+check "d13 facts: DNS bị chặn, curl hết giờ ở bước tra tên (mã 28 như đo) -> NETPOL đỏ với gợi ý DNS, không phải 'hết giờ'" $?
 d13_case late; grep -q '^NETPOL=đạt$' "$WORK/d13out"; a=$?; [ "$(cat "$F/cnt-ckad-front_http___10.0.2.8_8080_")" -eq 4 ]; b=$?
 check "d13 facts: policy vừa áp (db còn tới được 2 lần, api hết giờ 1 lần) -> NETPOL đạt nhờ thử lại" $((a+b))
 d13_case flaky; grep -q '^NETPOL=Pod trong ckad → api:8080 cần bị chặn, đang kết nối được$' "$WORK/d13out"
