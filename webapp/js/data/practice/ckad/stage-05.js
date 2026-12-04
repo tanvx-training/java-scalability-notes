@@ -35,9 +35,9 @@ export const sessions = [
 
 **NetworkPolicy là allow-list cộng dồn, không có rule deny.** Pod không bị policy nào chọn thì mở hoàn toàn. Ngay khi một policy chọn Pod theo hướng Ingress (hay Egress), hướng đó của Pod chỉ còn những gì **tổng** các policy chọn nó cho phép. \`default-deny\` (\`podSelector: {}\`, \`policyTypes: [Ingress]\`, không rule) chỉ làm một việc: chọn mọi Pod của \`ckad-back\` để chúng thành "đóng"; \`api-from-front\` cộng thêm một lối vào cho Pod api. Không có cách viết "chặn X": muốn chặn thì đừng cho phép. Hệ quả ngược: một policy \`allow-all\` thêm vào sau sẽ mở lại mọi thứ, dù \`default-deny\` vẫn còn. Trong một phần tử \`from\`, \`namespaceSelector\` và \`podSelector\` cùng chỗ là AND (Pod \`app=front\` **của** \`ckad-front\`); tách thành hai phần tử (hai dấu \`-\`) là OR (mọi Pod của \`ckad-front\`, **hoặc** Pod \`app=front\` của chính \`ckad-back\`). Drill 2 đo đúng khác biệt này. Nhãn \`kubernetes.io/metadata.name\` có sẵn trên mọi namespace, nên chọn namespace theo tên mà không phải tự gắn nhãn.
 
-**Egress chặn cả DNS nếu quên.** \`front-egress\` chọn Pod front theo hướng Egress: từ lúc đó front chỉ đi ra được những đích được liệt kê, **kể cả CoreDNS**. Quên rule UDP/TCP 53 tới \`kube-system\` thì mọi tên đều hỏng và lỗi trông như Service sai: @@NODNS@@ Mở DNS trước, rồi mới mở đích.
+**Egress chặn cả DNS nếu quên.** \`front-egress\` chọn Pod front theo hướng Egress: từ lúc đó front chỉ đi ra được những đích được liệt kê, **kể cả CoreDNS**. Quên rule UDP/TCP 53 tới \`kube-system\` thì mọi tên đều hỏng và lỗi trông như mạng tới đích chậm: đo trên lab, bỏ rule DNS khỏi \`front-egress\` thì \`curl api.ckad-back:8080\` từ front ra \`curl: (28) Resolving timed out after 3002 milliseconds\`. Gói DNS bị bỏ nên curl hết giờ ở bước tra tên (mã 28), chứ không phải \`Could not resolve host\` (mã 6) như khi tên không tồn tại. Đọc kỹ chữ \`Resolving\`: đó là DNS, không phải đích. Mở DNS trước, rồi mới mở đích.
 
-**Calico cần vài giây, và một lần hết giờ chưa phải bằng chứng.** Calico chặn bằng cách bỏ gói (không trả RST), nên đường bị chặn là curl hết giờ (mã 28), còn \`connection refused\` (mã 7) nghĩa là có ai đó trả lời. Đo trên lab: @@TIMING@@ Vì vậy verify thử lại đường được phép tới 10 giây và chỉ coi một đường là bị chặn khi hết giờ 3 giây hai lần liền.`,
+**Calico áp policy nhanh, nhưng một lần hết giờ chưa phải bằng chứng.** Calico chặn bằng cách bỏ gói (không trả RST), nên đường bị chặn là curl hết giờ (mã 28), còn \`connection refused\` (mã 7) nghĩa là có ai đó trả lời. Đo trên lab (ba lần mỗi chiều): áp \`netpol.yaml\` rồi thử ngay từ front thì front → db hết giờ ngay lần thử đầu, dưới 1 giây sau \`apply\`, và front → api được ngay lần đầu; xoá policy thì front → db mở lại trong 0–1 giây. Trên lab rảnh, policy gần như tức thì. Nhưng trên máy bận, \`exec\` có thể hết giờ vì lý do khác (đo: lúc tải máy chủ trên 40, \`kubectl exec\` hết giờ và verify đỏ \`không kết luận được\` chứ không xanh). Vì vậy verify thử lại đường được phép tới 10 giây, chỉ coi một đường là bị chặn khi hết giờ 3 giây hai lần liền, và chỉ tính front → 1.1.1.1 bị chặn khi một Pod không bị policy nào chọn tới được đúng địa chỉ đó (để VM mất Internet không thành xanh giả).`,
     refs: [
       { label: "CKAD Study Guide, chương 21 (Services)", href: "#/docs/ckadbook-21" },
       { label: "CKAD Study Guide, chương 22 (Ingresses)", href: "#/docs/ckadbook-22" },
@@ -86,7 +86,7 @@ export const sessions = [
       "Không có `k create ingress` trong đầu? Có: `k create ingress shop-api -n ckad-back --class=nginx --rule='shop.ckad.local/api*=api:8080' $do`. Dấu `*` cuối path cho `pathType: Prefix`, không có `*` là `Exact`.",
       "Một Ingress không trỏ được Service ở namespace khác: backend luôn cùng namespace với Ingress. Hai namespace thì hai Ingress cùng host; ingress-nginx gộp chúng vào một server `shop.ckad.local`.",
       "NetworkPolicy không có lệnh `create`: chép mẫu từ trang Network Policies trên kubernetes.io. Một phần tử `from` có cả `namespaceSelector` và `podSelector` là AND; hai phần tử riêng (hai dấu `-`) là OR.",
-      "Egress mà quên DNS thì mọi tên đều hỏng: curl báo `Could not resolve host`, trông như Service sai. Mở UDP và TCP 53 tới `kube-system` trước, rồi mới mở đích.",
+      "Egress mà quên DNS thì mọi tên đều hỏng: curl báo `Resolving timed out` (mã 28, gói DNS bị bỏ), trông như đích chậm. Mở UDP và TCP 53 tới `kube-system` trước, rồi mới mở đích.",
       "Thử kết nối bị chặn luôn có hạn giờ: `curl -sS --max-time 3`. Bị policy chặn thì curl hết giờ (mã 28); `connection refused` (mã 7) là có gói trả lời, không phải policy.",
     ],
     solution: `@@SOLUTION@@`,
@@ -101,33 +101,39 @@ export const sessions = [
       ],
       timeTargetMin: 7,
       drills: [
-        { text: "@@DRILL1@@", timeLimitMin: 5, solution: `CHƯA ĐO (bản nháp script):
-
-\`\`\`bash
-alias k=kubectl; shopt -s expand_aliases
-do="--dry-run=client -o yaml"
-set -x
+        {
+          text: "Trong 5 phút, namespace mới `ckad-drill13`: Deployment `web` (agnhost 2.67.0 `serve-hostname --port 8080`, resources 10m/16Mi – 50m/32Mi), `k expose` với `--port 80` mà không khai `targetPort`. Thử curl tới Service, đọc lỗi, sửa. Rồi Ingress `web` bằng lệnh imperative: host `drill.ckad.local`, path `/app` dạng Prefix → `web:80`. Kiểm `pathType`, curl `/app/x` và `/other` qua 30080. Xoá namespace.",
+          timeLimitMin: 5,
+          solution: `\`\`\`bash
 k create ns ckad-drill13
 k -n ckad-drill13 create deploy web --image=registry.k8s.io/e2e-test-images/agnhost:2.67.0 -- /agnhost serve-hostname --port 8080
 k -n ckad-drill13 set resources deploy web --requests=cpu=10m,memory=16Mi --limits=cpu=50m,memory=32Mi
 k -n ckad-drill13 expose deploy web --port 80
 k -n ckad-drill13 rollout status deploy web --timeout=90s
 k -n ckad-drill13 get endpointslices -l kubernetes.io/service-name=web
+# NAME        ADDRESSTYPE   PORTS   ENDPOINTS                     AGE
+# web-w94fh   IPv4          80      10.244.62.168,10.244.95.134   3s
 k -n ckad-drill13 exec deploy/web -- curl -sS --max-time 3 http://web/
+# curl: (7) Failed to connect to web port 80 after 91 ms: Could not connect to server
+# command terminated with exit code 7
 k -n ckad-drill13 patch svc web --type json -p '[{"op":"replace","path":"/spec/ports/0/targetPort","value":8080}]'
 k -n ckad-drill13 create ingress web --class=nginx --rule='drill.ckad.local/app*=web:80'
 k -n ckad-drill13 get ingress web -o jsonpath='{.spec.rules[0].http.paths[0].pathType}{"\\n"}'
+# Prefix
 W1=$(k get node cka-w1 -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
 sleep 5
 curl -sS --max-time 3 -H 'Host: drill.ckad.local' "http://$W1:30080/app/x"; echo
+# web-7b4f676976-rznn8
 curl -sS --max-time 3 -o /dev/null -w '%{http_code}\\n' -H 'Host: drill.ckad.local' "http://$W1:30080/other"
+# 404
 k delete ns ckad-drill13
-\`\`\`` },
-        { text: "@@DRILL2@@", timeLimitMin: 6, solution: `CHƯA ĐO (bản nháp script):
-
-\`\`\`bash
-alias k=kubectl; shopt -s expand_aliases
-set -x
+\`\`\`
+Đo trên cka-cp với đúng các lệnh này. \`expose --port 80\` không khai \`--target-port\` thì \`targetPort\` mặc định bằng \`port\`: EndpointSlice có đủ hai IP nhưng ở cổng 80, nơi không ai nghe, nên curl bị từ chối ngay (mã 7). Endpoints có mà vẫn refused là dấu hiệu của \`targetPort\`, không phải selector. \`*\` cuối path trong \`--rule\` cho \`pathType: Prefix\`, nên \`/app/x\` tới \`web\`; \`/other\` không khớp rule nào nên ingress-nginx trả 404 từ backend mặc định. (\`set resources\` sau \`create deploy\` làm Deployment rollout thêm một lần; \`rollout status\` chờ bản cũ xong.) Lab không chấm drill này.`,
+        },
+        {
+          text: "Trong 6 phút, AND hay OR trong `from`: namespace `ckad-drill13a` có Pod `srv` (agnhost `serve-hostname --port 8080`, nhãn `app=srv`) và Pod `c1` (nhãn `role=client`); namespace `ckad-drill13b` có `c2` (`role=client`) và `c3` (`role=other`). Viết policy `srv-in` cho `srv` với một phần tử `from` gồm cả `namespaceSelector` (ckad-drill13b) và `podSelector` (`role=client`). Đoán ai vào được, thử từ ba Pod. Tách thành hai phần tử, đoán lại, thử lại. Xoá hai namespace.",
+          timeLimitMin: 6,
+          solution: `\`\`\`bash
 k create ns ckad-drill13a
 k create ns ckad-drill13b
 img=registry.k8s.io/e2e-test-images/agnhost:2.67.0
@@ -161,11 +167,19 @@ spec:
 YAML
 try() { for p in "ckad-drill13a c1" "ckad-drill13b c2" "ckad-drill13b c3"; do set -- $p; printf '%s/%s: ' $1 $2; k -n $1 exec $2 -- curl -sS --max-time 3 -o /dev/null -w '%{http_code}\\n' http://$SRV:8080/ 2>&1 | tail -n1; done; }
 k apply -f drill-and.yaml; sleep 5; try
+# ckad-drill13a/c1: command terminated with exit code 28
+# ckad-drill13b/c2: 200
+# ckad-drill13b/c3: command terminated with exit code 28
 sed -i 's/^      podSelector:/    - podSelector:/' drill-and.yaml
 k apply -f drill-and.yaml; sleep 5; try
+# ckad-drill13a/c1: 200
+# ckad-drill13b/c2: 200
+# ckad-drill13b/c3: 200
 k delete ns ckad-drill13a ckad-drill13b
 rm drill-and.yaml
-\`\`\`` },
+\`\`\`
+Đo trên cka-cp với đúng các lệnh này. Một phần tử có cả hai selector là AND: chỉ \`c2\` (\`role=client\` **và** ở \`ckad-drill13b\`) vào được. Lệnh \`sed\` biến \`podSelector\` thành phần tử thứ hai của \`from\` (thêm \`- \`): giờ là OR. \`c3\` vào được vì nó ở \`ckad-drill13b\` (phần tử 1). \`c1\` vào được vì \`podSelector\` đứng một mình chỉ chọn Pod **cùng namespace với policy**, tức \`role=client\` ở \`ckad-drill13a\` (phần tử 2). Chỉ một dấu \`-\` mà đổi hẳn ý nghĩa. Đây là chỗ \`api-from-front\` của buổi này viết AND. Lab không chấm drill này.`,
+        },
       ],
     },
     tips: [
@@ -178,10 +192,29 @@ rm drill-and.yaml
     outcome: {
       md: `@@OUTCOME@@`,
       verifyOutput: `@@VERIFYOUT@@`,
-      projectDelta: "Ứng dụng mẫu tách thành hai namespace: `ckad-front` mở ra ngoài qua Ingress `/`, `ckad-back` qua `/api` cùng host `shop.ckad.local`; mạng nội bộ đóng mặc định, chỉ mở front → api và ingress-nginx → api, front chỉ đi ra DNS và api. Đây là buổi cuối của đợt CKAD có lab; d14 trở đi là ôn và mock.",
+      projectDelta: "Ứng dụng mẫu tách thành hai namespace: `ckad-front` mở ra ngoài qua Ingress `/`, `ckad-back` qua `/api` cùng host `shop.ckad.local`; mạng nội bộ đóng mặc định, chỉ mở front → api và ingress-nginx → api, front chỉ đi ra DNS và api. Buổi d14 chuyển sang kỹ năng phòng thi CKAD: imperative, dry-run, explain, tra docs.",
     },
     review: [
-      
+      {
+        q: "Từ Pod front, `curl api.ckad-back:8080` bị `connection refused`. `k get endpoints api` in `<none>`. Bạn làm gì, theo thứ tự nào?",
+        a: "Endpoints rỗng nghĩa là selector không khớp Pod Ready nào: so `k -n ckad-back get svc api -o jsonpath='{.spec.selector}'` (`app=apis`) với `k -n ckad-back get pod --show-labels` (`app=api`), sửa selector. Endpoints có hai IP rồi mà vẫn refused thì nhìn `targetPort` (8081) so với `containerPort` (8080). Refused đến ngay (mã 7) vì kube-proxy từ chối kết nối tới Service không có endpoint; policy thì làm hết giờ (mã 28).",
+      },
+      {
+        q: "Vì sao không viết một Ingress duy nhất trong `ckad-front` cho cả `/` lẫn `/api`?",
+        a: "`backend.service.name` chỉ trỏ Service cùng namespace với Ingress; không có cú pháp `api.ckad-back`. Một Ingress trong `ckad-front` với `/api` → `api` sẽ trỏ tới Service `api` không tồn tại trong `ckad-front`. Hai Ingress cùng host, mỗi cái ở namespace của Service nó trỏ; ingress-nginx gộp các rule cùng host vào một server.",
+      },
+      {
+        q: "Bạn đã có `default-deny` và `api-from-front` trong `ckad-back`. Một đồng nghiệp thêm policy `allow-all` (`podSelector: {}`, `ingress: [{}]`) để \"thử nhanh\". Chuyện gì xảy ra với `db`?",
+        a: "`db` mở cho mọi nguồn. NetworkPolicy là allow-list cộng dồn, không có rule deny: tổng các policy chọn Pod quyết định, và `allow-all` cho phép tất cả. `default-deny` không \"thắng\" được gì. Đo: verify đỏ `Pod trong ckad → api:8080 cần bị chặn, đang kết nối được; Pod trong ckad → db…`. Front thì vẫn không tới được db vì `front-egress` chặn ở phía đi ra; chỉ một Pod không bị egress giới hạn mới thấy lỗ hổng.",
+      },
+      {
+        q: "`front-egress` chỉ có rule tới `api` cổng 8080. Curl từ front ra gì, và vì sao?",
+        a: "`curl: (28) Resolving timed out after 3002 milliseconds` (đo): front không gửi được gói DNS tới CoreDNS (UDP/TCP 53 ở `kube-system`), nên hết giờ ở bước tra tên trước khi chạm tới api. Thêm rule egress UDP và TCP 53 tới namespace `kube-system`. Dùng IP thay tên thì qua được, nhưng đề và app thật đều gọi bằng tên.",
+      },
+      {
+        q: "Trong `api-from-front`, `namespaceSelector` và `podSelector` nằm cùng một phần tử `from`. Nếu tách thành hai phần tử thì ai vào được `api`?",
+        a: "Thành OR: mọi Pod của `ckad-front` (phần tử namespaceSelector), **hoặc** Pod `app=front` của chính `ckad-back` (podSelector đứng một mình chọn Pod cùng namespace với policy). Drill 2 đo đúng điều này: bản AND chỉ cho `c2`, bản OR cho cả `c1`, `c2`, `c3`. Verify d13 đòi peer có cả hai selector cùng chỗ.",
+      },
     ],
   },
 ];
