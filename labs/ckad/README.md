@@ -429,3 +429,28 @@ Chuỗi sạch d01–d08 kèm chụp mốc mất 17:57 (lần đầu tới d08 1
 | sau `restore ckad d08` từ `ckad-mid` của lần chạy sạch (verify d08 6/6) | 1490 / 1465 | 1239 / 716 | 1552 / 403 |
 
 Đĩa: `cka-cp` 8.4G/19G, `cka-w1` 7.1G/14G, `cka-w2` 6.5G/14G. cka-w2 thấp nhất 359–403 MiB available ở trạng thái d08 (359 ngay sau lần khởi động chậm), vẫn trên ngưỡng 300 MiB.
+
+## Nghiệm thu đợt 4 (2026-12-05)
+
+Chạy trên ba VM `cka-*` thật, không chụp snapshot nào (log không có dòng chụp; `grep -ci snapshot` trên mọi log = 0). Cổng khởi động (ba mẫu cách 20 giây, tải 1/5 phút): 2.85/2.60, 2.65/2.56, 2.40/2.51; không có OrbStack. Tải Mac trong chuỗi 3–6.4, không lúc nào quá 10. Đĩa Mac: 28 GiB trước, 30 GiB sau, không chụp nên không đổi đáng kể.
+
+- **Snapshot.** Trước và sau mỗi VM có đúng 11 mốc CKA (`st0-done` … `st9-done`, kèm `st8-upgraded`) cộng `ckad-mid`; `diff` hai danh sách `multipass info --snapshots` giống hệt nhau. Log không có lệnh `delete`, `launch` hay `purge` nào tới VM.
+- **Đường mốc.** `restore ckad d08` in `Sẽ khôi phục các VM về mốc 'ckad-mid' (sau buổi 'd08')`, verify d08 6/6. `restore ckad d11` cũng đi mốc `ckad-mid`, rồi `áp lời giải buổi 'd08'` (chạy lại `d08/apply.sh`), `d09`, `d10`, `d11`; `verify ckad d11` 5/5.
+- **Selftest.** `selftest ckad --from d09` chạy khi `restore` đã trả 0: d09 5/5, d10 5/5, d11 5/5, d12 5/5, d13 4/4, d14–d17 bỏ qua (chưa có script), `selftest xong, 5 buổi đạt`. Không dòng chụp snapshot nào.
+- **Dữ liệu.** `webapp/js/data/practice/index.js` cho 39 buổi `published` của `ckad` (43 buổi tổng).
+
+| Lệnh | Thời gian | Kết quả |
+|---|---|---|
+| `up ckad` (ba VM đang Stopped) | 0:52 | rc 0 |
+| `restore ckad d08 --yes` (đường mốc) | 5:14 | rc 0, verify d08 6/6 |
+| `selftest ckad --from d09` | 2:11 | rc 0, d09–d13 đạt, 5 buổi |
+| `restore ckad d11 --yes` (mốc + áp d08…d11) | 7:44 | rc 0 |
+| `verify ckad d11` | 0:03 | rc 0, 5/5 |
+
+`free -m` (used/available, MiB) sau `restore ckad d11` và verify d11 5/5:
+
+| Thời điểm | cka-cp | cka-w1 | cka-w2 |
+|---|---|---|---|
+| trạng thái d11 | 1620 / 1335 | 1275 / 680 | 1439 / 515 |
+
+cka-w2 thấp nhất 515 MiB available, trên ngưỡng 300 MiB. Đĩa Mac (`df -h ~`): 28 GiB trống trước chuỗi, 30 GiB sau.
