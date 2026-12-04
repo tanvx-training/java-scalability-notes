@@ -40,10 +40,7 @@ expect_eq "Certificate ckad-web: Issuer ckad-selfsigned, 720h/240h, ECDSA 256, R
   "đạt" echo "$(fact CERT_WEB)"
 expect_eq "Certificate ckad-api: issuerRef đã sửa, Ready; CERT_REASON khớp reason lúc hỏng" \
   "đạt" echo "$(fact CERT_API)"
-# Cert đã tự gia hạn sau khi người học ghi CERT_RENEWAL: facts.sh vẫn tính đạt và in thêm CERT_RENEWAL_NOTE (không có giá trị
-# nào của cluster); ghi chú đó nối vào nhãn.
-note="$(fact CERT_RENEWAL_NOTE)"
-expect_eq "CERT_RENEWAL khớp status.renewalTime của ckad-web${note:+ ($note)}" \
+expect_eq "CERT_RENEWAL khớp status.renewalTime của ckad-web" \
   "đạt" echo "$(fact CERT_RENEWAL)"
 expect_eq "ShopFeature dark-mode, beta-cart (default của schema); SF_MAX khớp schema; gốc còn khoẻ" \
   "đạt" sf_base_row

@@ -8,9 +8,7 @@
 #                 ckad-web-tls (openssl) có SAN DNS:web.ckad.local, khoá EC 256 bit, notAfter − notBefore = 720h
 #   CERT_API      Certificate ckad-api (setup.sh tạo): issuerRef đã sửa thành Issuer ckad-selfsigned, secretName, dnsNames
 #                 giữ như setup, Ready=True, tls.crt của ckad-api-tls có SAN DNS:api.ckad.local; CERT_REASON khớp tệp reason
-#   CERT_RENEWAL  CERT_RENEWAL khớp status.renewalTime hiện tại của ckad-web (so theo thời điểm); cert đã được cấp lại
-#                 (status.revision > 1) mà giá trị ghi sớm hơn hẳn renewalTime hiện tại thì vẫn đạt, kèm dòng
-#                 CERT_RENEWAL_NOTE (verify.sh in nó sau nhãn dòng xanh; không chứa giá trị nào của cluster)
+#   CERT_RENEWAL  CERT_RENEWAL khớp status.renewalTime hiện tại của ckad-web (so theo thời điểm)
 #   SHOPFEATURE   ShopFeature dark-mode (enabled true, rolloutPercent 25, owner web), beta-cart (enabled false,
 #                 rolloutPercent bằng default của schema đọc từ CRD); SF_MAX khớp maximum của rolloutPercent trong CRD
 # Lời đỏ không in reason của tệp root, renewalTime của cluster, maximum hay default của schema, và không in reason/message
@@ -138,7 +136,7 @@ elif want and got != want:
 say("CERT_API", bad)
 
 # 4. CERT_RENEWAL
-bad, renewed = [], False
+bad = []
 rt = ((web or {}).get("status") or {}).get("renewalTime")
 got, why = need("CERT_RENEWAL")
 if web is None: bad.append("chưa có Certificate ckad-web")
@@ -146,18 +144,9 @@ elif not rt: bad.append("ckad-web chưa có status.renewalTime (chưa cấp xong
 if why: bad.append(why)
 elif ts(got) is None: bad.append(f"CERT_RENEWAL={got[:30]} không phải thời điểm dạng 2006-01-02T15:04:05Z như status.renewalTime")
 elif rt and ts(got) != ts(rt):
-    # cert-manager tự gia hạn ckad-web ở renewalTime (480 giờ sau khi cấp): sau đó revision > 1 và renewalTime nhảy tới lần
-    # sau. Giá trị người học ghi trước lúc đó (sớm hơn hẳn renewalTime hiện tại) vẫn tính là đạt, kèm một ghi chú trung tính.
-    rev = ((web or {}).get("status") or {}).get("revision")
-    if isinstance(rev, int) and rev > 1 and ts(got) < ts(rt):
-        renewed = True
-    else:
-        # Không in renewalTime của cluster: đó là đáp án.
-        bad.append(f"CERT_RENEWAL={got[:30]} khác status.renewalTime hiện tại của ckad-web (cert cấp lại thì giá trị đổi: đọc lại)")
+    # Không in renewalTime của cluster: đó là đáp án.
+    bad.append(f"CERT_RENEWAL={got[:30]} khác status.renewalTime hiện tại của ckad-web (cert cấp lại thì giá trị đổi: đọc lại)")
 say("CERT_RENEWAL", bad)
-if renewed and not bad:
-    # Dòng phụ cho verify.sh (không in giá trị nào của cluster).
-    print("CERT_RENEWAL_NOTE=ckad-web đã được cấp lại sau khi bạn ghi CERT_RENEWAL; giá trị cũ vẫn được chấp nhận")
 
 # 5. SHOPFEATURE
 bad = []

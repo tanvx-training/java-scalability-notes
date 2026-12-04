@@ -1467,24 +1467,12 @@ d12_case noans; rm "$H/drills/d12/answers.env"; d12_run
 [ "$(grep -c 'chưa có ~/drills/d12/answers.env' "$WORK/d12out")" -eq 3 ]; check "d12 facts: thiếu answers.env -> đỏ ở cả ba dòng có đáp án" $?
 d12_case rsa; sed 's/"ECDSA","size":256/"RSA","size":2048/; s/"720h"/"2160h"/' "$WORK/d12fix-ok/certificate-ckad-web.json" >"$F/certificate-ckad-web.json"; d12_run
 grep -q '^CERT_WEB=.*duration 2160h không phải 720h.*privateKey cần algorithm ECDSA' "$WORK/d12out"; check "d12 facts: ckad-web sai duration, RSA -> CERT_WEB đỏ" $?
-# cert-manager tự gia hạn ckad-web (status.revision > 1, renewalTime nhảy tới lần sau): giá trị ghi trước đó, sớm hơn hẳn, vẫn đạt.
-d12_renew() { # d12_renew <tên> <revision> <CERT_RENEWAL> : trạng thái đúng, ckad-web có status.revision, answers.env ghi giá trị cho trước
-  d12_case "$1"; sed "s/\"status\":{/\"status\":{\"revision\":$2,/" "$WORK/d12fix-ok/certificate-ckad-web.json" >"$F/certificate-ckad-web.json"
-  printf 'CERT_REASON=%s\nCERT_RENEWAL=%s\nSF_MAX=87\n' "$D12R" "$3" >"$H/drills/d12/answers.env"; d12_run; D12REN="$D12REN$(cat "$WORK/d12out")"
-}
-D12REN=""
-d12_renew rev1 1 2026-12-01T00:00:00Z
-grep -q '^CERT_RENEWAL=CERT_RENEWAL=2026-12-01T00:00:00Z khác status.renewalTime' "$WORK/d12out"; a=$?; ! grep -q '^CERT_RENEWAL_NOTE=' "$WORK/d12out"; b=$?
-check "d12 facts: revision 1, CERT_RENEWAL cũ hơn renewalTime -> CERT_RENEWAL đỏ, không ghi chú" $((a+b))
-d12_renew rev2 2 2026-12-01T00:00:00Z
-[ "$(grep -c '=đạt$' "$WORK/d12out")" -eq 5 ]; a=$?; grep -q '^CERT_RENEWAL_NOTE=ckad-web đã được cấp lại sau khi bạn ghi CERT_RENEWAL' "$WORK/d12out"; b=$?
-check "d12 facts: revision 2, CERT_RENEWAL sớm hơn renewalTime hiện tại -> CERT_RENEWAL đạt kèm ghi chú" $((a+b))
-d12_renew rev2late 2 2026-12-30T00:00:00Z
-grep -q '^CERT_RENEWAL=CERT_RENEWAL=2026-12-30T00:00:00Z khác status.renewalTime' "$WORK/d12out"; check "d12 facts: revision 2, CERT_RENEWAL muộn hơn renewalTime hiện tại -> đỏ" $?
-d12_renew rev2junk 2 sắp-gia-hạn
-grep -q '^CERT_RENEWAL=CERT_RENEWAL=sắp-gia-hạn không phải thời điểm' "$WORK/d12out"; a=$?; ! grep -q '^CERT_RENEWAL_NOTE=' "$WORK/d12out"; b=$?
-check "d12 facts: revision 2, CERT_RENEWAL không phải thời điểm -> đỏ, không ghi chú" $((a+b))
-! printf '%s' "$D12REN" | grep -q -e "$D12RT" -e '2026-12-20'; check "d12 facts: các ca gia hạn không in renewalTime hiện tại" $?
+# ckad-web đã cấp lại (status.revision 2) mà CERT_RENEWAL là một thời điểm sớm hơn: vẫn phải khớp đúng renewalTime hiện tại.
+d12_case rev2; sed 's/"status":{/"status":{"revision":2,/' "$WORK/d12fix-ok/certificate-ckad-web.json" >"$F/certificate-ckad-web.json"
+printf 'CERT_REASON=%s\nCERT_RENEWAL=2026-12-01T00:00:00Z\nSF_MAX=87\n' "$D12R" >"$H/drills/d12/answers.env"; d12_run
+grep -q '^CERT_RENEWAL=CERT_RENEWAL=2026-12-01T00:00:00Z khác status.renewalTime hiện tại của ckad-web (cert cấp lại thì giá trị đổi: đọc lại)$' "$WORK/d12out"; a=$?
+! grep -q -e "$D12RT" "$WORK/d12out"; b=$?
+check "d12 facts: revision 2, CERT_RENEWAL sớm hơn renewalTime hiện tại -> đỏ 'đọc lại', không in renewalTime" $((a+b))
 fi
 
 # ---- CKAD d13: hành vi mạng thử thật (kubectl, curl giả theo bảng), Pod tạm luôn bị xoá, lời đỏ không lộ cluster domain ----
@@ -1686,11 +1674,13 @@ check "d13 facts: front-egress tới api chỉ có namespaceSelector ckad-back (
 d13_case egor
 grep -q '^NETPOL=front-egress: tới api cần một peer namespaceSelector' "$WORK/d13out"
 check "d13 facts: front-egress tới api tách namespaceSelector và podSelector thành hai peer (OR) -> NETPOL đỏ" $?
-if [ -s "$D13NP" ]; then
+if [ -z "$D10PY" ]; then
+  check "d13 facts: bỏ qua ca policy của solve.sh (không có python3 nào có PyYAML trên máy chạy test)" 0
+elif [ "$(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))))' "$D13NP" 2>/dev/null)" != 3 ]; then
+  check "d13 facts: không trích được đúng ba NetworkPolicy từ heredoc netpol.yaml của solve.sh (có PyYAML; xem $D13NP)" 1
+else
   d13_case solve; [ "$RC" -eq 0 ]; a=$?; [ "$(grep -c '=đạt$' "$WORK/d13out")" -eq 4 ]; b=$?
   check "d13 facts: đúng ba NetworkPolicy của solve.sh -> bốn khoá đạt" $((a+b))
-else
-  check "d13 facts: bỏ qua ca policy của solve.sh (không có python3 nào có PyYAML trên máy chạy test)" 0
 fi
 d13_case ddeg; grep -q '^NETPOL=đạt$' "$WORK/d13out"; check "d13 facts: đường khác, default-deny với policyTypes Ingress và Egress -> NETPOL đạt" $?
 d13_case dnsnoto
