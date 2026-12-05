@@ -349,7 +349,7 @@ sed -i 's/^    securityContext:$/    securityContext:\\n      privileged: true/'
 sed -i '/add: \\["NET_RAW"\\]/d' cap-c.yaml                                       # chỉ drop ALL
 for p in cap-a cap-b cap-c; do k apply -f $p.yaml; done
 k -n ckad wait --for=condition=Ready pod/cap-a pod/cap-b pod/cap-c
-IP=$(k -n ckad get pod -l app=hello -o jsonpath='{.items[0].status.podIP}')
+IP=$(k -n ckad get pod -l app=hello -o json | jq -r '[.items[] | select(.metadata.deletionTimestamp | not)][0].status.podIP')
 for p in cap-a cap-b cap-c; do echo "$p $(k -n ckad exec $p -- grep CapEff /proc/1/status)"; k -n ckad exec $p -- ping -c1 -W3 $IP | tail -1; done
 # cap-a CapEff:	00000000a80425fb
 # round-trip min/avg/max = 1.483/1.483/1.483 ms

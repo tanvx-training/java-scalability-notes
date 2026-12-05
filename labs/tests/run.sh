@@ -1612,6 +1612,23 @@ if case == "egor":      # namespaceSelector và podSelector tách thành hai pee
     fe["egress"][1]["to"] = [{"namespaceSelector": {"matchLabels": {NK: "ckad-back"}}}, {"podSelector": {"matchLabels": {"app": "api"}}}]
 if case == "dnsnoto":   # rule cổng 53 không có to: DNS mở tới mọi đích, front vẫn phân giải được
     del fe["egress"][0]["to"]
+if case == "dnsany":    # rule DNS đúng tới kube-system, thêm một rule cổng 53 không có to: DNS mở ra mọi đích
+    fe["egress"].append({"ports": [{"protocol": "UDP", "port": 53}, {"protocol": "TCP", "port": 53}]})
+NOTIN = lambda ns: {"matchExpressions": [{"key": NK, "operator": "NotIn", "values": [ns]}]}
+aff = st["ckad-back/networkpolicy/api-from-front"]["spec"]
+if case == "affnotin":  # api-from-front: namespaceSelector NotIn [kube-system] (chọn cả ckad-front lẫn mọi namespace khác)
+    aff["ingress"][0]["from"][0]["namespaceSelector"] = NOTIN("kube-system")
+if case == "egnotin":   # front-egress tới api: namespaceSelector NotIn [kube-system] (default-deny che phần thừa)
+    fe["egress"][1]["to"][0]["namespaceSelector"] = NOTIN("kube-system")
+if case == "dnsnotin":  # rule DNS: namespaceSelector NotIn [ckad-back] (cổng 53 tới Pod của mọi namespace khác)
+    fe["egress"][0]["to"][0]["namespaceSelector"] = NOTIN("ckad-back")
+if case == "affnoports":  # api-from-front không khai ports: mọi cổng của api mở cho front
+    del aff["ingress"][0]["ports"]
+if case == "egexpr":    # đường khác: rule tới api viết bằng matchExpressions
+    fe["egress"][1]["to"] = [{"namespaceSelector": {"matchExpressions": [{"key": NK, "operator": "In", "values": ["ckad-back"]}]},
+                              "podSelector": {"matchExpressions": [{"key": "app", "operator": "In", "values": ["api"]}]}}]
+if case == "egmerged":  # đường khác: rule DNS và rule api gộp trong một egress entry (hai peer, ba cổng)
+    fe["egress"] = [{"to": fe["egress"][0]["to"] + fe["egress"][1]["to"], "ports": fe["egress"][0]["ports"] + fe["egress"][1]["ports"]}]
 if case == "ddeg":      # đường khác: default-deny gộp Ingress và Egress
     st["ckad-back/networkpolicy/default-deny"]["spec"]["policyTypes"] = ["Ingress", "Egress"]
 if case == "solve":     # đúng ba policy trong heredoc netpol.yaml của solve.sh (đã đổi sang JSON ở $D13NP)
@@ -1686,6 +1703,23 @@ d13_case ddeg; grep -q '^NETPOL=đạt$' "$WORK/d13out"; check "d13 facts: đư�
 d13_case dnsnoto
 grep -q '^NETPOL=front-egress: DNS chưa giới hạn tới kube-system (rule cổng 53 không có to: mở DNS tới mọi đích)$' "$WORK/d13out"
 check "d13 facts: rule DNS không có to (mở DNS tới mọi đích) -> NETPOL đỏ 'chưa giới hạn', khác 'thiếu DNS'" $?
+d13_case dnsany
+grep -q '^NETPOL=front-egress: DNS mở ra mọi đích' "$WORK/d13out"
+check "d13 facts: rule DNS đúng tới kube-system cộng rule cổng 53 không có to -> NETPOL đỏ 'DNS mở ra mọi đích'" $?
+d13_case affnotin
+grep -q '^NETPOL=api-from-front: namespaceSelector phải chọn đúng ckad-front' "$WORK/d13out"
+check "d13 facts: api-from-front với namespaceSelector NotIn [kube-system] -> NETPOL đỏ 'phải chọn đúng ckad-front'" $?
+d13_case egnotin
+grep -q '^NETPOL=front-egress: namespaceSelector tới api phải chọn đúng ckad-back' "$WORK/d13out"
+check "d13 facts: front-egress tới api với namespaceSelector NotIn [kube-system] -> NETPOL đỏ 'phải chọn đúng ckad-back'" $?
+d13_case dnsnotin
+grep -q '^NETPOL=front-egress: namespaceSelector của rule DNS phải chọn đúng kube-system' "$WORK/d13out"
+check "d13 facts: rule DNS với namespaceSelector NotIn [ckad-back] -> NETPOL đỏ 'phải chọn đúng kube-system'" $?
+d13_case affnoports
+grep -q '^NETPOL=api-from-front: rule từ front cần khai ports có TCP 8080' "$WORK/d13out"
+check "d13 facts: api-from-front không khai ports (mọi cổng) -> NETPOL đỏ, đòi cổng 8080 như rule tới api" $?
+d13_case egexpr; grep -q '^NETPOL=đạt$' "$WORK/d13out"; check "d13 facts: đường khác, rule tới api viết bằng matchExpressions -> NETPOL đạt" $?
+d13_case egmerged; grep -q '^NETPOL=đạt$' "$WORK/d13out"; check "d13 facts: đường khác, rule DNS và rule api gộp một egress entry -> NETPOL đạt" $?
 ! printf '%s' "$D13ALL" | grep -q 'corp9'; check "d13 facts: không lời nào in cluster domain hay FQDN verify suy ra" $?
 [ "$(printf '%s' "$D13ALL" | grep -c '^API_FQDN=API_FQDN=')" -eq 2 ]; check "d13 facts: ca không rò rỉ thật sự đi vào nhánh đỏ của API_FQDN (hai ca)" $?
 
@@ -1713,6 +1747,12 @@ for c in ok retry fail; do python3 "$WORK/curl-t.py" $c "$WORK/curl-fn.py" >"$WO
 has "$WORK/o-ok" "^\['a'\] 1$"; check "d05 curl: thành công ngay -> một lần gọi" $?
 has "$WORK/o-retry" "^\['b'\] 2$"; check "d05 curl: hết giờ rồi được -> thử lại một lần, trả kết quả" $?
 has "$WORK/o-fail" "^\[''\] 2$"; check "d05 curl: hết giờ hai lần -> đúng hai lần gọi, tính là lỗi" $?
+
+# ---- CKAD d09 trên trang: drill CapEff lấy IP Pod hello bỏ Pod đang terminating, như solve.sh (không items[0]) ----
+D09SEC="$(sed -n '/^    id: "d09",$/,/^    id: "d10",$/p' "$(dirname "$LABS")/webapp/js/data/practice/ckad/stage-04.js")"
+[ -n "$D09SEC" ]; a=$?; ! printf '%s\n' "$D09SEC" | grep -q 'app=hello.*items\[0\]'; b=$?
+[ "$(printf '%s\n' "$D09SEC" | grep -c '^IP=.*app=hello.*select(.metadata.deletionTimestamp | not)')" -ge 2 ]; c=$?
+check "d09 trang: chọn Pod app=hello không dùng items[0], lời giải và drill đều lọc deletionTimestamp" $((a+b+c))
 
 echo "---"
 echo "$((CASES-FAILS))/$CASES ca đạt"
