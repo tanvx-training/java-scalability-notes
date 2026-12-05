@@ -1,0 +1,9 @@
+# d14 — namespace ckad-speed trống, mang dấu setup (setup.sh tạo bằng create_keep sau khi xoá bản không có dấu). Có dấu thì
+# begin/apply.sh lần sau giữ nguyên namespace và mọi thứ người học đã làm trong đó.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ckad-speed
+  labels:
+    app.kubernetes.io/part-of: ckad
+    ckad.devprep.io/d14-setup: "1"

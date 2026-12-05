@@ -1723,6 +1723,205 @@ d13_case egmerged; grep -q '^NETPOL=đạt$' "$WORK/d13out"; check "d13 facts: �
 ! printf '%s' "$D13ALL" | grep -q 'corp9'; check "d13 facts: không lời nào in cluster domain hay FQDN verify suy ra" $?
 [ "$(printf '%s' "$D13ALL" | grep -c '^API_FQDN=API_FQDN=')" -eq 2 ]; check "d13 facts: ca không rò rỉ thật sự đi vào nhánh đỏ của API_FQDN (hai ca)" $?
 
+# ---- CKAD d14: 15 câu ngắn trong ckad-speed, context speed, EXPLAIN_TYPE; lời đỏ không lộ token hay kiểu của explain ----
+# kubectl giả bằng Python đọc $D14FIX/state.json: `-n ckad-speed get <nhiều loại> -o json` trả mọi object của namespace,
+# `get ns ckad-speed`, `config view -o json` (kubeconfig giả), `explain …` (kiểu cố tình lạ intX7), `auth can-i <verb> pods`,
+# `exec s08 -- printenv MODE LEVEL`. sudo giả in token (cố tình lạ) và context ban đầu setup.sh ghi. Mọi lệnh ghi vào
+# $D14FIX/log. Grep toàn bộ output bắt được nếu token, base64 của nó hay kiểu của explain bị in ra.
+D14="$LABS/ckad/sessions/d14/files"
+D14TOK="TokQ9zz8Ww7Vv6Uu5Tt4"
+mkdir -p "$WORK/d14bin"
+cat >"$WORK/d14bin/kubectl" <<'PYK'
+#!/usr/bin/env python3
+import json, os, sys
+F = os.environ["D14FIX"]; st = json.load(open(f"{F}/state.json"))
+a = [x for x in sys.argv[1:] if not x.startswith("--request-timeout")]
+open(f"{F}/log", "a").write(" ".join(a) + "\n")
+ns = "-"
+if "-n" in a: i = a.index("-n"); ns = a[i + 1]; del a[i:i + 2]
+v = a[0]
+if v == "config" and a[1:3] == ["view", "-o"]: print(json.dumps(st["config"])); sys.exit(0)
+if v == "explain":
+    if "explain" not in st: sys.stderr.write("error: couldn't find resource\n"); sys.exit(1)
+    sys.stdout.write(st["explain"]); sys.exit(0)
+if v == "get" and a[1] == "ns":
+    if st.get("ns") is None: sys.stderr.write('Error from server (NotFound): namespaces "ckad-speed" not found\n'); sys.exit(1)
+    print(json.dumps(st["ns"])); sys.exit(0)
+if v == "get" and ns == "ckad-speed" and "," in a[1]:
+    if st.get("items") is None: sys.exit(1)
+    print(json.dumps({"kind": "List", "items": st["items"]})); sys.exit(0)
+if v == "auth" and a[1] == "can-i":
+    ok = st["cani"].get(a[2], False)
+    print("yes" if ok else "no"); sys.exit(0 if ok else 1)
+if v == "exec" and a[1] == "s08":
+    env = st.get("printenv")
+    if env is None: sys.exit(1)
+    print("\n".join(env)); sys.exit(0)
+sys.exit(97)
+PYK
+printf '#!/bin/bash\ncase "$*" in\n  "-n cat /root/.lab/ckad-d14/token") echo "$D14TOK" ;;\n  "-n cat /root/.lab/ckad-d14/context") [ -f "$D14FIX/ctxrec" ] && cat "$D14FIX/ctxrec" || exit 1 ;;\n  *) exit 1 ;;\nesac\n' >"$WORK/d14bin/sudo"
+chmod +x "$WORK/d14bin/kubectl" "$WORK/d14bin/sudo"
+cat >"$WORK/d14gen.py" <<'PYG'
+# d14gen.py <thư mục> <ca> <token>: dựng state.json của trạng thái giải xong rồi làm hỏng theo ca.
+import base64, json, os, sys
+d, case, tok = sys.argv[1], sys.argv[2], sys.argv[3]
+B = lambda s: base64.b64encode(s.encode()).decode()
+NS = "ckad-speed"
+R = {"requests": {"cpu": "10m", "memory": "16Mi"}, "limits": {"cpu": "50m", "memory": "32Mi"}}
+BUSY, AGN = "busybox:1.37", "registry.k8s.io/e2e-test-images/agnhost:2.67.0"
+RDY = [{"type": "Ready", "status": "True"}]
+def meta(name, **kw): return {"name": name, "namespace": NS, **kw}
+def pod(name, labels, ctr, ip=None, phase="Running", **spec):
+    st = {"phase": phase, "conditions": RDY if phase == "Running" else [{"type": "Ready", "status": "False"}]}
+    if ip: st["podIP"] = ip
+    return {"kind": "Pod", "metadata": meta(name, labels=labels), "spec": {"containers": [ctr], **spec}, "status": st}
+def ctr(name, image, cmd, **kw): return {"name": name, "image": image, "command": cmd, "resources": json.loads(json.dumps(R)), **kw}
+envx = [{"name": "MODE", "value": "exam"}]
+s01 = pod("s01", {"run": "s01", "tier": "tools", "checked": "yes"}, ctr("s01", BUSY, ["sleep", "3600"]))
+s01["metadata"]["annotations"] = {"owner": "exam"}
+s02 = {"kind": "Deployment", "metadata": meta("s02", generation=3, annotations={"deployment.kubernetes.io/revision": "3"}, labels={"app": "s02"}),
+       "spec": {"replicas": 2, "selector": {"matchLabels": {"app": "s02"}}, "template": {"metadata": {"labels": {"app": "s02"}},
+                "spec": {"containers": [ctr("agnhost", AGN, ["/agnhost", "serve-hostname"], env=envx)]}}},
+       "status": {"observedGeneration": 3, "replicas": 2, "updatedReplicas": 2, "readyReplicas": 2, "availableReplicas": 2}}
+p2 = [pod(f"s02-7d-{x}", {"app": "s02", "pod-template-hash": "7d"}, ctr("agnhost", AGN, ["/agnhost", "serve-hostname"], env=envx), ip)
+      for x, ip in (("a1", "10.0.1.11"), ("b2", "10.0.2.12"))]
+svc = {"kind": "Service", "metadata": meta("s02"), "spec": {"selector": {"app": "s02"}, "ports": [{"port": 80, "targetPort": 9376, "protocol": "TCP"}]}}
+eps = {"kind": "EndpointSlice", "metadata": meta("s02-xk2", labels={"kubernetes.io/service-name": "s02"}),
+       "endpoints": [{"addresses": ["10.0.1.11"], "conditions": {"ready": True}}, {"addresses": ["10.0.2.12"], "conditions": {"ready": True}}],
+       "ports": [{"port": 9376, "protocol": "TCP"}]}
+cm = {"kind": "ConfigMap", "metadata": meta("s04"), "data": {"MODE": "fast", "LEVEL": "3"}}
+root = {"kind": "ConfigMap", "metadata": meta("kube-root-ca.crt"), "data": {"ca.crt": "x"}}
+sec = {"kind": "Secret", "metadata": meta("s05"), "type": "Opaque", "data": {"token": B(tok)}}
+job = {"kind": "Job", "metadata": meta("s06"), "spec": {"completions": 3, "parallelism": 3, "template": {"spec": {"restartPolicy": "Never",
+       "containers": [ctr("s06", BUSY, ["echo", "done"])]}}},
+       "status": {"succeeded": 3, "conditions": [{"type": "Complete", "status": "True"}]}}
+p6 = [pod(f"s06-{x}", {"job-name": "s06"}, ctr("s06", BUSY, ["echo", "done"]), phase="Succeeded") for x in ("q1", "q2", "q3")]
+cj = {"kind": "CronJob", "metadata": meta("s07"), "spec": {"schedule": "*/30 * * * *", "suspend": True, "jobTemplate": {"spec": {"template": {"spec": {
+      "restartPolicy": "OnFailure", "containers": [{"name": "s07", "image": BUSY, "command": ["date"]}]}}}}}}
+s08 = pod("s08", {"run": "s08"}, ctr("s08", BUSY, ["sleep", "3600"], envFrom=[{"configMapRef": {"name": "s04"}}]))
+sa = {"kind": "ServiceAccount", "metadata": meta("s09")}
+dsa = {"kind": "ServiceAccount", "metadata": meta("default")}
+s09 = pod("s09", {"run": "s09"}, ctr("s09", BUSY, ["sleep", "3600"]), serviceAccountName="s09")
+quota = {"kind": "ResourceQuota", "metadata": meta("s10"), "spec": {"hard": {"pods": "10", "requests.cpu": "1"}}}
+role = {"kind": "Role", "metadata": meta("s11"), "rules": [{"apiGroups": [""], "resources": ["pods"], "verbs": ["get", "list"]}]}
+rb = {"kind": "RoleBinding", "metadata": meta("s11"), "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": "s11"},
+      "subjects": [{"kind": "ServiceAccount", "name": "s09", "namespace": NS}]}
+items = [s01, s02, *p2, svc, eps, cm, root, sec, job, *p6, cj, s08, sa, dsa, s09, quota, role, rb]
+cfg = {"current-context": "adm9@clus9", "clusters": [{"name": "clus9", "cluster": {}}], "users": [{"name": "adm9", "user": {}}],
+       "contexts": [{"name": "adm9@clus9", "context": {"cluster": "clus9", "user": "adm9"}},
+                    {"name": "speed", "context": {"cluster": "clus9", "user": "adm9", "namespace": NS}}]}
+st = {"ns": {"metadata": {"name": NS, "labels": {"ckad.devprep.io/d14-setup": "1"}}}, "items": items, "config": cfg,
+      "explain": "KIND:       Pod\nVERSION:    v1\n\nFIELD: runAsUser <intX7>\n\n\nDESCRIPTION:\n    The UID to run the entrypoint of the container process.\n",
+      "cani": {"get": True, "list": True}, "printenv": ["fast", "3"]}
+ctxrec = "adm9@clus9\n\n"
+by = lambda kind, name: next(o for o in items if o["kind"] == kind and o["metadata"]["name"] == name)
+if case == "empty":     # đầu vào: namespace trống (chỉ kube-root-ca.crt, SA default), chưa có context speed
+    st["items"] = [root, dsa]; st["config"]["contexts"].pop(); st["cani"] = {}; st["printenv"] = None
+if case == "nons":      # chưa có namespace ckad-speed
+    st["ns"] = None; st["items"] = None; st["cani"] = {}; st["printenv"] = None; st["config"]["contexts"].pop()
+if case == "ctxspeed":  # use-context speed rồi quên đổi lại
+    cfg["current-context"] = "speed"
+if case == "ctxns":     # đổi namespace của context ban đầu (set-context --current --namespace=ckad-speed)
+    cfg["contexts"][0]["context"]["namespace"] = NS
+if case == "ctxclus":   # context speed trỏ cluster khác
+    cfg["contexts"][1]["context"]["cluster"] = "other"
+if case == "norec":     # không đọc được context ban đầu (chưa chạy begin)
+    ctxrec = None
+if case == "badtok":    # Secret s05 sai token
+    sec["data"]["token"] = B("sai-token-123")
+if case == "dbltok":    # token mã base64 hai lần
+    sec["data"]["token"] = B(B(tok))
+if case == "par":       # s06 chỉ completions 3, thiếu parallelism (mặc định 1)
+    job["spec"]["parallelism"] = 1
+if case == "nores":     # Pod s08 không khai resources
+    del s08["spec"]["containers"][0]["resources"]
+if case == "tport":     # Service s02 targetPort mặc định bằng port (80)
+    svc["spec"]["ports"][0]["targetPort"] = 80; eps["ports"] = [{"port": 80, "protocol": "TCP"}]
+if case == "rolestar":  # Role s11 cho mọi verb
+    role["rules"][0]["verbs"] = ["*"]; st["cani"]["delete"] = True
+if case == "noenv":     # s13 chưa làm: Deployment s02 chưa có env MODE=exam
+    for o in (s02["spec"]["template"]["spec"]["containers"][0], *[p["spec"]["containers"][0] for p in p2]): o.pop("env")
+if case == "cmyaml":    # đường khác: ConfigMap s04 viết bằng YAML và apply (có last-applied-configuration)
+    cm["metadata"]["annotations"] = {"kubectl.kubernetes.io/last-applied-configuration": '{"apiVersion":"v1","data":{"LEVEL":"3","MODE":"fast"}}'}
+if case == "solve":     # Pod s01, s08, s09 và Job s06 lấy spec đúng từ heredoc của solve.sh (đổi sang JSON ở $D14Y)
+    for o in json.load(open(os.environ["D14Y"])):
+        t = by(o["kind"], o["metadata"]["name"])
+        t["spec"] = o["spec"]; t["metadata"]["labels"] = {**t["metadata"].get("labels", {}), **(o["metadata"].get("labels") or {})}
+        if o["kind"] == "Job":
+            for p in p6: p["spec"] = json.loads(json.dumps(o["spec"]["template"]["spec"]))
+json.dump(st, open(f"{d}/state.json", "w"))
+if ctxrec is not None: open(f"{d}/ctxrec", "w").write(ctxrec)
+PYG
+ckad_facts "$D14/facts.sh" >"$WORK/d14facts.sh" 2>/dev/null || : >"$WORK/d14facts.sh"
+# Heredoc YAML của solve.sh (Pod s01, s08, s09 và Job s06) đổi sang JSON bằng python3 có PyYAML (D10PY), cho ca "solve".
+D14Y="$WORK/d14-solve.json"; : >"$D14Y"
+[ -n "$D10PY" ] && [ -f "$D14/solve.sh" ] && awk "/<<'EOF'\$/{on=1; next} /^EOF\$/{on=0; print \"---\"} on" "$D14/solve.sh" |
+  PYTHONPATH="$D10PP" "$D10PY" -c 'import json, sys, yaml; print(json.dumps([d for d in yaml.safe_load_all(sys.stdin) if d and d.get("kind") in ("Pod", "Job")]))' >"$D14Y" 2>/dev/null
+d14_case() { # d14_case <ca> [nội dung answers.env] : dựng cluster giả và HOME với answers.env, chạy facts.sh
+  H="$WORK/d14home-$1"; F="$WORK/d14fix-$1"; mkdir -p "$H/drills/d14" "$F"
+  if [ "${2-x}" != "-" ]; then printf '%s\n' "${2-EXPLAIN_TYPE=intX7}" >"$H/drills/d14/answers.env"; fi
+  D14Y="$D14Y" python3 "$WORK/d14gen.py" "$F" "$1" "$D14TOK"
+  RC=0; HOME="$H" D14FIX="$F" D14TOK="$D14TOK" PATH="$WORK/d14bin:$PATH" bash "$WORK/d14facts.sh" >"$WORK/d14out" 2>"$WORK/d14err" || RC=$?
+  D14ALL="$D14ALL$(cat "$WORK/d14out")
+"
+}
+D14KEYS="SPEED_A SPEED_B SPEED_C CONTEXT EXPLAIN RES"
+d14_red_all() { local k n=0; for k in $D14KEYS; do grep -q "^$k=" "$WORK/d14out" && ! grep -q "^$k=đạt$" "$WORK/d14out" && n=$((n+1)); done; [ "$n" -eq 6 ]; }
+D14ALL=""
+[ -f "$D14/facts.sh" ]; check "d14: có files/facts.sh" $?
+d14_case ok
+[ "$RC" -eq 0 ]; a=$?; [ "$(grep -c '=đạt$' "$WORK/d14out")" -eq 6 ]; b=$?
+check "d14 facts: trạng thái giải xong -> sáu khoá đạt" $((a+b))
+d14_case empty -; d14_red_all; a=$?
+grep -q '^SPEED_A=s01: chưa có Pod s01' "$WORK/d14out"; b=$?; grep -q '^EXPLAIN=chưa có ~/drills/d14/answers.env' "$WORK/d14out"; c=$?
+grep -q '^CONTEXT=chưa có context speed' "$WORK/d14out"; d=$?; grep -q '^RES=chưa có Pod nào trong ckad-speed' "$WORK/d14out"; e=$?
+check "d14 facts: đầu vào (namespace trống, chưa context, chưa answers.env) -> cả sáu khoá đỏ, có lý do" $((a+b+c+d+e))
+d14_case nons -; d14_red_all; a=$?; grep -q '^SPEED_A=chưa có namespace ckad-speed' "$WORK/d14out"; b=$?
+check "d14 facts: chưa có namespace ckad-speed -> cả sáu khoá đỏ, nói rõ namespace" $((a+b))
+d14_case ctxspeed
+grep -q '^CONTEXT=current-context là speed: kubectl config use-context adm9@clus9' "$WORK/d14out"; a=$?
+[ "$(grep -c '=đạt$' "$WORK/d14out")" -eq 5 ]; b=$?
+check "d14 facts: current-context là speed (Review Focus 5) -> CONTEXT đỏ, gợi ý use-context về context ban đầu" $((a+b))
+d14_case ctxns
+grep -q '^CONTEXT=namespace bị đổi: kubectl config set-context --current --namespace=default (context adm9@clus9 đang ckad-speed)' "$WORK/d14out"
+check "d14 facts: đổi namespace của context ban đầu -> CONTEXT đỏ, gợi ý đặt lại namespace cũ" $?
+d14_case ctxclus
+grep -q '^CONTEXT=context speed: cluster' "$WORK/d14out"; check "d14 facts: context speed trỏ cluster khác -> CONTEXT đỏ" $?
+d14_case norec
+grep -q '^CONTEXT=không đọc được context ban đầu' "$WORK/d14out"; check "d14 facts: không có bản ghi context ban đầu -> CONTEXT đỏ, không đoán" $?
+d14_case noexp "X=1"
+grep -q '^EXPLAIN=answers.env chưa có EXPLAIN_TYPE$' "$WORK/d14out"; check "d14 facts: answers.env thiếu EXPLAIN_TYPE -> EXPLAIN đỏ" $?
+d14_case badexp "EXPLAIN_TYPE=int64"
+grep -q '^EXPLAIN=EXPLAIN_TYPE=int64 chưa khớp' "$WORK/d14out"; check "d14 facts: EXPLAIN_TYPE sai -> đỏ, chỉ nhắc lại giá trị người học" $?
+d14_case badexp2 "EXPLAIN_TYPE=<intX7>"
+grep -q '^EXPLAIN=đạt$' "$WORK/d14out"; check "d14 facts: EXPLAIN_TYPE ghi kèm <> như explain in -> đạt" $?
+d14_case badtok
+grep -q '^SPEED_A=s05: token chưa khớp giá trị trong ~/ckad/d14/README.txt' "$WORK/d14out"; check "d14 facts: Secret s05 sai token -> SPEED_A đỏ" $?
+d14_case dbltok
+grep -q '^SPEED_A=s05: token bị mã base64 hai lần' "$WORK/d14out"; check "d14 facts: token mã base64 hai lần -> đỏ có gợi ý" $?
+d14_case par
+grep -q '^SPEED_B=s06: Job s06 cần completions 3 và parallelism 3' "$WORK/d14out"; check "d14 facts: s06 thiếu parallelism -> SPEED_B đỏ" $?
+d14_case nores
+grep -q '^RES=Pod s08 chưa có requests 10m/16Mi, limits 50m/32Mi' "$WORK/d14out"; check "d14 facts: Pod s08 không khai resources -> RES đỏ" $?
+d14_case tport
+grep -q '^SPEED_A=s03: Service s02: targetPort 80 không tới cổng' "$WORK/d14out"; check "d14 facts: Service s02 targetPort = port -> SPEED_A đỏ" $?
+d14_case rolestar
+grep -q '^SPEED_C=s11: Role s11 cần đúng get, list trên pods' "$WORK/d14out"; check "d14 facts: Role s11 verbs * -> SPEED_C đỏ" $?
+d14_case noenv
+grep -q '^SPEED_C=s13: Deployment s02 chưa có env MODE=exam' "$WORK/d14out"; check "d14 facts: chưa set env MODE=exam -> SPEED_C đỏ" $?
+d14_case cmyaml; grep -q '^SPEED_A=đạt$' "$WORK/d14out"; check "d14 facts: đường khác, ConfigMap s04 viết bằng YAML -> SPEED_A đạt" $?
+if [ -z "$D10PY" ]; then
+  check "d14 facts: bỏ qua ca heredoc của solve.sh (không có python3 nào có PyYAML trên máy chạy test)" 0
+elif [ "$(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))))' "$D14Y" 2>/dev/null)" != 4 ]; then
+  check "d14 facts: không trích được đúng bốn object (Pod s01, s08, s09, Job s06) từ heredoc của solve.sh (xem $D14Y)" 1
+else
+  d14_case solve; [ "$(grep -c '=đạt$' "$WORK/d14out")" -eq 6 ]; check "d14 facts: Pod s01, s08, s09 và Job s06 theo heredoc của solve.sh -> sáu khoá đạt" $?
+fi
+! printf '%s' "$D14ALL" | grep -q -e "$D14TOK" -e "$(printf '%s' "$D14TOK" | base64)" -e 'intX7'
+check "d14 facts: không lời nào in token, base64 của token hay kiểu của kubectl explain" $?
+[ "$(printf '%s' "$D14ALL" | grep -c '^EXPLAIN=EXPLAIN_TYPE=')" -ge 1 ] && [ "$(printf '%s' "$D14ALL" | grep -c '^SPEED_A=s05: token')" -eq 2 ]
+check "d14 facts: ca rò rỉ thật sự đi vào nhánh đỏ của EXPLAIN_TYPE và token" $?
+
 # ---- CKAD d02: vòng chờ theo time.monotonic(), không time.time() ----
 ! grep -n 'time\.time()' "$LABS/ckad/sessions/d02/files/facts.sh" >"$WORK/o" 2>&1; check "d02 facts.sh: vòng chờ không dùng time.time()" $?
 
