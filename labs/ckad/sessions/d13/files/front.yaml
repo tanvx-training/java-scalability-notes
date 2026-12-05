@@ -1,0 +1,59 @@
+# d13 — đầu vào có sẵn (setup.sh chép sang ~/ckad/d13/front.yaml và tạo nếu chưa có): namespace ckad-front, Deployment front
+# (1 replica agnhost serve-hostname, trả về tên Pod) và Service front. Phần này đúng; người học thêm Ingress shop-front và
+# NetworkPolicy front-egress. Pod front cũng là nơi người học (và verify) thử kết nối: image agnhost có curl, nslookup.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ckad-front
+  labels:
+    app.kubernetes.io/part-of: ckad
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: front
+  namespace: ckad-front
+  labels:
+    app: front
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: front
+  template:
+    metadata:
+      labels:
+        app: front
+    spec:
+      containers:
+      - name: front
+        image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+        args: ["serve-hostname", "--port", "8080"]
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          periodSeconds: 5
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 50m
+            memory: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: front
+  namespace: ckad-front
+  labels:
+    app: front
+spec:
+  selector:
+    app: front
+  ports:
+  - port: 8080
+    targetPort: 8080

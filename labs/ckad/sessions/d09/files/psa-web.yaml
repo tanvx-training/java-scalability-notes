@@ -1,0 +1,30 @@
+# d09 — tình huống hỏng (setup.sh chép sang ~/ckad/d09/psa-web.yaml, luôn ghi đè; không tạo trên cluster): Pod psa-web
+# chạy agnhost serve-hostname cổng 8080 bằng user mặc định của image (root) và không có securityContext nào. Apply vào
+# namespace ckad-sec (nhãn pod-security.kubernetes.io/enforce=restricted) thì Pod Security Admission từ chối và liệt kê từng
+# vi phạm; người học sửa từng vi phạm cho tới khi Pod được nhận và Ready.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: psa-web
+  namespace: ckad-sec
+  labels:
+    app: psa-web
+spec:
+  containers:
+  - name: web
+    image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+    args: ["serve-hostname", "--port", "8080"]
+    ports:
+    - containerPort: 8080
+    readinessProbe:
+      httpGet:
+        path: /
+        port: 8080
+      periodSeconds: 5
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        cpu: 50m
+        memory: 32Mi

@@ -1,0 +1,9 @@
+# d10 — ResourceQuota adm-quota của ckad-adm: tối đa 2 Pod (setup.sh tạo sau hai Pod busy-*, nên quota đầy ngay).
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: adm-quota
+  namespace: ckad-adm
+spec:
+  hard:
+    pods: "2"

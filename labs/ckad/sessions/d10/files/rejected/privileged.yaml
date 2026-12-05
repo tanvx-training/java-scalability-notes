@@ -1,0 +1,22 @@
+# d10 — tệp đề (setup.sh chép sang ~/ckad/d10/rejected/, luôn ghi đè). Đừng sửa tệp này: bản sửa để ở ~/ckad/d10/fixed/.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged
+  namespace: ckad-adm
+  labels:
+    app: privileged
+spec:
+  containers:
+  - name: tools
+    image: busybox:1.37
+    command: ["sleep", "3600"]
+    securityContext:
+      privileged: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        cpu: 50m
+        memory: 32Mi

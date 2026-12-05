@@ -1,0 +1,21 @@
+# d10 — namespace ckad-adm cho tình huống hỏng (setup.sh tạo bằng create_keep: đã có thì giữ nguyên): Pod Security
+# enforce=baseline và LimitRange adm-limits (container tối đa 100m CPU). ResourceQuota adm-quota (pods: 2) ở adm-quota.yaml,
+# tạo SAU hai Pod của adm-busy.yaml để quota đầy ngay khi có.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ckad-adm
+  labels:
+    app.kubernetes.io/part-of: ckad
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: adm-limits
+  namespace: ckad-adm
+spec:
+  limits:
+  - type: Container
+    max:
+      cpu: 100m

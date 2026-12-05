@@ -1290,6 +1290,405 @@ grep -n 'answers\.env' "$WORK/viavar.txt" | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*
   | grep -Ev '(bad\.append\(|return None, )f?"[^"]*answers\.env' >"$WORK/o" || true
 [ -s "$WORK/o" ]; check "luật load_answers: bắt đường dẫn answers.env gán qua biến" $?
 
+# ---- CKAD d10: facts.sh chạy hết khi fixed/ hỏng, và lời đỏ của fixed/ không nêu tên plugin (đáp án ADM_*) ----
+# kubectl giả: mọi lệnh trả 1, trừ `apply --dry-run=server -f F` trả lời như admission thật theo nội dung F (đo trên VM).
+D10="$LABS/ckad/sessions/d10/files"
+mkdir -p "$WORK/d10bin"
+cat >"$WORK/d10bin/kubectl" <<'SH'
+#!/bin/bash
+f=""; dry=0; prev=""
+for a in "$@"; do [ "$prev" = "-f" ] && f="$a"; [ "$a" = "--dry-run=server" ] && dry=1; prev="$a"; done
+[ "$dry" = 1 ] && [ -n "$f" ] || exit 1
+n="$(sed -n 's/^  name: //p' "$f" | head -n1)"
+if grep -q 'kind: ResourceQuota' "$f"; then echo "resourcequota/adm-quota configured (server dry run)"; exit 0; fi
+if grep -q 'privileged: true' "$f"; then echo "Error from server (Forbidden): error when creating \"$f\": pods \"$n\" is forbidden: violates PodSecurity \"baseline:latest\": privileged (container \"tools\" must not set securityContext.privileged=true)" >&2; exit 1; fi
+if grep -q 'cpu: 200m' "$f"; then echo "Error from server (Forbidden): error when creating \"$f\": pods \"$n\" is forbidden: maximum cpu usage per Container is 100m, but limit is 200m" >&2; exit 1; fi
+echo "Error from server (Forbidden): error when creating \"$f\": pods \"$n\" is forbidden: exceeded quota: adm-quota, requested: pods=1, used: pods=2, limited: pods=2" >&2; exit 1
+SH
+chmod +x "$WORK/d10bin/kubectl"
+# facts.sh đọc YAML bằng PyYAML (có trên cka-cp); load_yaml không có PyYAML thì gọi kubectl (ở đây là bản giả) nên mọi tệp
+# thành rỗng. Dùng python3 nào có PyYAML, kèm PYTHONPATH tới thư mục của nó (PyYAML cài ở site-packages của user phụ thuộc
+# HOME, mà ca thử đổi HOME); không có thì bỏ qua các ca d10 (báo rõ).
+D10PY=""; D10PP=""
+for p in python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
+  command -v "$p" >/dev/null 2>&1 && "$p" -c 'import yaml' 2>/dev/null || continue
+  D10PY="$(command -v "$p")"; D10PP="$("$p" -c 'import os, yaml; print(os.path.dirname(os.path.dirname(yaml.__file__)))')"; break
+done
+[ -n "$D10PY" ] && ln -sf "$D10PY" "$WORK/d10bin/python3"
+ckad_facts "$D10/facts.sh" >"$WORK/d10facts.sh"
+D10_SUMS_T="$(cd "$D10/rejected" && shasum -a 256 privileged.yaml third-pod.yaml big-cpu.yaml | awk '{printf "%s %s ", $2, $1}')"
+d10_case() { # d10_case <tên> : dựng HOME với ba tệp đề, answers.env đúng, ba bản sửa đúng; rồi người gọi làm hỏng một tệp
+  H="$WORK/d10home-$1"; mkdir -p "$H/ckad/d10/rejected" "$H/ckad/d10/fixed" "$H/drills/d10"
+  cp "$D10"/rejected/*.yaml "$H/ckad/d10/rejected/"
+  printf 'TOKEN_AUD=x\nADM_PRIVILEGED=PodSecurity\nADM_THIRD_POD=ResourceQuota\nADM_BIG_CPU=LimitRanger\n' >"$H/drills/d10/answers.env"
+  sed '/privileged: true/d; /securityContext:/d' "$D10/rejected/privileged.yaml" >"$H/ckad/d10/fixed/privileged.yaml"
+  sed 's/cpu: 200m/cpu: 50m/' "$D10/rejected/big-cpu.yaml" >"$H/ckad/d10/fixed/big-cpu.yaml"
+  cp "$D10/adm-quota.yaml" "$H/ckad/d10/fixed/third-pod.yaml"; sed -i.bak 's/pods: "2"/pods: "3"/' "$H/ckad/d10/fixed/third-pod.yaml"
+}
+d10_run() { HOME="$H" PATH="$WORK/d10bin:$PATH" PYTHONPATH="$D10PP" D10_SUMS="$D10_SUMS_T" bash "$WORK/d10facts.sh" >"$WORK/d10out" 2>"$WORK/d10err"; }
+if [ -z "$D10PY" ]; then
+  check "d10 facts: bỏ qua năm ca (không có python3 nào có PyYAML trên máy chạy test)" 0
+else
+d10_case ok; d10_run
+grep -q '^ADMISSION=đạt$' "$WORK/d10out"; check "d10 facts: ba bản sửa đúng (Pod chỉ còn vướng quota, quota nâng) -> ADMISSION đạt" $?
+d10_case yaml; printf 'apiVersion: v1\nkind: Pod\nmetadata: [name: x\n' >"$H/ckad/d10/fixed/privileged.yaml"; RC=0; d10_run || RC=$?
+[ "$RC" -eq 0 ]; a=$?; grep -q '^ADMISSION=.*fixed/privileged.yaml: YAML sai' "$WORK/d10out"; b=$?; grep -q '^TOKEN_AUD=' "$WORK/d10out"; c=$?
+check "d10 facts: fixed/ YAML sai -> lý do 'YAML sai' trên dòng ADMISSION, script chạy tới TOKEN_AUD" $((a+b+c))
+d10_case scalar; printf 'chỉ một chuỗi\n' >"$H/ckad/d10/fixed/big-cpu.yaml"; RC=0; d10_run || RC=$?
+[ "$RC" -eq 0 ]; a=$?; grep -q '^ADMISSION=.*fixed/big-cpu.yaml' "$WORK/d10out"; b=$?; grep -q '^TOKEN_AUD=' "$WORK/d10out"; c=$?
+check "d10 facts: fixed/ là một chuỗi (không phải object) -> đỏ có lý do, script chạy hết" $((a+b+c))
+d10_case norej; rm "$H/ckad/d10/rejected/big-cpu.yaml"; RC=0; d10_run || RC=$?
+[ "$RC" -eq 0 ]; a=$?; grep -q '^ADMISSION=.*không có ~/ckad/d10/rejected/big-cpu.yaml' "$WORK/d10out"; b=$?; grep -q '^TOKEN_AUD=' "$WORK/d10out"; c=$?
+check "d10 facts: thiếu tệp đề -> lý do 'không có …', script chạy hết" $((a+b+c))
+leak=0
+for f in privileged big-cpu third-pod; do
+  d10_case "leak-$f"; grep -v '^#' "$D10/rejected/$f.yaml" >"$H/ckad/d10/fixed/$f.yaml"; d10_run
+  grep -q "^ADMISSION=.*fixed/$f.yaml" "$WORK/d10out" || leak=1
+  grep -Eq '^ADMISSION=.*(vẫn bị (PodSecurity|LimitRanger|ResourceQuota)|là (PodSecurity|LimitRanger|ResourceQuota))' "$WORK/d10out" && leak=1
+done
+check "d10 facts: chép tệp đề vào fixed/ -> đỏ, lời không nêu tên plugin verify suy ra" $leak
+fi
+
+# ---- CKAD d11: Secret mã base64 hai lần đỏ có gợi ý, lời đỏ không lộ mật khẩu hay tài nguyên của QUOTA_REJECT ----
+# kubectl giả: `create --dry-run=server` trả lời từ chối của quota (đo trên VM), `get secret db-cred` trả $D11FIX/secret.json
+# (thiếu thì lỗi), mọi lệnh khác trả 1; sudo giả in mật khẩu. facts.sh không đọc YAML nên không cần PyYAML.
+D11="$LABS/ckad/sessions/d11/files"
+D11PW="Ab3dEf6hIj9kLm2n"
+mkdir -p "$WORK/d11bin"
+cat >"$WORK/d11bin/kubectl" <<'SH'
+#!/bin/bash
+case " $* " in
+  *" create --dry-run=server "*) echo "Error from server (Forbidden): error when creating \"hungry.yaml\": pods \"hungry\" is forbidden: exceeded quota: cfg-quota, requested: requests.memory=300Mi, used: requests.memory=48Mi, limited: requests.memory=256Mi" >&2; exit 1 ;;
+  *" get secret db-cred "*) [ -f "$D11FIX/secret.json" ] && cat "$D11FIX/secret.json" && exit 0; exit 1 ;;
+esac
+exit 1
+SH
+printf '#!/bin/bash\n[ "$*" = "-n cat /root/.lab/ckad-d11/password" ] && echo "$D11PW" && exit 0\nexit 1\n' >"$WORK/d11bin/sudo"
+chmod +x "$WORK/d11bin/kubectl" "$WORK/d11bin/sudo"
+ckad_facts "$D11/facts.sh" >"$WORK/d11facts.sh"
+D11_SUMS_T="$(cd "$D11" && shasum -a 256 app.properties db.env hungry.yaml | awk '{printf "%s %s ", $2, $1}')"
+d11_case() { # d11_case <tên> <username base64> <password base64> : HOME có ba tệp đề và answers.env đúng, Secret giả
+  H="$WORK/d11home-$1"; F="$WORK/d11fix-$1"; mkdir -p "$H/ckad/d11" "$H/drills/d11" "$F"
+  cp "$D11/app.properties" "$D11/db.env" "$D11/hungry.yaml" "$H/ckad/d11/"
+  printf 'QUOTA_REJECT=requests.memory\n' >"$H/drills/d11/answers.env"
+  printf '{"kind":"Secret","type":"Opaque","metadata":{"name":"db-cred"},"data":{"username":"%s","password":"%s"}}\n' "$2" "$3" >"$F/secret.json"
+}
+d11_run() { HOME="$H" D11FIX="$F" D11PW="$D11PW" PATH="$WORK/d11bin:$PATH" D11_SUMS="$D11_SUMS_T" bash "$WORK/d11facts.sh" >"$WORK/d11out" 2>"$WORK/d11err"; }
+b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+D11ALL=""
+d11_case ok "$(b64 shop)" "$(b64 "$D11PW")"; RC=0; d11_run || RC=$?; D11ALL="$D11ALL$(cat "$WORK/d11out")"
+[ "$RC" -eq 0 ]; a=$?; grep -q '^SECRET=đạt$' "$WORK/d11out"; b=$?; [ "$(grep -c '^[A-Z_]*=' "$WORK/d11out")" -eq 5 ]; c=$?
+check "d11 facts: Secret mã một lần -> SECRET đạt, đủ năm khoá" $((a+b+c))
+d11_case double "$(b64 "$(b64 shop)")" "$(b64 "$(b64 "$D11PW")")"; d11_run; D11ALL="$D11ALL$(cat "$WORK/d11out")"
+grep -q '^SECRET=username, password bị mã base64 hai lần: đưa chuỗi thô$' "$WORK/d11out"; a=$?
+! grep -q '^SECRET=.*không phải shop' "$WORK/d11out"; b=$?
+check "d11 facts: Secret mã base64 hai lần -> SECRET đỏ, gợi ý mã hai lần" $((a+b))
+d11_case wrongpw "$(b64 shop)" "$(b64 sai-mat-khau-16kt)"; d11_run; D11ALL="$D11ALL$(cat "$WORK/d11out")"
+grep -q '^SECRET=password không khớp mật khẩu trong ~/ckad/d11/README.txt$' "$WORK/d11out"; check "d11 facts: sai mật khẩu -> đỏ, không gợi ý mã hai lần" $?
+d11_case ans "$(b64 shop)" "$(b64 "$D11PW")"; d11_run
+! grep -q '^HUNGRY=.*QUOTA_REJECT' "$WORK/d11out"; check "d11 facts: QUOTA_REJECT đúng tài nguyên trong lời từ chối -> không đỏ phần đáp án" $?
+d11_case leak "$(b64 shop)" "$(b64 "$D11PW")"; printf 'QUOTA_REJECT=limits.memory\n' >"$H/drills/d11/answers.env"; d11_run
+grep -q '^HUNGRY=.*QUOTA_REJECT=limits.memory chưa đúng' "$WORK/d11out"; a=$?; ! grep -q 'requests\.memory' "$WORK/d11out"; b=$?
+check "d11 facts: QUOTA_REJECT sai -> đỏ, lời không nêu tài nguyên verify suy ra (requests.memory)" $((a+b))
+d11_case colon "$(b64 shop)" "$(b64 "$D11PW")"; printf 'QUOTA_REJECT: requests.memory\n' >"$H/drills/d11/answers.env"; d11_run
+grep -q '^HUNGRY=.*answers.env chưa có QUOTA_REJECT' "$WORK/d11out"; check "d11 facts: answers.env dạng 'KHOÁ: v' -> chưa có QUOTA_REJECT" $?
+d11_case yaml "$(b64 shop)" "$(b64 "$D11PW")"; printf 'apiVersion: v1\nkind: Pod\nmetadata: [name: x\n' >"$H/ckad/d11/hungry.yaml"; rm "$H/ckad/d11/db.env"; RC=0; d11_run || RC=$?
+[ "$RC" -eq 0 ]; a=$?; grep -q '^HUNGRY=.*hungry.yaml đã bị sửa' "$WORK/d11out"; b=$?; grep -q '^CONFIG=.*không có ~/ckad/d11/db.env' "$WORK/d11out"; c=$?
+[ "$(grep -c '^[A-Z_]*=' "$WORK/d11out")" -eq 5 ]; d=$?
+check "d11 facts: hungry.yaml YAML sai, thiếu db.env -> đỏ có lý do, script vẫn in đủ năm khoá" $((a+b+c+d))
+! printf '%s' "$D11ALL" | grep -q -e "$D11PW" -e "$(b64 "$D11PW")"; check "d11 facts: không lời nào in mật khẩu hay base64 của nó" $?
+
+# ---- CKAD d12: lời đỏ không lộ reason của tệp root, renewalTime của cluster, maximum/default của schema ----
+# kubectl giả: `get <loại> <tên>` trả $D12FIX/<loại>-<tên>.json (thiếu thì lỗi), `get shopfeatures…` trả $D12FIX/sf.json;
+# sudo giả in reason; openssl thật đọc chứng chỉ tự ký sinh lúc chạy test (SAN, EC 256, 30 ngày = 720h). Giá trị của cluster
+# cố tình lạ (reason ReasonX9, maximum 87, default 3) để grep toàn bộ output bắt được nếu bị in ra.
+D12="$LABS/ckad/sessions/d12/files"
+D12R="ReasonX9"; D12RT="2026-12-20T10:11:12Z"
+mkdir -p "$WORK/d12bin"
+cat >"$WORK/d12bin/kubectl" <<'SH'
+#!/bin/bash
+a=" $* "
+case "$a" in
+  *" get shopfeatures.shop.example.com "*) cat "$D12FIX/sf.json" 2>/dev/null; exit $? ;;
+esac
+set -- $(echo "$a" | sed -n 's/.* get \([a-z.]*\) \([a-z.-]*\) .*/\1 \2/p')
+[ -n "$2" ] && [ -f "$D12FIX/$1-$2.json" ] && cat "$D12FIX/$1-$2.json" && exit 0
+exit 1
+SH
+printf '#!/bin/bash\n[ "$*" = "-n cat /root/.lab/ckad-d12/reason" ] && echo "$D12R" && exit 0\nexit 1\n' >"$WORK/d12bin/sudo"
+chmod +x "$WORK/d12bin/kubectl" "$WORK/d12bin/sudo"
+ckad_facts "$D12/facts.sh" >"$WORK/d12facts.sh"
+d12_pem() { # d12_pem <dns> : base64 một dòng của chứng chỉ tự ký EC P-256, 30 ngày, SAN DNS:<dns>
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$WORK/d12k.pem" -subj "/" \
+    -addext "subjectAltName=DNS:$1" -days 30 -out "$WORK/d12c.pem" >/dev/null 2>&1 && base64 <"$WORK/d12c.pem" | tr -d '\n'
+}
+D12WEB="$(d12_pem web.ckad.local)"; D12API="$(d12_pem api.ckad.local)"
+d12_cert() { # d12_cert <tên> <dns> <secret> <issuer kind> <Ready status> [reason]
+  printf '{"kind":"Certificate","metadata":{"name":"%s"},"spec":{"secretName":"%s","dnsNames":["%s"],"duration":"720h","renewBefore":"240h","privateKey":{"algorithm":"ECDSA","size":256},"issuerRef":{"name":"ckad-selfsigned","kind":"%s"}},"status":{"renewalTime":"%s","conditions":[{"type":"Ready","status":"%s","reason":"%s","message":"Issuing certificate as Secret does not exist (%s)"}]}}\n' \
+    "$1" "$3" "$2" "$4" "$D12RT" "$5" "${6:-Ready}" "${6:-Ready}"
+}
+d12_case() { # d12_case <tên> : HOME có answers.env đúng; cluster giả ở trạng thái đúng (người gọi làm hỏng sau)
+  H="$WORK/d12home-$1"; F="$WORK/d12fix-$1"; mkdir -p "$H/drills/d12" "$F"
+  printf 'CERT_REASON=%s\nCERT_RENEWAL=%s\nSF_MAX=87\n' "$D12R" "$D12RT" >"$H/drills/d12/answers.env"
+  printf '{"kind":"Issuer","metadata":{"name":"ckad-selfsigned"},"spec":{"selfSigned":{}},"status":{"conditions":[{"type":"Ready","status":"True"}]}}\n' >"$F/issuer-ckad-selfsigned.json"
+  d12_cert ckad-web web.ckad.local ckad-web-tls Issuer True >"$F/certificate-ckad-web.json"
+  d12_cert ckad-api api.ckad.local ckad-api-tls Issuer True >"$F/certificate-ckad-api.json"
+  printf '{"kind":"Secret","data":{"tls.crt":"%s"}}\n' "$D12WEB" >"$F/secret-ckad-web-tls.json"
+  printf '{"kind":"Secret","data":{"tls.crt":"%s"}}\n' "$D12API" >"$F/secret-ckad-api-tls.json"
+  printf '{"spec":{"versions":[{"name":"v1","served":true,"storage":true,"schema":{"openAPIV3Schema":{"properties":{"spec":{"properties":{"rolloutPercent":{"type":"integer","default":3,"maximum":87}}}}}}}]}}\n' >"$F/crd-shopfeatures.shop.example.com.json"
+  d12_sf 3
+}
+d12_sf() { # d12_sf <rolloutPercent của beta-cart>
+  printf '{"items":[{"metadata":{"name":"dark-mode"},"spec":{"enabled":true,"rolloutPercent":25,"owner":"web"}},{"metadata":{"name":"beta-cart"},"spec":{"enabled":false,"rolloutPercent":%s}}]}\n' "$1" >"$F/sf.json"
+}
+d12_run() { HOME="$H" D12FIX="$F" D12R="$D12R" PATH="$WORK/d12bin:$PATH" bash "$WORK/d12facts.sh" >"$WORK/d12out" 2>"$WORK/d12err"; }
+if [ -z "$D12WEB" ] || [ -z "$D12API" ]; then
+  check "d12 facts: bỏ qua các ca (openssl trên máy chạy test không sinh được chứng chỉ EC có -addext)" 0
+else
+D12ALL=""
+d12_case ok; RC=0; d12_run || RC=$?; D12ALL="$D12ALL$(cat "$WORK/d12out")"
+[ "$RC" -eq 0 ]; a=$?; [ "$(grep -c '=đạt$' "$WORK/d12out")" -eq 5 ]; b=$?
+check "d12 facts: trạng thái đúng -> năm khoá đều đạt" $((a+b))
+# Đáp án sai cả ba, beta-cart khai rolloutPercent, ckad-api còn hỏng (reason của cluster = reason của tệp root): đi vào mọi
+# nhánh đỏ có thể lộ đáp án.
+d12_case leak; printf 'CERT_REASON=Pending\nCERT_RENEWAL=2026-12-01T00:00:00Z\nSF_MAX=100\n' >"$H/drills/d12/answers.env"; d12_sf 7
+d12_cert ckad-api api.ckad.local ckad-api-tls Issuer False "$D12R" >"$F/certificate-ckad-api.json"; d12_run; D12ALL="$D12ALL$(cat "$WORK/d12out")"
+grep -q "^CERT_API=.*ckad-api chưa Ready; CERT_REASON=Pending chưa khớp" "$WORK/d12out"; a=$?
+grep -q '^CERT_RENEWAL=CERT_RENEWAL=2026-12-01T00:00:00Z khác status.renewalTime' "$WORK/d12out"; b=$?
+grep -q '^SHOPFEATURE=.*beta-cart: rolloutPercent 7 không phải default.*SF_MAX=100 chưa khớp maximum' "$WORK/d12out"; c=$?
+check "d12 facts: CERT_REASON, CERT_RENEWAL, SF_MAX sai, beta-cart khai 7, ckad-api hỏng -> đỏ đúng dòng" $((a+b+c))
+! printf '%s' "$D12ALL" | grep -q -e "$D12R" -e "$D12RT" -e '87' -e 'rolloutPercent 3'; check "d12 facts: không lời nào in reason của tệp root/condition, renewalTime, maximum hay default của schema" $?
+d12_case cluster; rm "$F/issuer-ckad-selfsigned.json"; cp "$WORK/d12fix-ok/issuer-ckad-selfsigned.json" "$F/clusterissuer-ckad-selfsigned.json"
+d12_cert ckad-web web.ckad.local ckad-web-tls ClusterIssuer True >"$F/certificate-ckad-web.json"; d12_run
+grep -q '^ISSUER=chưa có Issuer ckad-selfsigned trong ckad (có ClusterIssuer cùng tên' "$WORK/d12out"; a=$?
+grep -q '^CERT_WEB=ckad-web dùng ClusterIssuer' "$WORK/d12out"; b=$?
+check "d12 facts: ClusterIssuer thay cho Issuer -> ISSUER và CERT_WEB đỏ" $((a+b))
+d12_case noans; rm "$H/drills/d12/answers.env"; d12_run
+[ "$(grep -c 'chưa có ~/drills/d12/answers.env' "$WORK/d12out")" -eq 3 ]; check "d12 facts: thiếu answers.env -> đỏ ở cả ba dòng có đáp án" $?
+d12_case rsa; sed 's/"ECDSA","size":256/"RSA","size":2048/; s/"720h"/"2160h"/' "$WORK/d12fix-ok/certificate-ckad-web.json" >"$F/certificate-ckad-web.json"; d12_run
+grep -q '^CERT_WEB=.*duration 2160h không phải 720h.*privateKey cần algorithm ECDSA' "$WORK/d12out"; check "d12 facts: ckad-web sai duration, RSA -> CERT_WEB đỏ" $?
+# ckad-web đã cấp lại (status.revision 2) mà CERT_RENEWAL là một thời điểm sớm hơn: vẫn phải khớp đúng renewalTime hiện tại.
+d12_case rev2; sed 's/"status":{/"status":{"revision":2,/' "$WORK/d12fix-ok/certificate-ckad-web.json" >"$F/certificate-ckad-web.json"
+printf 'CERT_REASON=%s\nCERT_RENEWAL=2026-12-01T00:00:00Z\nSF_MAX=87\n' "$D12R" >"$H/drills/d12/answers.env"; d12_run
+grep -q '^CERT_RENEWAL=CERT_RENEWAL=2026-12-01T00:00:00Z khác status.renewalTime hiện tại của ckad-web (cert cấp lại thì giá trị đổi: đọc lại)$' "$WORK/d12out"; a=$?
+! grep -q -e "$D12RT" "$WORK/d12out"; b=$?
+check "d12 facts: revision 2, CERT_RENEWAL sớm hơn renewalTime hiện tại -> đỏ 'đọc lại', không in renewalTime" $((a+b))
+fi
+
+# ---- CKAD d13: hành vi mạng thử thật (kubectl, curl giả theo bảng), Pod tạm luôn bị xoá, lời đỏ không lộ cluster domain ----
+# kubectl giả (Python) đọc $D13FIX/state.json: object theo "<ns>/<loại>/<tên>" hay "<ns>/<loại>/-l <selector>", và bảng hành vi
+# "beh": khoá "<ns> <url>" (curl trong Pod) hay "ing <url>" (curl của cka-cp) → danh sách [mã, thân]; mỗi lần gọi lấy phần tử
+# kế, phần tử cuối lặp lại. Mọi lệnh ghi vào $D13FIX/log. Cluster domain cố tình lạ (corp9.example) để grep bắt nếu bị in ra.
+D13="$LABS/ckad/sessions/d13/files"
+mkdir -p "$WORK/d13bin"
+cat >"$WORK/d13bin/kubectl" <<'PYK'
+#!/usr/bin/env python3
+import json, os, sys
+F = os.environ["D13FIX"]; st = json.load(open(f"{F}/state.json"))
+a = [x for x in sys.argv[1:] if not x.startswith("--request-timeout")]
+open(f"{F}/log", "a").write(" ".join(a) + "\n")
+ns = "-"
+if "-n" in a: i = a.index("-n"); ns = a[i + 1]; del a[i:i + 2]
+def beh(key):
+    seq = st["beh"].get(key)
+    if seq is None: sys.stderr.write(f"no beh {key}\n"); sys.exit(99)
+    cf = f"{F}/cnt-" + key.replace("/", "_").replace(" ", "_").replace(":", "_")
+    n = int(open(cf).read()) if os.path.exists(cf) else 0
+    open(cf, "w").write(str(n + 1))
+    rc, out, *err = seq[min(n, len(seq) - 1)]
+    sys.stdout.write(out); sys.stderr.write("".join(err)); sys.exit(rc)
+v = a[0]
+if v == "get":
+    if a[1] == "cm":
+        o = st.get("kube-system/cm/kubelet-config")
+        if o is None: sys.exit(1)
+        sys.stdout.write(o); sys.exit(0)
+    if ns == "ckad" and a[1] == "pod" and a[2].startswith("d13-probe-"):
+        print(json.dumps({"status": {"conditions": [{"type": "Ready", "status": "True"}]}})); sys.exit(0)
+    key = f"{ns}/{a[1]}/" + (f"-l {a[a.index('-l') + 1]}" if "-l" in a else a[2])
+    o = st.get(key)
+    if o is None: sys.stderr.write(f"NotFound {key}\n"); sys.exit(1)
+    if "-l" in a: o = {"items": o}
+    print(json.dumps(o)); sys.exit(0)
+if v == "exec":
+    cmd = a[a.index("--") + 1:]
+    if cmd[0] == "curl": beh(f"{ns} {cmd[-1]}")
+    if cmd[0] == "nslookup": beh(f"{ns} nslookup")
+    if cmd[0] == "cat": sys.stdout.write(st.get("resolv", "")); sys.exit(0 if "resolv" in st else 1)
+    sys.exit(98)
+if v == "create":
+    sys.stdin.read()
+    if st.get("create_rc"): sys.stderr.write('Error from server (Forbidden): pods "x" is forbidden: exceeded quota\n'); sys.exit(1)
+    sys.exit(0)
+if v == "delete": sys.exit(0)
+sys.exit(97)
+PYK
+cat >"$WORK/d13bin/curl" <<'PYC'
+#!/usr/bin/env python3
+import json, os, sys
+F = os.environ["D13FIX"]; st = json.load(open(f"{F}/state.json"))
+key = "ing " + sys.argv[-1]
+seq = st["beh"][key]
+cf = f"{F}/cnt-" + key.replace("/", "_").replace(" ", "_").replace(":", "_")
+n = int(open(cf).read()) if os.path.exists(cf) else 0
+open(cf, "w").write(str(n + 1))
+rc, out = seq[min(n, len(seq) - 1)]
+sys.stdout.write(out); sys.exit(rc)
+PYC
+chmod +x "$WORK/d13bin/kubectl" "$WORK/d13bin/curl"
+cat >"$WORK/d13gen.py" <<'PYG'
+# d13gen.py <thư mục> <ca>: dựng state.json của trạng thái đúng rồi làm hỏng theo ca.
+import json, sys
+d, case = sys.argv[1], sys.argv[2]
+def pod(ns, name, lab, ip):
+    return {"metadata": {"name": name, "namespace": ns, "labels": lab},
+            "spec": {"containers": [{"name": name.split("-")[0], "ports": [{"containerPort": 8080}]}]},
+            "status": {"podIP": ip, "conditions": [{"type": "Ready", "status": "True"}]}}
+fp = pod("ckad-front", "front-a1", {"app": "front"}, "10.0.1.5")
+ap = [pod("ckad-back", "api-b1", {"app": "api", "tier": "back"}, "10.0.2.6"), pod("ckad-back", "api-b2", {"app": "api", "tier": "back"}, "10.0.3.7")]
+dp = pod("ckad-back", "db-c1", {"app": "db"}, "10.0.2.8")
+def ing(name, ns, path, svc):
+    return {"metadata": {"name": name, "namespace": ns}, "spec": {"ingressClassName": "nginx", "rules": [{"host": "shop.ckad.local", "http": {"paths": [
+        {"path": path, "pathType": "Prefix", "backend": {"service": {"name": svc, "port": {"number": 8080}}}}]}}]}}
+NK = "kubernetes.io/metadata.name"
+st = {
+  "-/ns/ckad-front": {"metadata": {"name": "ckad-front", "labels": {NK: "ckad-front"}}},
+  "-/ns/ckad-back": {"metadata": {"name": "ckad-back", "labels": {NK: "ckad-back"}}},
+  "ckad-front/pod/-l app=front": [fp], "ckad-back/pod/-l app=api": ap, "ckad-back/pod/-l app=db": [dp],
+  "ckad-back/svc/api": {"spec": {"selector": {"app": "api"}, "ports": [{"port": 8080, "targetPort": 8080}]}},
+  "ckad-back/endpointslices/-l kubernetes.io/service-name=api": [{"endpoints": [{"addresses": ["10.0.2.6"], "conditions": {"ready": True}},
+      {"addresses": ["10.0.3.7"], "conditions": {"ready": True}}], "ports": [{"port": 8080}]}],
+  "ckad-front/ingress/shop-front": ing("shop-front", "ckad-front", "/", "front"),
+  "ckad-back/ingress/shop-api": ing("shop-api", "ckad-back", "/api", "api"),
+  "-/node/cka-w1": {"status": {"addresses": [{"type": "InternalIP", "address": "192.168.2.11"}]}},
+  "ckad-back/networkpolicy/default-deny": {"spec": {"podSelector": {}, "policyTypes": ["Ingress"]}},
+  "ckad-back/networkpolicy/api-from-front": {"spec": {"podSelector": {"matchLabels": {"app": "api"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [
+      {"namespaceSelector": {"matchLabels": {NK: "ckad-front"}}, "podSelector": {"matchLabels": {"app": "front"}}},
+      {"namespaceSelector": {"matchLabels": {NK: "ingress-nginx"}}}], "ports": [{"protocol": "TCP", "port": 8080}]}]}},
+  "ckad-front/networkpolicy/front-egress": {"spec": {"podSelector": {"matchLabels": {"app": "front"}}, "policyTypes": ["Egress"], "egress": [
+      {"to": [{"namespaceSelector": {"matchLabels": {NK: "kube-system"}}}], "ports": [{"protocol": "UDP", "port": 53}, {"protocol": "TCP", "port": 53}]},
+      {"to": [{"namespaceSelector": {"matchLabels": {NK: "ckad-back"}}, "podSelector": {"matchLabels": {"app": "api"}}}], "ports": [{"protocol": "TCP", "port": 8080}]}]}},
+  "kube-system/cm/kubelet-config": "apiVersion: kubelet.config.k8s.io/v1beta1\nclusterDNS:\n- 10.96.0.10\nclusterDomain: corp9.example\nkind: KubeletConfiguration\n",
+  "resolv": "search ckad-front.svc.corp9.example svc.corp9.example corp9.example\nnameserver 10.96.0.10\noptions ndots:5\n",
+  "beh": {
+    "ing http://192.168.2.11:30080/": [[0, "front-a1"]], "ing http://192.168.2.11:30080/api": [[0, "api-b1"]],
+    "ckad-front http://api.ckad-back:8080/": [[0, "api-b2"]], "ckad-front http://10.0.2.8:8080/": [[28, ""]],
+    "ckad-front http://1.1.1.1:80/": [[28, ""]], "ckad nslookup": [[0, "Name: api.ckad-back.svc.corp9.example"]],
+    "ckad http://10.0.2.6:8080/": [[28, ""]], "ckad http://10.0.2.8:8080/": [[28, ""]],
+    "ckad http://1.1.1.1:80/": [[0, "<html>301 Moved Permanently</html>"]],
+  },
+}
+b = st["beh"]
+if case == "openall":   # policy mở hết ckad-back: Pod của ckad tới được db (api thì vẫn hết giờ để ca chạy nhanh)
+    st["ckad-back/networkpolicy/open-all"] = {"spec": {"podSelector": {}, "ingress": [{}]}}
+    b["ckad http://10.0.2.8:8080/"] = [[0, "db-c1"]]
+if case == "nodns":     # front-egress thiếu DNS: tên không phân giải được
+    st["ckad-front/networkpolicy/front-egress"]["spec"]["egress"].pop(0)
+    b["ckad-front http://api.ckad-back:8080/"] = [[6, ""]]
+if case == "nodns28":   # như trên, nhưng như đo thật trên Calico: curl hết giờ ở bước tra tên (mã 28, Resolving timed out)
+    st["ckad-front/networkpolicy/front-egress"]["spec"]["egress"].pop(0)
+    b["ckad-front http://api.ckad-back:8080/"] = [[28, "", "curl: (28) Resolving timed out after 3002 milliseconds\ncommand terminated with exit code 28\n"]]
+if case == "late":      # policy vừa áp: db còn tới được hai lần rồi mới hết giờ; api hết giờ một lần rồi được
+    b["ckad-front http://10.0.2.8:8080/"] = [[0, "db-c1"], [0, "db-c1"], [28, ""], [28, ""]]
+    b["ckad-front http://api.ckad-back:8080/"] = [[28, ""], [0, "api-b2"]]
+if case == "flaky":     # một lần hết giờ lẻ rồi lại tới được: chưa đủ hai lần liền, phải đỏ
+    b["ckad http://10.0.2.6:8080/"] = [[28, ""], [0, "api-b1"]]
+if case == "nonet":     # VM không ra Internet: front hết giờ tới 1.1.1.1 nhưng Pod không policy cũng vậy -> không kết luận được
+    b["ckad http://1.1.1.1:80/"] = [[28, ""]]
+if case == "svc":       # Service api còn nguyên lỗi đặt sẵn
+    st["ckad-back/svc/api"] = {"spec": {"selector": {"app": "apis"}, "ports": [{"port": 8080, "targetPort": 8081}]}}
+    st["ckad-back/endpointslices/-l kubernetes.io/service-name=api"] = [{"endpoints": None, "ports": None}]
+if case == "nocreate":  # tạo Pod tạm lỗi (vd. quota): đỏ có lý do, finally vẫn xoá theo tên
+    st["create_rc"] = 1
+if case == "nocm":      # không có kubelet-config: cluster domain lấy từ resolv.conf của front
+    del st["kube-system/cm/kubelet-config"]
+if case == "ingress":   # một Ingress cho cả hai path ở ckad-front (backend api không có trong ckad-front): /api 503
+    del st["ckad-back/ingress/shop-api"]
+    b["ing http://192.168.2.11:30080/api"] = [[0, "<html><head><title>503 Service Temporarily Unavailable</title></head></html>"]]
+fe = st["ckad-front/networkpolicy/front-egress"]["spec"]
+if case == "egns":      # lối ra tới api chỉ có namespaceSelector (mọi Pod của ckad-back): default-deny che db, hành vi như bản đúng
+    fe["egress"][1]["to"] = [{"namespaceSelector": {"matchLabels": {NK: "ckad-back"}}}]
+if case == "egor":      # namespaceSelector và podSelector tách thành hai peer (OR): hành vi như bản đúng, hình dạng sai
+    fe["egress"][1]["to"] = [{"namespaceSelector": {"matchLabels": {NK: "ckad-back"}}}, {"podSelector": {"matchLabels": {"app": "api"}}}]
+if case == "dnsnoto":   # rule cổng 53 không có to: DNS mở tới mọi đích, front vẫn phân giải được
+    del fe["egress"][0]["to"]
+if case == "ddeg":      # đường khác: default-deny gộp Ingress và Egress
+    st["ckad-back/networkpolicy/default-deny"]["spec"]["policyTypes"] = ["Ingress", "Egress"]
+if case == "solve":     # đúng ba policy trong heredoc netpol.yaml của solve.sh (đã đổi sang JSON ở $D13NP)
+    import os
+    for np in json.load(open(os.environ["D13NP"])):
+        st[f"{np['metadata']['namespace']}/networkpolicy/{np['metadata']['name']}"] = np
+json.dump(st, open(f"{d}/state.json", "w"))
+PYG
+ckad_facts "$D13/facts.sh" >"$WORK/d13facts.sh"
+# Ba NetworkPolicy của solve.sh (heredoc netpol.yaml) đổi sang JSON bằng python3 có PyYAML (D10PY của phần d10), cho ca "solve".
+D13NP="$WORK/d13-solve-netpol.json"; : >"$D13NP"
+[ -n "$D10PY" ] && sed -n "/^cat > netpol.yaml <<'EOF'\$/,/^EOF\$/p" "$D13/solve.sh" | sed '1d;$d' |
+  PYTHONPATH="$D10PP" "$D10PY" -c 'import json, sys, yaml; print(json.dumps([d for d in yaml.safe_load_all(sys.stdin) if d]))' >"$D13NP"
+d13_case() { # d13_case <ca> [API_FQDN] : dựng cluster giả và HOME với answers.env, chạy facts.sh
+  H="$WORK/d13home-$1"; F="$WORK/d13fix-$1"; mkdir -p "$H/drills/d13" "$F"
+  printf 'API_FQDN=%s\n' "${2-api.ckad-back.svc.corp9.example}" >"$H/drills/d13/answers.env"
+  D13NP="$D13NP" python3 "$WORK/d13gen.py" "$F" "$1"
+  RC=0; HOME="$H" D13FIX="$F" PATH="$WORK/d13bin:$PATH" bash "$WORK/d13facts.sh" >"$WORK/d13out" 2>"$WORK/d13err" || RC=$?
+  D13ALL="$D13ALL$(cat "$WORK/d13out")"
+}
+d13_probe_gone() { # Pod tạm: tạo đúng một lần, xoá theo tên trong finally, và trap của bash xoá theo nhãn sau cùng
+  [ "$(grep -c '^create -f -' "$F/log")" -le 1 ] && grep -q '^-n ckad delete pod d13-probe-[0-9a-f]\{4\} --ignore-not-found --wait=true' "$F/log" &&
+    tail -n1 "$F/log" | grep -q '^-n ckad delete pod -l ckad.devprep.io/d13-probe=1'
+}
+D13ALL=""
+d13_case ok
+[ "$RC" -eq 0 ]; a=$?; [ "$(grep -c '=đạt$' "$WORK/d13out")" -eq 4 ]; b=$?; d13_probe_gone; c=$?
+check "d13 facts: trạng thái đúng -> bốn khoá đạt, Pod tạm tạo rồi xoá" $((a+b+c))
+d13_case ok "api.ckad-back.svc.cluster.local"
+grep -q '^API_FQDN=API_FQDN=api.ckad-back.svc.cluster.local chưa phải tên DNS đầy đủ' "$WORK/d13out"; check "d13 facts: API_FQDN theo cluster.local khi domain khác -> đỏ, nhắc lại giá trị người học" $?
+d13_case nocm "api.ckad-back.svc"
+grep -q '^API_FQDN=API_FQDN=api.ckad-back.svc chưa phải' "$WORK/d13out"; check "d13 facts: không có kubelet-config, API_FQDN thiếu domain -> đỏ (domain từ resolv.conf)" $?
+d13_case nocm; grep -q '^API_FQDN=đạt$' "$WORK/d13out"; check "d13 facts: không có kubelet-config -> domain từ resolv.conf của front, API_FQDN đạt" $?
+d13_case openall
+grep -q '^NETPOL=Pod trong ckad → db:8080 cần bị chặn, đang kết nối được$' "$WORK/d13out"; a=$?; d13_probe_gone; b=$?
+check "d13 facts: policy mở hết ckad-back -> NETPOL đỏ (Pod trong ckad tới được db), Pod tạm vẫn xoá" $((a+b))
+d13_case nodns
+grep -q '^NETPOL=front-egress: thiếu DNS, cần egress UDP và TCP 53 tới namespace kube-system; front không phân giải được api.ckad-back: egress của front chưa mở DNS' "$WORK/d13out"
+check "d13 facts: front-egress thiếu DNS -> NETPOL đỏ với gợi ý DNS" $?
+d13_case nodns28
+grep -q '^NETPOL=front-egress: thiếu DNS, cần egress UDP và TCP 53 tới namespace kube-system; front không phân giải được api.ckad-back: egress của front chưa mở DNS' "$WORK/d13out"
+check "d13 facts: DNS bị chặn, curl hết giờ ở bước tra tên (mã 28 như đo) -> NETPOL đỏ với gợi ý DNS, không phải 'hết giờ'" $?
+d13_case late; grep -q '^NETPOL=đạt$' "$WORK/d13out"; a=$?; [ "$(cat "$F/cnt-ckad-front_http___10.0.2.8_8080_")" -eq 4 ]; b=$?
+check "d13 facts: policy vừa áp (db còn tới được 2 lần, api hết giờ 1 lần) -> NETPOL đạt nhờ thử lại" $((a+b))
+d13_case flaky; grep -q '^NETPOL=Pod trong ckad → api:8080 cần bị chặn, đang kết nối được$' "$WORK/d13out"
+check "d13 facts: một lần hết giờ lẻ rồi kết nối được -> chưa đủ hai lần liền, NETPOL đỏ" $?
+d13_case nonet
+grep -q '^NETPOL=không kết luận được front → ngoài: Pod không policy trong ckad cũng không tới được 1.1.1.1:80' "$WORK/d13out"
+check "d13 facts: Pod không policy cũng không tới được 1.1.1.1 -> NETPOL đỏ (không xanh giả khi VM không ra Internet)" $?
+d13_case svc
+grep -q '^SVC=selector của Service api cần app=api (đang app=apis); Service api: targetPort 8081 không tới' "$WORK/d13out"; check "d13 facts: Service api còn lỗi đặt sẵn -> SVC đỏ" $?
+d13_case nocreate
+grep -q '^NETPOL=không tạo được Pod thử trong ckad: Error from server (Forbidden)' "$WORK/d13out"; a=$?; d13_probe_gone; b=$?
+check "d13 facts: tạo Pod tạm lỗi -> NETPOL đỏ có lý do, finally vẫn xoá theo tên" $((a+b))
+d13_case ingress
+grep -q "^INGRESS=chưa có Ingress shop-api trong ckad-back; curl -H 'Host: shop.ckad.local' :30080/api không trả api-" "$WORK/d13out"; check "d13 facts: thiếu shop-api, /api 503 -> INGRESS đỏ" $?
+d13_case egns
+grep -q '^NETPOL=front-egress: tới api cần một peer namespaceSelector kubernetes.io/metadata.name=ckad-back kèm podSelector chọn api, không chọn db (cùng phần tử to), cổng 8080$' "$WORK/d13out"
+check "d13 facts: front-egress tới api chỉ có namespaceSelector ckad-back (default-deny che db) -> NETPOL đỏ theo hình dạng" $?
+d13_case egor
+grep -q '^NETPOL=front-egress: tới api cần một peer namespaceSelector' "$WORK/d13out"
+check "d13 facts: front-egress tới api tách namespaceSelector và podSelector thành hai peer (OR) -> NETPOL đỏ" $?
+if [ -z "$D10PY" ]; then
+  check "d13 facts: bỏ qua ca policy của solve.sh (không có python3 nào có PyYAML trên máy chạy test)" 0
+elif [ "$(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))))' "$D13NP" 2>/dev/null)" != 3 ]; then
+  check "d13 facts: không trích được đúng ba NetworkPolicy từ heredoc netpol.yaml của solve.sh (có PyYAML; xem $D13NP)" 1
+else
+  d13_case solve; [ "$RC" -eq 0 ]; a=$?; [ "$(grep -c '=đạt$' "$WORK/d13out")" -eq 4 ]; b=$?
+  check "d13 facts: đúng ba NetworkPolicy của solve.sh -> bốn khoá đạt" $((a+b))
+fi
+d13_case ddeg; grep -q '^NETPOL=đạt$' "$WORK/d13out"; check "d13 facts: đường khác, default-deny với policyTypes Ingress và Egress -> NETPOL đạt" $?
+d13_case dnsnoto
+grep -q '^NETPOL=front-egress: DNS chưa giới hạn tới kube-system (rule cổng 53 không có to: mở DNS tới mọi đích)$' "$WORK/d13out"
+check "d13 facts: rule DNS không có to (mở DNS tới mọi đích) -> NETPOL đỏ 'chưa giới hạn', khác 'thiếu DNS'" $?
+! printf '%s' "$D13ALL" | grep -q 'corp9'; check "d13 facts: không lời nào in cluster domain hay FQDN verify suy ra" $?
+[ "$(printf '%s' "$D13ALL" | grep -c '^API_FQDN=API_FQDN=')" -eq 2 ]; check "d13 facts: ca không rò rỉ thật sự đi vào nhánh đỏ của API_FQDN (hai ca)" $?
+
 # ---- CKAD d02: vòng chờ theo time.monotonic(), không time.time() ----
 ! grep -n 'time\.time()' "$LABS/ckad/sessions/d02/files/facts.sh" >"$WORK/o" 2>&1; check "d02 facts.sh: vòng chờ không dùng time.time()" $?
 
