@@ -154,11 +154,15 @@ try:
             elif "exceeded quota" not in err or time.monotonic() >= end:
                 res[ns][0].append(f"không tạo được Pod thử trong {ns}: {first(err)}"); del pend[ns]
         if pend: time.sleep(2)
+    # Một lệnh get cho mọi Pod tạm, mỗi 2 giây: kubectl lặp theo từng namespace mỗi giây làm cka-cp (2 vCPU) quá tải khi
+    # cluster đã chậm (đo: tải VM 34 lúc chạy song song sáu vòng chờ).
     end = time.monotonic() + 60
     waiting = set(probes)
     while waiting and time.monotonic() < end:
-        waiting = {ns for ns in waiting if cond(kj("-n", ns, "get", "pod", probes[ns]) or {}, "Ready") != "True"}
-        if waiting: time.sleep(1)
+        lst = (kj("get", "pod", "-A", "-l", f"{PROBE_LABEL}=1") or {}).get("items") or []
+        up = {(p["metadata"].get("namespace"), p["metadata"]["name"]) for p in lst if live(p) and ready(p)}
+        waiting = {ns for ns in waiting if (ns, probes[ns]) not in up}
+        if waiting: time.sleep(2)
     for ns, name in probes.items():
         if ns in waiting: res[ns][0].append(f"Pod thử {name} chưa Ready sau 60 giây: chạy lại verify"); continue
         end = time.monotonic() + 10

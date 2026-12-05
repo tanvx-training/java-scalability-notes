@@ -2015,8 +2015,9 @@ def nxt(key, seq):
     return seq[min(n, len(seq) - 1)]
 v = a[0]
 S = st["ns"].get(ns, {})
-if v == "get" and a[1].startswith("pod") and len(a) > 2 and a[2].startswith("d15-probe-"):
-    print(json.dumps({"metadata": {"name": a[2]}, "status": {"conditions": [{"type": "Ready", "status": "True"}]}})); sys.exit(0)
+if v == "get" and a[1] == "pod" and "-A" in a:
+    made = [l.split() for l in open(f"{F}/created")] if os.path.exists(f"{F}/created") else []
+    print(json.dumps({"items": [{"metadata": {"namespace": n, "name": m}, "status": {"conditions": [{"type": "Ready", "status": "True"}]}} for n, m in made]})); sys.exit(0)
 if v == "get" and "," in a[1]:
     if ns not in st["ns"]: print(json.dumps({"kind": "List", "items": []})); sys.exit(0)
     print(json.dumps({"kind": "List", "items": S["items"]})); sys.exit(0)
@@ -2034,6 +2035,7 @@ if v == "create":
     o = json.loads(sys.stdin.read()); pns = o["metadata"]["namespace"]
     err = nxt(f"create-{pns}", st["ns"].get(pns, {}).get("create_err", [""]))
     if err: sys.stderr.write(err + "\n"); sys.exit(1)
+    open(f"{F}/created", "a").write(f"{pns} {o['metadata']['name']}\n")
     print(f"pod/{o['metadata']['name']} created"); sys.exit(0)
 if v == "delete": sys.exit(0)
 sys.exit(97)
