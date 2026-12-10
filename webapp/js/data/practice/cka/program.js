@@ -69,35 +69,8 @@ export const program = {
       { id: "ts-net", domain: "troubleshooting", text: "Troubleshoot services and networking" },
     ],
   },
-  env: {
-    tool: "multipass",
-    image: "24.04",
-    // Cluster cài thấp hơn đề một minor để buổi nâng cấp (s42) lên đúng bản thi.
-    k8sInstallMinor: "1.36",
-    k8sTargetMinor: "1.37",
-    vms: [
-      { name: "cka-cp", role: "control plane", cpus: 2, memGB: 3, diskGB: 20 },
-      { name: "cka-w1", role: "worker", cpus: 2, memGB: 2, diskGB: 15 },
-      { name: "cka-w2", role: "worker", cpus: 2, memGB: 2, diskGB: 15 },
-    ],
-    // Chạy từ gốc repo trên máy Mac. <session>, <mock>, <id> là chỗ điền.
-    commands: {
-      up: "./labs/lab up cka",
-      down: "./labs/lab down cka",
-      status: "./labs/lab status cka",
-      shell: "multipass shell cka-cp",
-      begin: "./labs/lab begin cka <session>",
-      check: "./labs/lab check cka <session>",
-      verify: "./labs/lab verify cka <session>",
-      restore: "./labs/lab restore cka <session>",
-      break: "./labs/lab break cka <id>",
-      images: "./labs/lab images cka",
-      mockStart: "./labs/lab mock cka <mock> start",
-      mockScore: "./labs/lab mock cka <mock> score",
-      selftest: "./labs/lab selftest cka",
-      destroy: "./labs/lab destroy cka",
-    },
-  },
+  // Chỉ có nội dung: không dựng lab, không lệnh, không VM.
+  env: { tool: "none" },
   project: {
     summary:
       "Hệ thống \"shop\" gồm ba service Spring Boot viết sẵn — `gateway` (cửa vào, gọi hai service kia), " +
@@ -119,7 +92,7 @@ export const program = {
       "```",
       "",
       "Cả hệ thống chạy trên cluster kubeadm 3 node: `cka-cp` (control plane) và hai worker `cka-w1`, `cka-w2`, " +
-        "mỗi node là một VM Multipass. Image build trên Mac rồi nạp thẳng vào containerd của từng node (`./labs/lab images cka`), " +
+        "mỗi node là một VM Multipass. Image build trên Mac rồi nạp thẳng vào containerd của từng node (`docker save`, chép sang node, `ctr -n k8s.io images import`), " +
         "không cần registry.",
     ].join("\n"),
     pieces: [
@@ -146,8 +119,8 @@ export const program = {
     {
       id: "st0",
       title: "Môi trường và kỹ năng nền",
-      goal: "Có 3 VM lab và đủ tay nghề vim, tmux, bash, Linux quản trị, Linux network và container thuần để không bị chậm ở phòng thi vì thứ không phải Kubernetes.",
-      projectMilestone: "3 VM sẵn sàng, bộ lệnh lab chạy được",
+      goal: "Có 3 VM cho riêng bạn và đủ tay nghề vim, tmux, bash, Linux quản trị, Linux network và container thuần để không bị chậm ở phòng thi vì thứ không phải Kubernetes.",
+      projectMilestone: "3 VM sẵn sàng, kubectl chạy được trên cluster của bạn",
       sessions: ["s01", "s02", "s03", "s04", "s05"],
     },
     {
@@ -209,14 +182,14 @@ export const program = {
     {
       id: "st9",
       title: "Troubleshooting tổng hợp",
-      goal: "Chẩn đoán theo tầng (app, Service/DNS, node, control plane) các lỗi ẩn do `./labs/lab break` gây ra, có bấm giờ như phòng thi.",
+      goal: "Chẩn đoán theo tầng (app, Service/DNS, node, control plane) các lỗi ẩn (kịch bản sự cố mô tả trong từng buổi), có bấm giờ như phòng thi.",
       projectMilestone: "Sổ tay sự cố riêng (ghi chú các buổi)",
       sessions: ["s46", "s47", "s48", "s49", "s50", "s51"],
     },
     {
       id: "st10",
       title: "Mock",
-      goal: "Làm hai đề thi thử đầy đủ 120 phút trên chính cluster lab, chấm điểm theo domain.",
+      goal: "Làm hai đề thi thử đầy đủ 120 phút trên chính cluster của bạn, chấm điểm theo domain.",
       projectMilestone: "Điểm theo domain",
       sessions: ["s52", "s53"],
     },

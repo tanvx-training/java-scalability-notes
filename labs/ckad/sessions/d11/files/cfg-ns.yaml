@@ -1,0 +1,9 @@
+# d11 — namespace ckad-cfg trống, mang dấu setup (setup.sh tạo bằng create_keep sau khi xoá bản không có dấu). Có dấu thì
+# begin/apply.sh lần sau giữ nguyên namespace và mọi thứ người học đã làm trong đó.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ckad-cfg
+  labels:
+    app.kubernetes.io/part-of: ckad
+    ckad.devprep.io/d11-setup: "1"

@@ -1,7 +1,7 @@
 # Chương trình thực hành CKAD — thiết kế
 
 Ngày: 2026-11-28
-Trạng thái: đợt 1–3 đã triển khai trên nhánh feat/ckad-study-guide
+Trạng thái: đợt 1–4 đã triển khai trên nhánh feat/ckad-study-guide. Chương trình nay chỉ còn nội dung, không có VM lab; xem `2026-12-10-practice-content-only-design.md`.
 Liên quan: [`2026-11-13-practice-module-cka-design.md`](2026-11-13-practice-module-cka-design.md) (module Thực hành + chương trình CKA),
 [`2026-11-28-ckad-study-guide-integration-design.md`](2026-11-28-ckad-study-guide-integration-design.md) (sách CKAD).
 

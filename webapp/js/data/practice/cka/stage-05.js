@@ -75,15 +75,14 @@ Gói bên trong giữ nguyên \`10.244.95.180 → 10.244.62.157\`: không NAT, �
       { label: "Calico: Overlay networking (IPIP, VXLAN)", href: "https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip" },
       { label: "CNI spec (biến CNI_COMMAND, cấu hình .conflist)", href: "https://www.cni.dev/docs/spec/" },
     ],
-    stateIn: "Đầu ra s25: shop chạy đủ với PostgreSQL (gateway 2 replica, catalog theo HPA 2–3, order, postgres-0 trên cka-w2). Calico v3.33.0 cài bằng manifest, pod CIDR 10.244.0.0/16, kube-proxy chế độ iptables. `./labs/lab begin cka s26` kiểm đầu vào bằng verify của s25, tạo ~/drills/s26 và xoá answers.env cũ.",
-    stateOut: "Không đổi cluster; ~/drills/s26/answers.env ghi IP và node của một Pod catalog, interface cali* của nó trên node, interface tunnel của Calico và tệp cấu hình CNI.",
     tasks: [
-      { id: "t1", text: "`./labs/lab begin cka s26`. `k get pod -o wide -l 'app in (gateway,catalog)'`: chọn một Pod `gateway` trên cka-w1 và một Pod `catalog` trên cka-w2 (không có thì lấy hai Pod khác node bất kỳ). Ghi `CATALOG_POD_IP=<IP>` và `CATALOG_NODE=<node>` của Pod catalog vào `~/drills/s26/answers.env`. Xem Calico: `k -n kube-system get pod -l k8s-app=calico-node -o wide`, `k get ippools.crd.projectcalico.org -o yaml` (chế độ `ipipMode`/`vxlanMode`?), `k get blockaffinities.crd.projectcalico.org` (khối nào của node nào?)." },
+      { id: "t1", text: "Trên cka-cp, `mkdir -p ~/drills/s26`. `k get pod -o wide -l 'app in (gateway,catalog)'`: chọn một Pod `gateway` trên cka-w1 và một Pod `catalog` trên cka-w2 (không có thì lấy hai Pod khác node bất kỳ). Ghi `CATALOG_POD_IP=<IP>` và `CATALOG_NODE=<node>` của Pod catalog vào `~/drills/s26/answers.env`. Xem Calico: `k -n kube-system get pod -l k8s-app=calico-node -o wide`, `k get ippools.crd.projectcalico.org -o yaml` (chế độ `ipipMode`/`vxlanMode`?), `k get blockaffinities.crd.projectcalico.org` (khối nào của node nào?)." },
       { id: "t2", text: "Trên node chứa catalog (`ssh cka-w2` từ cka-cp): `ip route`. Route nào tới IP Pod catalog, route nào tới khối của node kia, đi qua interface nào? `ip -o route get <CATALOG_POD_IP>`, `ip -d link show tunl0`. Ghi `HOST_VETH=<interface cali* tới Pod catalog>` và `TUNNEL_IFACE=<interface tunnel của chế độ bạn đọc ở t1>`." },
       { id: "t3", text: "Vào network namespace của container catalog: `sudo crictl pods --name <pod>` → `sudo crictl ps --pod <id pod>` → `PID=$(sudo crictl inspect <id container> | jq .info.pid)` → `sudo nsenter -t $PID -n ip addr show eth0` và `sudo nsenter -t $PID -n ip route`. Số sau `eth0@if` khớp interface nào trên node? Route mặc định trỏ đâu? `k exec` vào Pod catalog rồi gõ `ip addr` được không, vì sao?" },
       { id: "t4", text: "Bắt gói: một cửa sổ trên cka-w2 `sudo tcpdump -ni tunl0 host <CATALOG_POD_IP> and tcp port 8080`, cửa sổ thứ hai `sudo tcpdump -ni enp0s1 ip proto 4 -c 5`. Từ cka-cp gọi thẳng IP Pod từ một Pod tạm ghim cka-w1: `k run tmp --image=busybox:1.37 --rm -it --restart=Never --overrides='{\"spec\":{\"nodeName\":\"cka-w1\"}}' -- wget -qO- http://<CATALOG_POD_IP>:8080/products`. Hai cửa sổ thấy IP nào? Gọi `k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/products` vài lần: gói từ gateway có đi qua tunnel không (tuỳ gateway chọn Pod catalog nào)?" },
-      { id: "t5", text: "CNI: `sudo ls -l /etc/cni/net.d/`, `sudo cat /etc/cni/net.d/10-calico.conflist`, `ls /opt/cni/bin/`. Plugin nào chạy, theo thứ tự nào, IPAM nào? Ghi `CNI_CONF=<tên tệp cấu hình mà containerd dùng>`. Trên Mac: `./labs/lab verify cka s26` phải đạt 4/4." },
+      { id: "t5", text: "CNI: `sudo ls -l /etc/cni/net.d/`, `sudo cat /etc/cni/net.d/10-calico.conflist`, `ls /opt/cni/bin/`. Plugin nào chạy, theo thứ tự nào, IPAM nào? Ghi `CNI_CONF=<tên tệp cấu hình mà containerd dùng>`." },
       { id: "t6", text: "Tình huống hỏng (chỉ đọc, không gây thật): giả sử một node mới chưa có tệp trong `/etc/cni/net.d`. Node ở trạng thái gì, Pod xếp lên đó ở trạng thái gì, Event gì? So với điều bạn đã thấy ở s07 trước khi cài Calico. Rồi trả lời: Pod tạm ở t4 thấy IP nguồn nào của Pod gateway/tmp, có bị NAT không?" },
+      { id: "t7", text: "Tự kiểm, đối chiếu từng khoá của `~/drills/s26/answers.env` với lệnh đọc: `CATALOG_POD_IP`/`CATALOG_NODE` khớp một Pod catalog đang chạy (`k get pod -l app=catalog -o wide`; sau khi Pod đổi thì đọc lại); `HOST_VETH` là interface mà `ip route get <IP Pod>` trên chính node đó trả về; `TUNNEL_IFACE` đúng chế độ của IPPool (`tunl0` cho IPIP); `CNI_CONF` là tệp đầu tiên trong `ls /etc/cni/net.d`." },
     ],
     hints: [
       "`ip route` trên node có ba loại dòng của Calico: `<IP Pod> dev cali…` (Pod trên node này), `<khối>/26 via <IP node khác> dev tunl0 onlink` (Pod của node khác), `blackhole <khối của mình>/26` (địa chỉ chưa cấp trong khối của node: gói tới đó bị bỏ thay vì đi ra route mặc định).",
@@ -205,9 +204,7 @@ cat ~/drills/s26/answers.env
 
 \`calico-kubeconfig\` không phải cấu hình CNI (không đuôi \`.conf\`/\`.conflist\`/\`.json\`): plugin \`calico\` đọc nó để gọi API ghi WorkloadEndpoint. Hai plugin chạy theo thứ tự: \`calico\` (IP, veth, route; IPAM \`calico-ipam\`) rồi \`portmap\` (cho \`hostPort\`).
 
-**6. Tình huống hỏng**: node không có cấu hình CNI thì kubelet báo \`NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized\`, node \`NotReady\` (có taint \`node.kubernetes.io/not-ready\`), Pod đã xếp lên đứng \`ContainerCreating\` với Event \`FailedCreatePodSandBox\`. Đúng như cluster của s07 trước khi \`kubectl apply -f calico.yaml\`.
-
-Lời giải tự động: \`labs/cka/sessions/s26/apply.sh\` (chọn Pod catalog trên cka-w2, làm các bước trên bằng \`multipass exec\`, ghi answers.env; chạy lại được).`,
+**6. Tình huống hỏng**: node không có cấu hình CNI thì kubelet báo \`NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized\`, node \`NotReady\` (có taint \`node.kubernetes.io/not-ready\`), Pod đã xếp lên đứng \`ContainerCreating\` với Event \`FailedCreatePodSandBox\`. Đúng như cluster của s07 trước khi \`kubectl apply -f calico.yaml\`.`,
     exam: {
       patterns: [
         "\"Plugin CNI của cluster là gì, cấu hình ở đâu\" — `ls /etc/cni/net.d/` trên một node (cần root); tên tệp và trường `type` đầu tiên cho câu trả lời. Binary ở `/opt/cni/bin/`.",
@@ -236,14 +233,9 @@ Lời giải tự động: \`labs/cka/sessions/s26/apply.sh\` (chọn Pod catalo
       "`tcpdump -ni any host <IP>` khi chưa biết gói đi interface nào; `-c 5` để tự dừng, `-l` để in ngay khi chạy nền.",
     ],
     outcome: {
-      md: `Bạn đã lần được một gói từ Pod này sang Pod kia qua veth, route và tunnel IPIP của Calico, vào network namespace bằng \`nsenter\`, và biết containerd lấy cấu hình CNI ở đâu. Trên Mac:
+      md: `Bạn đã lần được một gói từ Pod này sang Pod kia qua veth, route và tunnel IPIP của Calico, vào network namespace bằng \`nsenter\`, và biết containerd lấy cấu hình CNI ở đâu. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s26
-\`\`\`
-
-Verify so từng đáp án với giá trị đọc **lúc chấm**: \`CATALOG_POD_IP\`/\`CATALOG_NODE\` phải là IP và node của một Pod catalog đang chạy (Pod nào cũng được; sau khi VM khởi động lại hay HPA đổi Pod thì đọc lại và sửa answers.env), \`HOST_VETH\` phải là interface mà \`ip route get\` trên chính node đó trả cho IP này, \`TUNNEL_IFACE\` theo chế độ của IPPool, \`CNI_CONF\` là tệp đầu tiên trong \`/etc/cni/net.d\` của node; shop phải còn nguyên như cuối s25.`,
-      verifyOutput: "lab: kiểm s26\n  (chờ apiserver, postgres-0 và ba Deployment, nếu đang khởi động: tối đa ~9 phút)\n  ✓ answers.env: CATALOG_POD_IP và CATALOG_NODE là IP và node của một Pod catalog đang chạy\n  ✓ answers.env: HOST_VETH là interface cali* mà node đó dùng để tới CATALOG_POD_IP (ip route get)\n  ✓ answers.env: TUNNEL_IFACE đúng chế độ encapsulation của IPPool Calico và có trên node\n  ✓ answers.env: CNI_CONF là tệp cấu hình CNI trong /etc/cni/net.d; shop không đổi (ba Deployment và postgres Available)\n  → 4/4 đạt",
+Tự kiểm bằng cách so từng đáp án với giá trị đọc **lúc kiểm**: \`CATALOG_POD_IP\`/\`CATALOG_NODE\` phải là IP và node của một Pod catalog đang chạy (Pod nào cũng được; sau khi VM khởi động lại hay HPA đổi Pod thì đọc lại và sửa answers.env), \`HOST_VETH\` phải là interface mà \`ip route get\` trên chính node đó trả cho IP này, \`TUNNEL_IFACE\` theo chế độ của IPPool, \`CNI_CONF\` là tệp đầu tiên trong \`/etc/cni/net.d\` của node; shop phải còn nguyên như cuối s25.`,
       projectDelta: "Không đổi gì trên cluster: bạn đã nhìn thấy tầng mạng mà mọi Service, Ingress và NetworkPolicy của chặng 5 chạy trên đó. Buổi sau đặt tên cổng cho Service và mở gateway ra máy Mac.",
     },
     review: [
@@ -324,16 +316,15 @@ KUBE-SEP-<hash1>   -j DNAT --to-destination 10.244.x.y:8080
       { label: "kubernetes.io: Virtual IPs and Service Proxies (kube-proxy, chế độ iptables)", href: "https://kubernetes.io/docs/reference/networking/virtual-ips/" },
       { label: "Spring Cloud Commons: Spring Cloud LoadBalancer", href: "https://docs.spring.io/spring-cloud-commons/reference/spring-cloud-commons/loadbalancer.html" },
     ],
-    stateIn: "Đầu ra s26 (cluster như cuối s25): ba Service gateway, catalog, order do `kubectl expose` tạo ở s11, cổng 8080 → targetPort 8080, không tên cổng, không có trong ~/shop/; kube-proxy chế độ iptables. `./labs/lab begin cka s27` kiểm đầu vào bằng `check.sh` riêng của s27 (phần bền của cuối s26: shop Available, ~/drills/s26/answers.env đủ và đúng dạng; không đòi Pod catalog đã chọn ở s26 còn chạy), tạo ~/drills/s27 và xoá answers.env cũ.",
-    stateOut: "Ba Service ClusterIP gateway, catalog, order trong ~/shop/services.yaml, cổng 8080 tên http, targetPort http; Deployment khai containerPort 8080 tên http; Service gateway-nodeport (NodePort 30180) trong ~/shop/gateway-nodeport.yaml gọi được từ máy Mac qua IP node; ~/drills/s27/answers.env.",
     tasks: [
-      { id: "t1", text: "`./labs/lab begin cka s27`. Đọc Service hiện tại: `k get svc -o wide`, `k get svc catalog -o yaml | sed -n '/^spec:/,/^status:/p'` (cổng có tên không, targetPort là số hay tên?), `k get endpointslice -l kubernetes.io/service-name=catalog -o yaml | grep -A4 -E '^(endpoints|ports):'`. Trên cka-cp: `sudo iptables-save -t nat | grep 'shop/catalog'`: ghi lại tên chuỗi `KUBE-SVC-…` hiện tại (chưa phải đáp án)." },
+      { id: "t1", text: "Trên cka-cp, `mkdir -p ~/drills/s27`. Đọc Service hiện tại: `k get svc -o wide`, `k get svc catalog -o yaml | sed -n '/^spec:/,/^status:/p'` (cổng có tên không, targetPort là số hay tên?), `k get endpointslice -l kubernetes.io/service-name=catalog -o yaml | grep -A4 -E '^(endpoints|ports):'`. Trên cka-cp: `sudo iptables-save -t nat | grep 'shop/catalog'`: ghi lại tên chuỗi `KUBE-SVC-…` hiện tại (chưa phải đáp án)." },
       { id: "t2", text: "Đặt tên cổng trong Pod **trước**: trong container của `~/shop/gateway.yaml`, `~/shop/catalog.yaml`, `~/shop/order.yaml` thay `ports` bằng `- name: http`, `containerPort: 8080`, `protocol: TCP`. `k apply -f` ba tệp, `k rollout status` từng Deployment. Vì sao không sửa Service trước?" },
       { id: "t3", text: "`~/shop/services.yaml`: sinh khung `k create svc clusterip gateway --tcp=8080:8080 $do` (rồi catalog, order) gộp vào một tệp, ngăn bằng `---`. Sửa: `namespace: shop`, cổng `name: http`, `targetPort: http`, bỏ `creationTimestamp` và `status`. `k apply -f ~/shop/services.yaml`: ba Service `configured` (không tạo mới, ClusterIP giữ nguyên). `k get endpointslice`: cột PORTS và số địa chỉ có đúng không? `k get endpointslice -l kubernetes.io/service-name=catalog -o jsonpath='{.items[0].ports}'`." },
       { id: "t4", text: "NodePort: `~/shop/gateway-nodeport.yaml` (`k create svc nodeport gateway-nodeport --tcp=8080:8080 --node-port=30180 $do`, đổi selector thành `app: gateway`, cổng `name: http`, `targetPort: http`). Apply. Trên **Mac**: IP của cka-w1 (`multipass list` hay `k get node cka-w1 -o wide`, cột INTERNAL-IP), `curl http://<IP>:30180/api/products`. Gọi bằng IP của cka-cp và cka-w2 có được không, dù Pod gateway không chạy ở đó?" },
       { id: "t5", text: "iptables: `sudo iptables-save -t nat | grep 'shop/catalog'` lần nữa. Tên chuỗi `KUBE-SVC-…` có đổi không, vì sao? Lần theo `KUBE-SERVICES` → `KUBE-SVC-…` → `KUBE-SEP-…` → `DNAT`; `sudo iptables-save -t nat | grep 30180`. Ghi `KUBE_SVC_CHAIN=<chuỗi KUBE-SVC hiện tại của shop/catalog:http>`. Chế độ kube-proxy: `k -n kube-system get cm kube-proxy -o yaml | grep -E '^ *mode:'` (rỗng là gì?), `curl -s localhost:10249/proxyMode` trên node, `k -n kube-system logs ds/kube-proxy | grep Proxier`. Ghi `PROXY_MODE=<chế độ>`." },
       { id: "t6", text: "LoadBalancer nháp: `k expose deploy gateway --name=gateway-lb --type=LoadBalancer --port=8080 --target-port=http`, `k get svc gateway-lb`. Cột EXTERNAL-IP và PORT(S) ghi gì? Ghi `LB_EXTERNAL_IP_STATE=<giá trị cột EXTERNAL-IP>` (bọc nháy đơn vì có dấu `<`). `k delete svc gateway-lb`." },
-      { id: "t7", text: "Tình huống hỏng: `k expose deploy catalog --name=catalog-bad --port=8080 --target-port=9090`. `k get endpointslice -l kubernetes.io/service-name=catalog-bad`: có địa chỉ không, cổng nào? Pod tạm: `k run tmp --image=busybox:1.37 --rm -it --restart=Never -- wget -qO- -T 3 http://catalog-bad:8080/products`: lỗi gì? So với Service selector sai ở s11 (EndpointSlice rỗng). `k delete svc catalog-bad`. Trên Mac: `./labs/lab verify cka s27` phải đạt 8/8." },
+      { id: "t7", text: "Tình huống hỏng: `k expose deploy catalog --name=catalog-bad --port=8080 --target-port=9090`. `k get endpointslice -l kubernetes.io/service-name=catalog-bad`: có địa chỉ không, cổng nào? Pod tạm: `k run tmp --image=busybox:1.37 --rm -it --restart=Never -- wget -qO- -T 3 http://catalog-bad:8080/products`: lỗi gì? So với Service selector sai ở s11 (EndpointSlice rỗng). `k delete svc catalog-bad`." },
+      { id: "t8", text: "Tự kiểm: `k -n shop get svc` có `gateway`, `catalog`, `order` (8080/TCP) và `gateway-nodeport` (30180); `k -n shop get svc catalog -o jsonpath='{.spec.ports[0].name} {.spec.ports[0].targetPort}'` ra `http http`; `k -n shop get endpointslice -l kubernetes.io/service-name=catalog` có cổng `http` và số địa chỉ ready bằng số replica; từ máy Mac `curl -s http://<InternalIP của cka-w1>:30180/api/products` trả JSON." },
     ],
     hints: [
       "Sửa Service sang `targetPort: http` khi Pod chưa có cổng tên `http`: EndpointSlice controller không dịch được tên, Pod bị loại khỏi slice, Service mất hết địa chỉ. Gateway trả lỗi ngay. Thứ tự đúng: tên cổng trong Deployment, chờ rollout, rồi mới Service.",
@@ -342,7 +333,7 @@ KUBE-SEP-<hash1>   -j DNAT --to-destination 10.244.x.y:8080
       "curl từ Mac treo hay `Connection refused`: thử từ chính node trước (`curl -s localhost:30180/api/products` trên cka-w1). Được trên node mà không được từ Mac là chuyện mạng Multipass; không được cả trên node là Service/EndpointSlice.",
       "`iptables-save` cần root. Dòng `# Warning: iptables-legacy tables present, use iptables-legacy-save to see them` nghĩa là node có bảng của cả hai backend iptables (nft và legacy); rule của kube-proxy nằm ở bảng mà `iptables-save` in ra, bỏ qua cảnh báo được.",
       "`mode: \"\"` trong ConfigMap `kube-proxy` không phải lỗi: rỗng là mặc định của nền tảng, trên Linux là `iptables`. Muốn chắc thì hỏi chính kube-proxy: cổng metrics `127.0.0.1:10249/proxyMode` trên node.",
-      "`LB_EXTERNAL_IP_STATE=<pending>` không bọc nháy thì `source answers.env` hiểu `<` là chuyển hướng: viết `LB_EXTERNAL_IP_STATE='<pending>'` (verify chấp nhận cả hai cách).",
+      "`LB_EXTERNAL_IP_STATE=<pending>` không bọc nháy thì `source answers.env` hiểu `<` là chuyển hướng: viết `LB_EXTERNAL_IP_STATE='<pending>'` (cả hai cách đều đọc được).",
     ],
     solution: `Output là của máy soạn bài; IP, tên chuỗi và tên Pod sẽ khác. Context đã ở namespace shop, \`do='--dry-run=client -o yaml'\`.
 
@@ -568,9 +559,7 @@ k run tmp --image=busybox:1.37 --rm -it --restart=Never -- wget -qO- -T 3 http:/
 k delete svc catalog-bad
 \`\`\`
 
-EndpointSlice có đủ hai Pod (selector đúng, Pod Ready) nhưng cổng 9090: kube-proxy DNAT tới \`10.244.x.y:9090\`, không ai nghe, kernel của Pod trả RST, wget báo \`Connection refused\`. Ở s11, selector sai cho slice rỗng: khi đó gói tới ClusterIP bị kube-proxy từ chối ngay (rule \`REJECT\` cho Service không có endpoint). Hai lỗi trông giống nhau từ phía client, khác nhau ở \`k get endpointslice\`.
-
-Lời giải tự động: \`labs/cka/sessions/s27/apply.sh\` (thêm cổng bằng PyYAML, chép \`files/services.yaml\`, \`files/gateway-nodeport.yaml\` vào \`~/shop/\`, làm các bước còn lại, rồi gọi NodePort bằng curl từ chính máy Mac).`,
+EndpointSlice có đủ hai Pod (selector đúng, Pod Ready) nhưng cổng 9090: kube-proxy DNAT tới \`10.244.x.y:9090\`, không ai nghe, kernel của Pod trả RST, wget báo \`Connection refused\`. Ở s11, selector sai cho slice rỗng: khi đó gói tới ClusterIP bị kube-proxy từ chối ngay (rule \`REJECT\` cho Service không có endpoint). Hai lỗi trông giống nhau từ phía client, khác nhau ở \`k get endpointslice\`.`,
     exam: {
       patterns: [
         "\"Expose Deployment X trên cổng 80, targetPort 8080, kiểu NodePort cổng 30080\" — `k expose deploy X --type=NodePort --port=80 --target-port=8080 $do > svc.yaml`, thêm `nodePort: 30080` vào yaml (expose không có cờ nodePort), apply.",
@@ -599,14 +588,9 @@ Lời giải tự động: \`labs/cka/sessions/s27/apply.sh\` (thêm cổng bằ
       "Kiểm Service theo thứ tự: selector → EndpointSlice có địa chỉ ready → cổng trong slice khớp cổng ứng dụng nghe → gọi từ Pod tạm → mới tới NodePort từ ngoài.",
     ],
     outcome: {
-      md: `Service của shop có cổng tên \`http\`, YAML nằm trong \`~/shop/\`, và gateway gọi được từ máy Mac qua NodePort. Trên Mac:
+      md: `Service của shop có cổng tên \`http\`, YAML nằm trong \`~/shop/\`, và gateway gọi được từ máy Mac qua NodePort. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s27
-\`\`\`
-
-Verify kiểm ba Service (một cổng 8080 tên \`http\`, \`targetPort\` là tên một cổng 8080 có thật trong Pod, YAML trong \`~/shop/\` khớp cluster), cổng tên \`http\` trong ba Deployment và trong tệp của chúng, EndpointSlice (cổng \`http\`, số địa chỉ ready bằng replicas), Service \`gateway-nodeport\` (30180), rồi **chạy \`curl\` từ chính máy Mac** tới \`InternalIP\` của cka-w1 (đọc từ API, không ghi cứng) cổng 30180, tối đa 6 lần, mỗi lần 5 giây. \`KUBE_SVC_CHAIN\` được so với chuỗi đọc bằng \`iptables-save\` lúc chấm, \`PROXY_MODE\` với điều kube-proxy tự báo; Service nháp phải đã xoá.`,
-      verifyOutput: "lab: kiểm s27\n  (chờ apiserver, postgres-0 và ba Deployment, nếu đang khởi động: tối đa ~10 phút)\n  ✓ Service gateway, catalog, order: ClusterIP, một cổng 8080 tên http, targetPort là tên cổng 8080 có trong Pod; YAML của chúng trong ~/shop/ khớp\n  ✓ Deployment gateway, catalog, order khai containerPort 8080 tên http và rollout xong; ~/shop/ khớp\n  ✓ EndpointSlice của ba Service: cổng http/8080, số địa chỉ ready (bỏ terminating) bằng replicas\n  ✓ Service gateway-nodeport: NodePort 30180, port 8080 → cổng 8080 của gateway, selector app=gateway\n  ✓ Từ máy Mac: curl http://<IP cka-w1>:30180/api/products trả 200 với 3 sản phẩm\n  ✓ answers.env: KUBE_SVC_CHAIN là chuỗi KUBE-SVC-… hiện hành của shop/catalog:http\n  ✓ answers.env: PROXY_MODE=iptables (kube-proxy trên node báo: iptables)\n  ✓ Service nháp (LoadBalancer, catalog-bad) đã xoá; answers.env: LB_EXTERNAL_IP_STATE=<pending>\n  → 8/8 đạt",
+Tự kiểm bằng cách kiểm ba Service (một cổng 8080 tên \`http\`, \`targetPort\` là tên một cổng 8080 có thật trong Pod, YAML trong \`~/shop/\` khớp cluster), cổng tên \`http\` trong ba Deployment và trong tệp của chúng, EndpointSlice (cổng \`http\`, số địa chỉ ready bằng replicas), Service \`gateway-nodeport\` (30180), rồi **chạy \`curl\` từ chính máy Mac** tới \`InternalIP\` của cka-w1 (đọc từ API, không ghi cứng) cổng 30180. \`KUBE_SVC_CHAIN\` phải khớp chuỗi đọc bằng \`iptables-save\` lúc kiểm, \`PROXY_MODE\` khớp điều kube-proxy tự báo; Service nháp phải đã xoá.`,
       projectDelta: "Mảnh \"Service\" của project: ba Service ClusterIP khai bằng YAML với cổng tên http, gateway mở ra máy Mac ở cổng 30180. Ingress (s29) và Gateway API (s30) sẽ đứng trước chính các Service này.",
     },
     review: [
@@ -683,22 +667,21 @@ Quy tắc của resolver (glibc và musl giống nhau ở điểm này): tên c�
       { label: "CoreDNS: plugin hosts (fallthrough)", href: "https://coredns.io/plugins/hosts/" },
       { label: "Oracle: Networking properties (networkaddress.cache.ttl)", href: "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/net/doc-files/net-properties.html" },
     ],
-    stateIn: "Đầu ra s27: Service gateway, catalog, order cổng http, gateway-nodeport 30180; Service postgres headless (không ClusterIP); CoreDNS 2 Pod trên cka-cp với Corefile mặc định của kubeadm. `./labs/lab begin cka s28` kiểm đầu vào bằng verify của s27, tạo ~/drills/s28 và xoá answers.env cũ.",
-    stateOut: "Service postgres-rw (ClusterIP thường, selector app: postgres, cổng 5432) trong ~/shop/postgres-rw.yaml; Corefile trong ConfigMap coredns có khối hosts `db.shop.internal` → ClusterIP của postgres-rw với fallthrough; Pod của shop phân giải được tên này; ~/drills/s28/answers.env.",
     tasks: [
-      { id: "t1", text: "`./labs/lab begin cka s28`. Pod tạm: `k run tmp --image=busybox:1.37 --rm -it --restart=Never -- sh`, trong đó `cat /etc/resolv.conf`, rồi `nslookup catalog`, `nslookup catalog.shop`, `nslookup catalog.shop.svc.cluster.local`. Dạng thứ hai ra IP gì, vì sao? Làm lại ba tên bằng resolver của hệ thống trong một Pod ứng dụng: `k exec deploy/order -- getent hosts catalog.shop`. Ghi `NDOTS=<giá trị ndots>` vào `~/drills/s28/answers.env`." },
+      { id: "t1", text: "Trên cka-cp, `mkdir -p ~/drills/s28`. Pod tạm: `k run tmp --image=busybox:1.37 --rm -it --restart=Never -- sh`, trong đó `cat /etc/resolv.conf`, rồi `nslookup catalog`, `nslookup catalog.shop`, `nslookup catalog.shop.svc.cluster.local`. Dạng thứ hai ra IP gì, vì sao? Làm lại ba tên bằng resolver của hệ thống trong một Pod ứng dụng: `k exec deploy/order -- getent hosts catalog.shop`. Ghi `NDOTS=<giá trị ndots>` vào `~/drills/s28/answers.env`." },
       { id: "t2", text: "Hỏi thẳng CoreDNS từ node: `k -n kube-system get svc kube-dns` (ClusterIP?), `grep -A1 clusterDNS /var/lib/kubelet/config.yaml`, rồi trên cka-cp `dig @<ClusterIP> catalog.shop.svc.cluster.local +short` và `dig @<ClusterIP> catalog.shop +short`. Vì sao dig không ghép search domain? Ghi `KUBE_DNS_IP=<ClusterIP của kube-dns>`." },
       { id: "t3", text: "Đọc Corefile: `k -n kube-system get cm coredns -o jsonpath='{.data.Corefile}'`. Plugin nào trả lời tên `*.cluster.local`, tên ngoài cluster đi đâu, cache có áp cho `cluster.local` không? `k -n kube-system get pod -l k8s-app=kube-dns -o wide`." },
       { id: "t4", text: "Service ClusterIP cho postgres: `~/shop/postgres-rw.yaml` (Service `postgres-rw`, `type: ClusterIP`, selector `app: postgres`, cổng `postgres` 5432 → 5432). Apply, `k get svc postgres postgres-rw`, `k get endpointslice -l kubernetes.io/service-name=postgres-rw`. Vì sao không dùng được Service `postgres` cho bản ghi tĩnh?" },
       { id: "t5", text: "Bản ghi tĩnh: `k -n kube-system edit cm coredns`, thêm vào server block `.:53` (trước dòng `kubernetes`) khối `hosts { <ClusterIP postgres-rw> db.shop.internal` / `fallthrough }`. Lưu rồi **chờ plugin `reload`** (tới khoảng một phút rưỡi): `k -n kube-system logs -l k8s-app=kube-dns --tail=3` in `Reloading complete` khi Corefile mới đã được nạp. Kiểm từ Pod order: `k exec deploy/order -- getent hosts db.shop.internal` và `k exec deploy/order -- getent hosts catalog.shop.svc.cluster.local` (tên Service vẫn phải phân giải). Trong đề thi phản xạ là `k -n kube-system rollout restart deploy/coredns` + `rollout status`; trên lab đọc hint về nó trước khi gõ." },
       { id: "t6", text: "dnsPolicy: `~/drills/s28/dnspolicy-lab.yaml` — Pod `dnspolicy-lab` (busybox:1.37, `sleep 3600`) với `dnsPolicy: None` và `dnsConfig` (nameserver = ClusterIP kube-dns, searches `shop.svc.cluster.local`, `svc.cluster.local`, option `ndots: \"2\"`). `k exec dnspolicy-lab -- cat /etc/resolv.conf`, `k exec dnspolicy-lab -- nslookup catalog`. Xoá Pod." },
-      { id: "t7", text: "Tình huống hỏng: `k run dns-default --image=busybox:1.37 --restart=Never --overrides='{\"spec\":{\"dnsPolicy\":\"Default\"}}' -- sleep 3600`. `k exec dns-default -- cat /etc/resolv.conf`, `k exec dns-default -- nslookup catalog.shop.svc.cluster.local`: vì sao hỏng? Xoá Pod. Trên Mac: `./labs/lab verify cka s28` phải đạt 5/5." },
+      { id: "t7", text: "Tình huống hỏng: `k run dns-default --image=busybox:1.37 --restart=Never --overrides='{\"spec\":{\"dnsPolicy\":\"Default\"}}' -- sleep 3600`. `k exec dns-default -- cat /etc/resolv.conf`, `k exec dns-default -- nslookup catalog.shop.svc.cluster.local`: vì sao hỏng? Xoá Pod." },
+      { id: "t8", text: "Tự kiểm: `k -n kube-system get cm coredns -o yaml | grep -B1 -A4 hosts` có khối `hosts` với `db.shop.internal` đúng ClusterIP của `postgres-rw` và `fallthrough`; `k -n shop get endpointslice -l kubernetes.io/service-name=postgres-rw` đúng IP `postgres-0`; `k -n shop exec postgres-0 -- getent hosts db.shop.internal` và `getent hosts catalog.shop.svc.cluster.local` đều ra IP (tên mới đúng, tên cũ vẫn đúng); `NDOTS` khớp `resolv.conf` của chính Pod đó, `KUBE_DNS_IP` khớp `k -n kube-system get svc kube-dns`." },
     ],
     hints: [
       "`nslookup` của busybox không phải resolver mà ứng dụng dùng: nó tự gửi câu hỏi và với tên có dấu chấm thì hỏi nguyên tên trước. `catalog.shop` tình cờ là một tên miền đã đăng ký dưới gTLD `.shop` có thật, nên câu hỏi nguyên tên đó có câu trả lời công cộng (IP đổi theo ngày; `gateway.shop` chưa ai đăng ký thì không ra gì). Đó chính là lý do thứ tự search domain và `ndots` quan trọng, và lý do nên gõ FQDN. JVM, `getent`, `curl` đi qua libc và áp search domain theo `ndots`: `catalog.shop` ra đúng ClusterIP.",
       "dig không đọc `search` (mặc định `+nosearch`), luôn hỏi đúng tên bạn gõ. Muốn dig ghép search như Pod: `dig +search …` nhưng trên node thì `search` là của node, không phải của Pod.",
       "Sửa ConfigMap mà tra vẫn chưa ra: kubelet đồng bộ ConfigMap vào volume của Pod coredns sau tối đa khoảng một phút, rồi plugin `reload` mới đọc lại (kiểm 30 giây một lần). `rollout restart` nhanh và chắc hơn trong phòng thi.",
-      "`rollout restart deploy/coredns` tạo hai Pod mới, và anti-affinity ưu tiên của Deployment kubeadm đẩy chúng sang worker (hai Pod cũ ở cka-cp chỉ vì worker join sau `kubeadm init`). Worker chưa có image `registry.k8s.io/coredns/coredns` nên phải kéo về; kéo không được thì Pod mới `ImagePullBackOff`, rollout dừng giữa chừng với một Pod cũ phục vụ, verify báo đúng tên Pod. Gỡ: `k -n kube-system rollout undo deploy/coredns` (về ReplicaSet cũ, Pod ở cka-cp có sẵn image), rồi chờ `reload`. (`begin cka s28` đã bật `net.ipv4.tcp_mtu_probing=1` trên ba node: đường mạng của máy lab có MTU nhỏ hơn 1500 làm containerd kéo image từ registry.k8s.io treo ở bước TLS.)",
+      "`rollout restart deploy/coredns` tạo hai Pod mới, và anti-affinity ưu tiên của Deployment kubeadm đẩy chúng sang worker (hai Pod cũ ở cka-cp chỉ vì worker join sau `kubeadm init`). Worker chưa có image `registry.k8s.io/coredns/coredns` nên phải kéo về; kéo không được thì Pod mới `ImagePullBackOff`, rollout dừng giữa chừng với một Pod cũ phục vụ. Gỡ: `k -n kube-system rollout undo deploy/coredns` (về ReplicaSet cũ, Pod ở cka-cp có sẵn image), rồi chờ `reload`. (Nếu đường mạng của máy bạn có MTU nhỏ hơn 1500, containerd kéo image từ registry.k8s.io có thể treo ở bước TLS: bật `net.ipv4.tcp_mtu_probing=1` trên node.)",
       "Sau khi sửa Corefile mà mọi tên đều NXDOMAIN: khối `hosts` thiếu `fallthrough`. Pod coredns vẫn Running và Ready: chỉ câu trả lời sai.",
       "Corefile sai cú pháp (thiếu `}`): Pod coredns mới `CrashLoopBackOff`, log `Error during parsing`. Pod cũ vẫn phục vụ nếu bạn dùng `rollout restart` (rolling update chờ Pod mới Ready); đừng xoá hết Pod coredns bằng tay.",
       "`--overrides` với `dnsPolicy` cần `--restart=Never` và JSON đúng dạng `{\"spec\":{…}}`; dễ hơn là `$do > pod.yaml`, sửa, apply.",
@@ -911,9 +894,7 @@ k exec dns-default -- nslookup catalog.shop.svc.cluster.local
 k delete pod dns-default --now
 \`\`\`
 
-Không có \`search\`, nameserver là DNS của mạng Multipass (\`192.168.252.1\`, lấy từ \`/run/systemd/resolve/resolv.conf\` của node): máy đó không biết \`cluster.local\`, trả NXDOMAIN. Có mạng mà DNS phía trên đổi NXDOMAIN thành một IP quảng cáo (đo trên điểm phát Wi-Fi của điện thoại: mọi tên không tồn tại ra \`125.235.4.59\`): khi đó nslookup "thành công" nhưng IP không phải ClusterIP của catalog, cùng một lỗi. Sửa: bỏ \`dnsPolicy\` (về \`ClusterFirst\`). Trước khi xoá Pod nháp, chạy lại verify sẽ đỏ dòng Pod nháp: verify đòi cả hai đã xoá.
-
-Lời giải tự động: \`labs/cka/sessions/s28/apply.sh\` (sửa Corefile bằng Python trên JSON của ConfigMap thay cho \`k edit\`, rồi làm các bước còn lại; chạy lại được: khối \`hosts\` cũ có \`db.shop.internal\` được thay, không nhân đôi).`,
+Không có \`search\`, nameserver là DNS của mạng Multipass (\`192.168.252.1\`, lấy từ \`/run/systemd/resolve/resolv.conf\` của node): máy đó không biết \`cluster.local\`, trả NXDOMAIN. Có mạng mà DNS phía trên đổi NXDOMAIN thành một IP quảng cáo (đo trên điểm phát Wi-Fi của điện thoại: mọi tên không tồn tại ra \`125.235.4.59\`): khi đó nslookup "thành công" nhưng IP không phải ClusterIP của catalog, cùng một lỗi. Sửa: bỏ \`dnsPolicy\` (về \`ClusterFirst\`). Nhớ xoá Pod nháp khi xong.`,
     exam: {
       patterns: [
         "\"Từ Pod X, phân giải Service Y ở namespace Z và ghi kết quả vào tệp\" — `k exec X -- nslookup Y.Z.svc.cluster.local > /tmp/out` (dùng FQDN để khỏi phụ thuộc search domain và cách nslookup xử lý).",
@@ -942,14 +923,9 @@ Lời giải tự động: \`labs/cka/sessions/s28/apply.sh\` (sửa Corefile b�
       "Sửa ConfigMap coredns xong luôn chạy lại một câu tra tên Service bình thường, không chỉ tên mới thêm.",
     ],
     outcome: {
-      md: `Bạn đã đọc được đường đi của một câu hỏi DNS (resolv.conf → Service kube-dns → CoreDNS → plugin), thêm một bản ghi tĩnh mà không làm hỏng các tên khác, và thấy \`dnsPolicy\` đổi resolv.conf ra sao. Trên Mac:
+      md: `Bạn đã đọc được đường đi của một câu hỏi DNS (resolv.conf → Service kube-dns → CoreDNS → plugin), thêm một bản ghi tĩnh mà không làm hỏng các tên khác, và thấy \`dnsPolicy\` đổi resolv.conf ra sao. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s28
-\`\`\`
-
-Verify đọc Corefile từ ConfigMap \`coredns\` (khối \`hosts\` có \`db.shop.internal\` đúng ClusterIP của \`postgres-rw\` và \`fallthrough\`), Service \`postgres-rw\` và EndpointSlice của nó (đúng IP \`postgres-0\`), rồi tra \`db.shop.internal\` **và** \`catalog.shop.svc.cluster.local\` bằng \`getent\` trong \`postgres-0\` (tên mới đúng, tên cũ vẫn đúng); \`NDOTS\` so với resolv.conf của chính Pod đó, \`KUBE_DNS_IP\` với Service \`kube-dns\`; Pod nháp phải đã xoá. ConfigMap bền nên sau khi VM khởi động lại verify vẫn đạt (đo: \`down\` + \`up\`).`,
-      verifyOutput: "lab: kiểm s28\n  (chờ apiserver, CoreDNS, postgres-0 và ba Deployment, nếu đang khởi động: tối đa ~10 phút)\n  ✓ CoreDNS Available; Corefile có khối hosts: db.shop.internal → ClusterIP của postgres-rw, và fallthrough\n  ✓ Service postgres-rw: ClusterIP thường, cổng 5432, endpoint ready duy nhất là postgres-0; YAML trong ~/shop/\n  ✓ Từ postgres-0: db.shop.internal ra IP của postgres-rw, catalog.shop.svc.cluster.local vẫn ra ClusterIP của catalog; shop Available\n  ✓ answers.env: NDOTS khớp /etc/resolv.conf của Pod shop; Pod nháp dnspolicy-lab, dns-default đã xoá\n  ✓ answers.env: KUBE_DNS_IP là ClusterIP của Service kube-dns\n  → 5/5 đạt",
+Tự kiểm bằng cách đọc Corefile từ ConfigMap \`coredns\` (khối \`hosts\` có \`db.shop.internal\` đúng ClusterIP của \`postgres-rw\` và \`fallthrough\`), Service \`postgres-rw\` và EndpointSlice của nó (đúng IP \`postgres-0\`), rồi tra \`db.shop.internal\` **và** \`catalog.shop.svc.cluster.local\` bằng \`getent\` trong \`postgres-0\` (tên mới đúng, tên cũ vẫn đúng); \`NDOTS\` so với resolv.conf của chính Pod đó, \`KUBE_DNS_IP\` với Service \`kube-dns\`; Pod nháp phải đã xoá. ConfigMap bền nên sau khi VM khởi động lại phép thử vẫn đạt.`,
       projectDelta: "CoreDNS của cluster có bản ghi `db.shop.internal` cho database; shop biết đọc và sửa DNS của chính nó. Buổi sau đưa shop ra ngoài bằng Ingress dưới tên shop.local.",
     },
     review: [
@@ -1008,12 +984,10 @@ Verify đọc Corefile từ ConfigMap \`coredns\` (khối \`hosts\` có \`db.sho
       { label: "ingress-nginx: Bare-metal considerations (NodePort)", href: "https://kubernetes.github.io/ingress-nginx/deploy/baremetal/" },
       { label: "Spring Boot: Running Behind a Front-end Proxy Server (server.forward-headers-strategy)", href: "https://docs.spring.io/spring-boot/how-to/webserver.html#howto.webserver.use-behind-a-proxy-server" },
     ],
-    stateIn: "Đầu ra s28: Service gateway, catalog, order cổng http 8080, gateway-nodeport 30180, postgres-rw và khối hosts db.shop.internal trong CoreDNS; chưa có Ingress controller, chưa có IngressClass. `./labs/lab begin cka s29` kiểm đầu vào bằng verify của s28, tạo ~/drills/s29 và xoá answers.env cũ.",
-    stateOut: "ingress-nginx controller-v1.15.1 ở namespace ingress-nginx (controller trên cka-cp, Service NodePort http 30080, https 30443), IngressClass nginx; Secret tls shop-tls (tự ký, SAN shop.local); Ingress shop trong ~/shop/ingress.yaml (shop.local: /api Prefix → gateway:8080, /orders Exact → order:8080, tls, ssl-redirect tắt) gọi được http và https từ máy Mac; shop.local trong /etc/hosts của cka-cp; ~/drills/s29/answers.env.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s29`. Đọc trước: `k get ingressclass` (rỗng?), `k get svc`, `k get endpointslice -l kubernetes.io/service-name=gateway` (địa chỉ nào controller sẽ gọi?). Trên cka-cp đo `free -m`, rồi tải manifest đã ghim: `curl -fsSLo ~/drills/s29/ingress-nginx.yaml https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/baremetal/deploy.yaml`. `grep -nE 'kind:|image:|type: NodePort' ~/drills/s29/ingress-nginx.yaml`: có những object nào, image nào?",
+        text: "Trên cka-cp, `mkdir -p ~/drills/s29`. Đọc trước: `k get ingressclass` (rỗng?), `k get svc`, `k get endpointslice -l kubernetes.io/service-name=gateway` (địa chỉ nào controller sẽ gọi?). Trên cka-cp đo `free -m`, rồi tải manifest đã ghim: `curl -fsSLo ~/drills/s29/ingress-nginx.yaml https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/baremetal/deploy.yaml`. `grep -nE 'kind:|image:|type: NodePort' ~/drills/s29/ingress-nginx.yaml`: có những object nào, image nào?",
       },
       {
         id: "t2",
@@ -1026,7 +1000,7 @@ Verify đọc Corefile từ ConfigMap \`coredns\` (khối \`hosts\` có \`db.sho
       },
       {
         id: "t5",
-        text: "Tên shop.local: trên cka-cp thêm `<IP cka-cp> shop.local` vào `/etc/hosts` **và** `/etc/cloud/templates/hosts.debian.tmpl` (cloud-init viết lại `/etc/hosts` mỗi lần khởi động, như ở s01), `curl http://shop.local:30080/api/products`. Không sửa hosts mà vẫn gọi được: `curl -H 'Host: shop.local' http://<IP cka-w1>:30080/api/products`. Trên **Mac**: thêm `<IP một node> shop.local` vào `/etc/hosts` của Mac (`sudo vim /etc/hosts`, việc của bạn; verify không dựa vào nó), chép chứng chỉ về `multipass transfer cka-cp:/home/ubuntu/drills/s29/tls.crt /tmp/shop.crt`, rồi `curl --cacert /tmp/shop.crt https://shop.local:30443/api/products` và `curl -k -v https://shop.local:30443/api/products 2>&1 | grep -E 'subject|issuer'`. Không có `/etc/hosts` trên Mac: `curl --resolve shop.local:30443:<IP> --cacert /tmp/shop.crt https://shop.local:30443/api/products`.",
+        text: "Tên shop.local: trên cka-cp thêm `<IP cka-cp> shop.local` vào `/etc/hosts` **và** `/etc/cloud/templates/hosts.debian.tmpl` (cloud-init viết lại `/etc/hosts` mỗi lần khởi động, như ở s01), `curl http://shop.local:30080/api/products`. Không sửa hosts mà vẫn gọi được: `curl -H 'Host: shop.local' http://<IP cka-w1>:30080/api/products`. Trên **Mac**: thêm `<IP một node> shop.local` vào `/etc/hosts` của Mac (`sudo vim /etc/hosts`, việc của bạn; hoặc bỏ qua và dùng `--resolve`), chép chứng chỉ về `multipass transfer cka-cp:/home/ubuntu/drills/s29/tls.crt /tmp/shop.crt`, rồi `curl --cacert /tmp/shop.crt https://shop.local:30443/api/products` và `curl -k -v https://shop.local:30443/api/products 2>&1 | grep -E 'subject|issuer'`. Không có `/etc/hosts` trên Mac: `curl --resolve shop.local:30443:<IP> --cacert /tmp/shop.crt https://shop.local:30443/api/products`.",
       },
       {
         id: "t6",
@@ -1034,12 +1008,16 @@ Verify đọc Corefile từ ConfigMap \`coredns\` (khối \`hosts\` có \`db.sho
       },
       {
         id: "t7",
-        text: "Tình huống hỏng: `~/drills/s29/noclass.yaml`, Ingress `shop-noclass` (host `noclass.shop.local`, `/api` Prefix → gateway:8080) **không** có `ingressClassName`. Apply, chờ nửa phút: `k get ingress` (ADDRESS?), `k describe ingress shop-noclass` (Events?), `curl -s -o /dev/null -w '%{http_code}\\n' -H 'Host: noclass.shop.local' http://shop.local:30080/api/products`. Vì sao? Xoá `shop-noclass`. Trên Mac: `./labs/lab verify cka s29` phải đạt 8/8.",
+        text: "Tình huống hỏng: `~/drills/s29/noclass.yaml`, Ingress `shop-noclass` (host `noclass.shop.local`, `/api` Prefix → gateway:8080) **không** có `ingressClassName`. Apply, chờ nửa phút: `k get ingress` (ADDRESS?), `k describe ingress shop-noclass` (Events?), `curl -s -o /dev/null -w '%{http_code}\\n' -H 'Host: noclass.shop.local' http://shop.local:30080/api/products`. Vì sao? Xoá `shop-noclass`.",
+      },
+      {
+        id: "t8",
+        text: "Tự kiểm: `k -n ingress-nginx get pod -l app.kubernetes.io/component=controller -o wide` Running trên cka-cp và `k -n ingress-nginx get svc` có NodePort 30080/30443; `k -n shop get ingress shop` có class `nginx`, host `shop.local`, hai path và ADDRESS; `curl http://shop.local:30080/api/products` và `/orders` ra 200; `k -n shop get secret shop-tls -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -ext subjectAltName -enddate` có SAN `shop.local` và còn hạn.",
       },
     ],
     hints: [
       "Manifest của ingress-nginx có hai Job `ingress-nginx-admission-create`/`-patch` (image `kube-webhook-certgen`) tạo chứng chỉ cho ValidatingWebhook. Ngay sau `rollout status`, `k apply` Ingress có thể lỗi `failed calling webhook \"validate.nginx.ingress.kubernetes.io\"`: controller chưa nghe ở cổng 8443. Chờ vài giây rồi apply lại.",
-      "Pod controller đứng `ImagePullBackOff` với `TLS handshake timeout` từ `cdn.registry.k8s.io`: đường mạng của máy lab có MTU nhỏ. `begin cka s06`/`s28` đã bật `net.ipv4.tcp_mtu_probing=1`; lần kéo đầu đôi khi vẫn hỏng một lần rồi kubelet tự kéo lại (đo: lần hai xong trong 26 giây). Kiểm `cat /proc/sys/net/ipv4/tcp_mtu_probing` trên node, rồi chờ.",
+      "Pod controller đứng `ImagePullBackOff` với `TLS handshake timeout` từ `cdn.registry.k8s.io`: đường mạng của máy lab có MTU nhỏ. Bật `net.ipv4.tcp_mtu_probing=1` trên node nếu cần; lần kéo đầu đôi khi vẫn hỏng một lần rồi kubelet tự kéo lại (đo: lần hai xong trong 26 giây). Kiểm `cat /proc/sys/net/ipv4/tcp_mtu_probing` trên node, rồi chờ.",
       "`nodePort` nằm trong mỗi phần tử của `spec.ports` của Service (cạnh `port`, `targetPort`), trong dải 30000–32767. Muốn đặt sau khi đã apply: `k -n ingress-nginx edit svc ingress-nginx-controller` cũng được.",
       "Toleration cho control plane: `tolerations: [{key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}]` dưới `spec.template.spec`. Chỉ toleration thì Pod **được phép** lên cka-cp, không **bắt buộc**: cần thêm `nodeSelector`.",
       "`k create ingress`: `--rule='host/path*=svc:port'` (`*` → `Prefix`, không `*` → `Exact`), `,tls=secret` ở một rule sinh khối `tls` cho host đó. Thêm `$do` để xem trước, đừng tạo thẳng rồi sửa.",
@@ -1229,9 +1207,7 @@ k -n ingress-nginx logs deploy/ingress-nginx-controller --since=1m | grep noclas
 k delete ingress shop-noclass
 \`\`\`
 
-Không có IngressClass mặc định, controller chỉ nhận Ingress có \`ingressClassName: nginx\`. Sửa thật thì thêm \`spec.ingressClassName: nginx\` (hay \`k patch ingress shop-noclass --type=merge -p '{"spec":{"ingressClassName":"nginx"}}'\`).
-
-Lời giải tự động: \`labs/cka/sessions/s29/apply.sh\` (sửa manifest bằng \`files/patch-ingress-nginx.py\` thay cho vim, chép \`files/ingress.yaml\`; chạy lại được).`,
+Không có IngressClass mặc định, controller chỉ nhận Ingress có \`ingressClassName: nginx\`. Sửa thật thì thêm \`spec.ingressClassName: nginx\` (hay \`k patch ingress shop-noclass --type=merge -p '{"spec":{"ingressClassName":"nginx"}}'\`).`,
     exam: {
       patterns: [
         "\"Tạo Ingress X ở namespace Y: host a.example.com, path /foo tới Service svc cổng 80\" — `k -n Y create ingress X --class=nginx --rule='a.example.com/foo*=svc:80' $do > x.yaml`, sửa nếu cần, apply. Đọc kỹ đề: Prefix hay Exact.",
@@ -1260,14 +1236,9 @@ Lời giải tự động: \`labs/cka/sessions/s29/apply.sh\` (sửa manifest b�
       "Kiểm https bằng `--cacert` (hay đọc `issuer` với `curl -kv`), không dừng ở `curl -k` ra 200.",
     ],
     outcome: {
-      md: `shop có một cửa vào L7 dưới tên shop.local, cả http lẫn https, và bạn đã thấy Ingress thiếu class im lặng thế nào. Trên Mac:
+      md: `shop có một cửa vào L7 dưới tên shop.local, cả http lẫn https, và bạn đã thấy Ingress thiếu class im lặng thế nào. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s29
-\`\`\`
-
-Verify tìm controller theo nhãn \`app.kubernetes.io/component=controller\` ở namespace \`ingress-nginx\` (cài bằng manifest hay Helm đều được): Available, Pod chạy trên cka-cp, Service NodePort 30080/30443. Nó so Ingress \`shop\` (class, host, hai path và pathType, backend, tls, ADDRESS) với cluster và với \`~/shop/\`, giải chứng chỉ trong \`shop-tls\` bằng openssl (SAN, khoá khớp, còn hạn), kiểm \`/etc/hosts\` và curl trên cka-cp, rồi **gọi từ chính máy Mac**: http \`/api/products\` và \`/orders\`, https \`/api/products\` với \`--cacert\` là chứng chỉ của \`shop-tls\`, đều qua \`--resolve shop.local:<cổng>:<IP cka-w1>\` (IP đọc từ API) nên không cần \`/etc/hosts\` của Mac. Ingress nháp không class phải đã xoá.`,
-      verifyOutput: "lab: kiểm s29\n  (chờ apiserver, CoreDNS, postgres-0, ba Deployment và ingress-nginx, nếu đang khởi động: tối đa ~11 phút)\n  ✓ ingress-nginx: controller Available, chạy trên cka-cp; Service NodePort http 30080, https 30443\n  ✓ IngressClass nginx (controller k8s.io/ingress-nginx)\n  ✓ Ingress shop: class nginx, shop.local, /api Prefix → gateway:8080, /orders Exact → order:8080, tls shop-tls, có ADDRESS; YAML trong ~/shop/\n  ✓ Secret shop-tls: kubernetes.io/tls, SAN DNS:shop.local, khoá khớp chứng chỉ, còn hạn\n  ✓ cka-cp: shop.local trong /etc/hosts trỏ IP một node; curl http://shop.local:30080/api/products trả 200\n  ✓ Từ máy Mac: http://shop.local:30080/api/products (3 sản phẩm) và /orders trả 200 (--resolve tới IP cka-w1)\n  ✓ Từ máy Mac: https://shop.local:30443/api/products trả 200, chứng chỉ là shop-tls (--cacert, không -k)\n  ✓ answers.env: PATH_EXACT_RESULT=404, PATH_EXACT_FROM=nginx; Ingress nháp không có ingressClassName đã xoá\n  → 8/8 đạt",
+Tự kiểm bằng cách tìm controller theo nhãn \`app.kubernetes.io/component=controller\` ở namespace \`ingress-nginx\` (cài bằng manifest hay Helm đều được): Available, Pod chạy trên cka-cp, Service NodePort 30080/30443. So Ingress \`shop\` (class, host, hai path và pathType, backend, tls, ADDRESS) với cluster và với \`~/shop/\`, giải chứng chỉ trong \`shop-tls\` bằng openssl (SAN, khoá khớp, còn hạn), kiểm \`/etc/hosts\` và curl trên cka-cp, rồi **gọi từ chính máy Mac**: http \`/api/products\` và \`/orders\`, https \`/api/products\` với \`--cacert\` là chứng chỉ của \`shop-tls\`, đều qua \`--resolve shop.local:<cổng>:<IP cka-w1>\` nên không cần \`/etc/hosts\` của Mac. Ingress nháp không class phải đã xoá.`,
       projectDelta: "Mảnh \"Ingress\" của project: shop.local/api tới gateway, shop.local/orders tới order, TLS kết thúc ở ingress-nginx. Buổi sau dựng cùng đường đó bằng Gateway API và chia lưu lượng giữa hai phiên bản gateway.",
     },
     review: [
@@ -1334,7 +1305,7 @@ So với Ingress: IngressClass ≈ GatewayClass, phần \`tls\`/cổng của con
 
 Điều kiện của Route nằm **dưới từng parent**: một HTTPRoute có thể gắn vào nhiều Gateway và mỗi Gateway (controller của nó) báo riêng. Hệ quả hay gặp: \`parentRefs\` trỏ tên Gateway không tồn tại thì **không controller nào viết status**, \`status.parents\` rỗng, không có dòng \`Accepted=False\` nào để đọc: thiếu điều kiện chính là tín hiệu.
 
-**Chia lưu lượng theo weight.** \`backendRefs\` có \`weight\` thì mỗi **request** đi tới backend với xác suất \`weight / tổng weight\`: 90/10 nghĩa là khoảng 10% request tới \`gateway-v1\`, **không phụ thuộc số Pod** (gateway 2 Pod, gateway-v1 1 Pod, vẫn 90/10 chứ không phải 67/33). So với s14: rolling update đổi tỷ lệ theo số Pod mới/cũ và không dừng ở giữa được, Service chia theo kết nối (kube-proxy). Ở đây canary điều khiển bằng con số trong YAML, tăng dần 10 → 50 → 100 rồi xoá backend cũ. 100 request với xác suất 0,1: kỳ vọng 10, độ lệch chuẩn 3; khoảng 3–20 chứa hơn 99% kết quả, nên verify chấm \`V1_HITS\` trong khoảng đó chứ không đòi đúng 10.
+**Chia lưu lượng theo weight.** \`backendRefs\` có \`weight\` thì mỗi **request** đi tới backend với xác suất \`weight / tổng weight\`: 90/10 nghĩa là khoảng 10% request tới \`gateway-v1\`, **không phụ thuộc số Pod** (gateway 2 Pod, gateway-v1 1 Pod, vẫn 90/10 chứ không phải 67/33). So với s14: rolling update đổi tỷ lệ theo số Pod mới/cũ và không dừng ở giữa được, Service chia theo kết nối (kube-proxy). Ở đây canary điều khiển bằng con số trong YAML, tăng dần 10 → 50 → 100 rồi xoá backend cũ. 100 request với xác suất 0,1: kỳ vọng 10, độ lệch chuẩn 3; khoảng 3–20 chứa hơn 99% kết quả, nên chỉ cần \`V1_HITS\` nằm trong khoảng đó chứ không đòi đúng 10.
 
 **Java và canary.** Hai phiên bản gateway chạy song song nghĩa là cùng một người dùng có thể đi qua 2.0 rồi 1.0 ở hai request liền nhau: ứng dụng phải chịu được điều đó (API tương thích ngược, không giữ phiên trong bộ nhớ JVM; Spring Session lưu ra ngoài nếu cần). Lỗi của bản canary hiện ra theo tỷ lệ request (10% lỗi 5xx) chứ không theo Pod, nên đọc metric theo \`version\` (Micrometer tag) mới thấy.`,
     refs: [
@@ -1346,12 +1317,10 @@ So với Ingress: IngressClass ≈ GatewayClass, phần \`tls\`/cổng của con
       { label: "NGINX Gateway Fabric: Install with manifests", href: "https://docs.nginx.com/nginx-gateway-fabric/install/manifests/" },
       { label: "Bài thực hành s14 — rollout và rollback", href: "#/practice/cka/s14" },
     ],
-    stateIn: "Đầu ra s29: ingress-nginx (NodePort 30080/30443) và Ingress shop phục vụ shop.local từ máy Mac; Service gateway, catalog, order cổng http 8080; chưa có CRD Gateway API. `./labs/lab begin cka s30` kiểm đầu vào bằng verify của s29, tạo ~/drills/s30 và xoá answers.env cũ.",
-    stateOut: "CRD Gateway API v1.6.3 (standard); NGINX Gateway Fabric v2.8.1 (control plane ở nginx-gateway và data plane shop-gw-nginx ở shop, cả hai trên cka-cp; NodePort 30280, externalTrafficPolicy Local), GatewayClass nginx; Gateway shop-gw (HTTP :80 shop.local) Programmed trong ~/shop/shop-gw.yaml; Deployment + Service gateway-v1 (1 replica, shop/gateway:1.0) trong ~/shop/gateway-v1.yaml; HTTPRoute shop (/api → gateway 90, gateway-v1 10) trong ~/shop/httproute.yaml; Ingress của s29 vẫn phục vụ; ~/drills/s30/answers.env.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s30`. Trên cka-cp đo `free -m`. CRD Gateway API kênh standard đã ghim: `kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml`. `k get crd | grep gateway.networking`, `k api-resources --api-group=gateway.networking.k8s.io`, `k get crd httproutes.gateway.networking.k8s.io -o jsonpath='{.metadata.annotations}'` (bản nào, kênh nào?), `k explain httproute.spec.rules.backendRefs`.",
+        text: "Trên cka-cp, `mkdir -p ~/drills/s30`. Trên cka-cp đo `free -m`. CRD Gateway API kênh standard đã ghim: `kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml`. `k get crd | grep gateway.networking`, `k api-resources --api-group=gateway.networking.k8s.io`, `k get crd httproutes.gateway.networking.k8s.io -o jsonpath='{.metadata.annotations}'` (bản nào, kênh nào?), `k explain httproute.spec.rules.backendRefs`.",
       },
       {
         id: "t2",
@@ -1375,7 +1344,11 @@ So với Ingress: IngressClass ≈ GatewayClass, phần \`tls\`/cổng của con
       },
       {
         id: "t7",
-        text: "Tình huống hỏng: `~/drills/s30/route-draft.yaml`, HTTPRoute `shop-draft` (host `shop.local`, `PathPrefix /v2` → Service `gateway-v2` cổng 8080) với `parentRefs: [{name: shop-gateway}]` (sai tên). Apply, `k get httproute shop-draft -o yaml | sed -n '/^status/,$p'`: có điều kiện `Accepted` nào không? Sửa `parentRefs` thành `shop-gw`, apply lại, đọc `k get httproute shop-draft -o jsonpath='{range .status.parents[*].conditions[*]}{.type}={.status} {.reason}{\"\\n\"}{end}'`. Ghi `ROUTE_BAD_REASON=<reason của ResolvedRefs>`. `curl … http://shop.local:30280/v2/x` trả gì? Xoá `shop-draft`. Trên Mac: `./labs/lab verify cka s30` phải đạt 8/8.",
+        text: "Tình huống hỏng: `~/drills/s30/route-draft.yaml`, HTTPRoute `shop-draft` (host `shop.local`, `PathPrefix /v2` → Service `gateway-v2` cổng 8080) với `parentRefs: [{name: shop-gateway}]` (sai tên). Apply, `k get httproute shop-draft -o yaml | sed -n '/^status/,$p'`: có điều kiện `Accepted` nào không? Sửa `parentRefs` thành `shop-gw`, apply lại, đọc `k get httproute shop-draft -o jsonpath='{range .status.parents[*].conditions[*]}{.type}={.status} {.reason}{\"\\n\"}{end}'`. Ghi `ROUTE_BAD_REASON=<reason của ResolvedRefs>`. `curl … http://shop.local:30280/v2/x` trả gì? Xoá `shop-draft`.",
+      },
+      {
+        id: "t8",
+        text: "Tự kiểm: `k get crd | grep gateway.networking` có `gatewayclasses`, `gateways`, `httproutes` (v1, kênh standard, bản v1.6.3); `k get gatewayclass nginx` `Accepted`; `k -n shop get gateway shop-gw` `Programmed` (data plane NodePort 30280); `k -n shop get httproute shop -o jsonpath='{range .status.parents[*].conditions[*]}{.type}={.status} {end}'` có `Accepted=True ResolvedRefs=True`.",
       },
     ],
     hints: [
@@ -1720,9 +1693,7 @@ echo ROUTE_BAD_REASON=BackendNotFound >> ~/drills/s30/answers.env
 k delete httproute shop-draft
 \`\`\`
 
-Route được nhận (\`Accepted=True\`) nhưng backend không có: NGF vẫn cài rule và trả 500 cho request khớp \`/v2\`, các path khác không ảnh hưởng. Ở bản nháp đầu tiên của bài soạn, host \`draft.shop.local\` cho \`Accepted=False NoMatchingListenerHostname\`: listener chỉ nhận \`shop.local\`.
-
-Lời giải tự động: \`labs/cka/sessions/s30/apply.sh\` (sửa manifest bằng \`files/patch-ngf.py\` thay cho vim, chép các tệp trong \`files/\`, gọi 100 lần từ Mac; chạy lại được, CRD chỉ apply khi chưa đúng bản).`,
+Route được nhận (\`Accepted=True\`) nhưng backend không có: NGF vẫn cài rule và trả 500 cho request khớp \`/v2\`, các path khác không ảnh hưởng. Ở bản nháp đầu tiên của bài soạn, host \`draft.shop.local\` cho \`Accepted=False NoMatchingListenerHostname\`: listener chỉ nhận \`shop.local\`.`,
     exam: {
       patterns: [
         "\"Tạo HTTPRoute X gắn vào Gateway Y có sẵn: host a.example.com, path /api tới Service svc cổng 8080\" — viết từ trang Gateway API trên kubernetes.io (không có `kubectl create httproute`): `parentRefs`, `hostnames`, `rules[].matches[].path`, `backendRefs`.",
@@ -1751,14 +1722,9 @@ Lời giải tự động: \`labs/cka/sessions/s30/apply.sh\` (sửa manifest b�
       "`weight` là tỷ lệ request, không phải số Pod; `weight: 0` giữ backend trong YAML mà không gửi request nào.",
     ],
     outcome: {
-      md: `shop có cửa thứ hai bằng Gateway API, và 10% request tới gateway đi vào bản 1.0 chạy song song. Trên Mac:
+      md: `shop có cửa thứ hai bằng Gateway API, và 10% request tới gateway đi vào bản 1.0 chạy song song. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s30
-\`\`\`
-
-Verify kiểm ba CRD (\`gatewayclasses\`, \`gateways\`, \`httproutes\`) phục vụ \`v1\`, kênh \`standard\`, bản v1.6.3; control plane NGF trên cka-cp và GatewayClass \`nginx\` \`Accepted\`; Gateway \`shop-gw\` (listener HTTP :80 \`shop.local\`) \`Programmed\` với Service data plane NodePort 30280; Deployment \`gateway-v1\` (1 replica, \`shop/gateway:1.0\`, probe và tài nguyên giống \`gateway\`, nhãn không lọt vào Service \`gateway\`) và Service của nó; HTTPRoute \`shop\` (parent, host, \`PathPrefix /api\`, hai backend 90/10) với \`Accepted\` và \`ResolvedRefs\` từ \`shop-gw\`, YAML trong \`~/shop/\` khớp. Rồi **gọi từ chính máy Mac** cả Gateway (IP node chạy data plane, đọc từ API) lẫn Ingress của s29, đều qua \`--resolve\`. Tỷ lệ chia không bền và không đếm lại được lúc chấm, nên chấm qua \`V1_HITS\` (3–20); \`ROUTE_BAD_REASON\` phải là reason của \`ResolvedRefs\` khi backend sai tên, Route nháp phải đã xoá.`,
-      verifyOutput: "lab: kiểm s30\n  (chờ apiserver, CoreDNS, postgres-0, Deployment của shop, ingress-nginx và NGF, nếu đang khởi động: tối đa ~11 phút)\n  ✓ CRD Gateway API v1.6.3 kênh standard: gatewayclasses, gateways, httproutes phục vụ v1\n  ✓ NGINX Gateway Fabric: control plane Available trên cka-cp; GatewayClass nginx Accepted=True\n  ✓ Gateway shop-gw: class nginx, listener HTTP :80 shop.local, Programmed=True; data plane NodePort 30280; YAML trong ~/shop/\n  ✓ gateway-v1: 1 replica shop/gateway:1.0, probe và tài nguyên như gateway, Available; Service gateway-v1 http 8080; ~/shop/\n  ✓ HTTPRoute shop: shop-gw, shop.local, PathPrefix /api → gateway 90 / gateway-v1 10; Accepted, ResolvedRefs; ~/shop/ khớp\n  ✓ Từ máy Mac: shop.local:30280/api/products qua Gateway và :30080 qua Ingress s29 đều trả 200 với 3 sản phẩm\n  ✓ answers.env: V1_HITS (số lần /api/info trả version 1.0 trên 100 request) trong 3–20\n  ✓ answers.env: ROUTE_BAD_REASON là lý do của ResolvedRefs khi backend sai tên; HTTPRoute nháp đã xoá\n  → 8/8 đạt",
+Tự kiểm bằng cách kiểm ba CRD (\`gatewayclasses\`, \`gateways\`, \`httproutes\`) phục vụ \`v1\`, kênh \`standard\`, bản v1.6.3; control plane NGF trên cka-cp và GatewayClass \`nginx\` \`Accepted\`; Gateway \`shop-gw\` (listener HTTP :80 \`shop.local\`) \`Programmed\` với Service data plane NodePort 30280; Deployment \`gateway-v1\` (1 replica, \`shop/gateway:1.0\`, probe và tài nguyên giống \`gateway\`, nhãn không lọt vào Service \`gateway\`) và Service của nó; HTTPRoute \`shop\` (parent, host, \`PathPrefix /api\`, hai backend 90/10) với \`Accepted\` và \`ResolvedRefs\` từ \`shop-gw\`, YAML trong \`~/shop/\` khớp. Rồi **gọi từ chính máy Mac** cả Gateway (IP node chạy data plane, đọc từ API) lẫn Ingress của s29, đều qua \`--resolve\`. Tỷ lệ chia không bền và không đếm lại được, nên dựa vào \`V1_HITS\` (3–20); \`ROUTE_BAD_REASON\` phải là reason của \`ResolvedRefs\` khi backend sai tên, Route nháp phải đã xoá.`,
       projectDelta: "Mảnh \"Gateway API\" của project: Gateway shop-gw và HTTPRoute shop chạy cạnh Ingress, canary 90/10 giữa gateway 2.0 và 1.0 điều khiển bằng weight. Buổi sau khoá namespace shop bằng NetworkPolicy mà vẫn giữ cả hai cửa vào.",
     },
     review: [
@@ -1863,12 +1829,10 @@ Khác nhau đúng một dấu \`-\`, và bản thứ hai mở rộng hơn ý mu�
       { label: "Calico: Get started with Kubernetes network policy", href: "https://docs.tigera.io/calico/latest/network-policy/get-started/kubernetes-policy/kubernetes-network-policy" },
       { label: "Bài thực hành s26 — mạng Pod tới Pod, tunl0", href: "#/practice/cka/s26" },
     ],
-    stateIn: "Đầu ra s30: shop (gateway 2×, gateway-v1, catalog có HPA, order, postgres, reports, log-agent, CronJob order-report) cùng ingress-nginx (30080/30443) và NGINX Gateway Fabric (Gateway shop-gw, 30280); chưa có NetworkPolicy nào, mọi Pod gọi nhau tự do. `./labs/lab begin cka s31` kiểm đầu vào bằng verify của s30, tạo ~/drills/s31 (có allow-probe.yaml) và xoá answers.env cũ.",
-    stateOut: "Namespace shop có default-deny (Ingress + Egress), allow-dns-egress và policy mở đúng luồng cho gateway/gateway-v1, catalog, order, postgres, data plane shop-gw và Pod của Job, tất cả trong ~/shop/netpol.yaml; NodePort 30180, Ingress 30080 và Gateway 30280 vẫn trả 200 từ Mac; HPA catalog vẫn có số liệu; ~/drills/s31/answers.env.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s31`. Trước khi chặn: `k get netpol -A` (rỗng), `k -n kube-system get pods -l k8s-app=calico-node -o wide` (ai sẽ thực thi policy). Pod tạm ở namespace default: `k -n default run probe --image=busybox:1.37 --restart=Never -- sleep 3600`, rồi `k -n default exec probe -- wget -q -T 3 -O- http://catalog.shop.svc.cluster.local:8080/products | head -c 80`. Image của shop không có `nc`/`curl` (`k exec deploy/gateway -c gateway -- sh -c 'command -v nc curl wget bash timeout'`): từ Pod Java, thử cổng bằng `k exec deploy/gateway -c gateway -- timeout 2 bash -c '</dev/tcp/catalog/8080' && echo open || echo blocked`.",
+        text: "Trên cka-cp, `mkdir -p ~/drills/s31`. Trước khi chặn: `k get netpol -A` (rỗng), `k -n kube-system get pods -l k8s-app=calico-node -o wide` (ai sẽ thực thi policy). Pod tạm ở namespace default: `k -n default run probe --image=busybox:1.37 --restart=Never -- sleep 3600`, rồi `k -n default exec probe -- wget -q -T 3 -O- http://catalog.shop.svc.cluster.local:8080/products | head -c 80`. Image của shop không có `nc`/`curl` (`k exec deploy/gateway -c gateway -- sh -c 'command -v nc curl wget bash timeout'`): từ Pod Java, thử cổng bằng `k exec deploy/gateway -c gateway -- timeout 2 bash -c '</dev/tcp/catalog/8080' && echo open || echo blocked`.\n\n**Dựng sự cố (làm trước, đừng đọc kỹ nếu muốn tự tìm):** Tệp bài tập cho t7 (từ `from` hai phần tử):\n```bash\nmkdir -p ~/drills/s31 && cat > ~/drills/s31/allow-probe.yaml <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: allow-probe\n  namespace: shop\nspec:\n  podSelector:\n    matchLabels:\n      app: catalog\n  policyTypes:\n  - Ingress\n  ingress:\n  - from:\n    - namespaceSelector:\n        matchLabels:\n          kubernetes.io/metadata.name: default\n    - podSelector:\n        matchLabels:\n          role: probe\n    ports:\n    - protocol: TCP\n      port: 8080\nEOF\n```",
       },
       {
         id: "t2",
@@ -1892,7 +1856,11 @@ Khác nhau đúng một dấu \`-\`, và bản thứ hai mở rộng hơn ý mu�
       },
       {
         id: "t7",
-        text: "Tình huống hỏng: `~/drills/s31/allow-probe.yaml` muốn cho \"chỉ Pod `role=probe` ở namespace default\" vào catalog nhưng viết `from` hai phần tử. Apply, rồi từ `probe` (không có nhãn `role`) gọi catalog. Ghi `DRAFT_TWO_PEERS=<open hay blocked>`. Sửa thành một phần tử (bỏ dấu `-` trước `podSelector`), apply, thử lại; `k -n default label pod probe role=probe`, thử lần nữa. Giải thích bằng `k describe netpol allow-probe` trước và sau. Xoá `allow-probe` và Pod `probe`. Trên Mac: `./labs/lab verify cka s31` phải đạt 7/7.",
+        text: "Tình huống hỏng: viết `~/drills/s31/allow-probe.yaml` (NetworkPolicy `allow-probe` trong `shop`, `podSelector: app=catalog`, Ingress, cổng TCP 8080) muốn cho \"chỉ Pod `role=probe` ở namespace default\" vào catalog nhưng viết `from` thành **hai** phần tử: một `namespaceSelector` (`kubernetes.io/metadata.name: default`) và một `podSelector` (`role: probe`). Apply, rồi từ `probe` (không có nhãn `role`) gọi catalog. Ghi `DRAFT_TWO_PEERS=<open hay blocked>`. Sửa thành một phần tử (bỏ dấu `-` trước `podSelector`), apply, thử lại; `k -n default label pod probe role=probe`, thử lần nữa. Giải thích bằng `k describe netpol allow-probe` trước và sau. Xoá `allow-probe` và Pod `probe`.",
+      },
+      {
+        id: "t8",
+        text: "Tự kiểm: `k -n shop get netpol` có `default-deny` (mọi Pod, Ingress + Egress, không rule) và policy egress DNS cho mọi Pod tới `kube-system` **và** `k8s-app=kube-dns` trong một phần tử, UDP+TCP 53; `k diff -f ~/shop/` rỗng với mọi NetworkPolicy và Service; luồng ứng dụng mở (gateway → catalog, gateway → order, order → postgres) còn `catalog → order` và `gateway → postgres` bị chặn (thử bằng `k exec deploy/gateway -c gateway -- timeout 2 bash -c '</dev/tcp/<host>/<port>'`); từ Mac `30180`, Ingress `30080` (`/api/products`, `/orders`) và Gateway `30280` vẫn ra 200.",
       },
     ],
     hints: [
@@ -2297,9 +2265,7 @@ k -n default exec probe -- wget -q -T 3 -O /dev/null http://catalog.shop.svc.clu
 echo DRAFT_TWO_PEERS=open >> ~/drills/s31/answers.env
 \`\`\`
 
-Sửa: bỏ dấu \`-\` trước \`podSelector\` để hai selector nằm trong một phần tử. Apply: probe → \`download timed out\`; \`k -n default label pod probe role=probe\` → \`open\`. Rồi \`k delete netpol allow-probe\`, \`k -n default delete pod probe\`.
-
-Lời giải tự động: \`labs/cka/sessions/s31/apply.sh\` (tệp chuẩn \`files/netpol.yaml\`, \`files/allow-probe.yaml\`; chạy lại được).`,
+Sửa: bỏ dấu \`-\` trước \`podSelector\` để hai selector nằm trong một phần tử. Apply: probe → \`download timed out\`; \`k -n default label pod probe role=probe\` → \`open\`. Rồi \`k delete netpol allow-probe\`, \`k -n default delete pod probe\`.`,
     exam: {
       patterns: [
         "\"Pod trong namespace X chỉ được nhận kết nối từ Pod nhãn app=frontend, cổng 8080\" — một policy chọn Pod đích, `policyTypes: [Ingress]`, một phần tử `from` với `podSelector`, `ports`.",
@@ -2328,14 +2294,9 @@ Lời giải tự động: \`labs/cka/sessions/s31/apply.sh\` (tệp chuẩn \`f
       "Thử bằng lệnh có timeout từ Pod nguồn thật: Pod tạm mang nhãn khác không chứng minh gì về luồng của Pod thật.",
     ],
     outcome: {
-      md: `Namespace shop đóng mặc định, chỉ các luồng shop cần và DNS được mở, ba cửa vào từ máy Mac vẫn chạy. Trên Mac:
+      md: `Namespace shop đóng mặc định, chỉ các luồng shop cần và DNS được mở, ba cửa vào từ máy Mac vẫn chạy. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s31
-\`\`\`
-
-Verify kiểm policy \`default-deny\` (mọi Pod, Ingress + Egress, không rule) và mọi NetworkPolicy của shop có YAML trong \`~/shop/\` khớp cluster; policy egress DNS cho mọi Pod với \`kube-system\` **và** \`k8s-app=kube-dns\` trong một phần tử, UDP+TCP 53, và order phân giải được tên. Dòng đầu cũng từ chối rule mở cho mọi nguồn/đích (không \`from\`/\`to\`) ngoài chiều vào của gateway và data plane, và so Service \`gateway\`, \`catalog\`, \`order\` trong \`~/shop/\` với cluster. Rồi **thử thật**: một Pod busybox chạy httpd trong namespace tạm của verify (xoá khi xong) gọi catalog, order, postgres-rw phải hết giờ (chỉ ingress của đích chặn được), còn catalog và order gọi IP của Pod tạm đó cũng phải hết giờ (chỉ egress của nguồn chặn được); \`kubectl exec\` vào Pod thật của gateway, gateway-v1, order, catalog và data plane: các luồng của ứng dụng mở, \`catalog → order\` và \`gateway → postgres\` bị chặn. Dưới default-deny, từ máy Mac 30180, Ingress 30080 (\`/api/products\`, \`/orders\`) và Gateway 30280 trả 200; HPA catalog có số liệu CPU; Deployment, data plane, postgres và hai controller sẵn sàng. Cuối cùng \`DEFAULT_NS_TO_CATALOG\`, \`DRAFT_TWO_PEERS\`, policy nháp và Pod \`probe\` ở default đã xoá.`,
-      verifyOutput: "lab: kiểm s31\n  (chờ apiserver, CoreDNS, postgres-0, Deployment của shop, ingress-nginx và NGF, nếu đang khởi động: tối đa ~14 phút)\n  ✓ default-deny (Ingress + Egress), không rule mở toang ngoài cửa công khai; NetworkPolicy và Service gateway/catalog/order khớp ~/shop/\n  ✓ Egress DNS cho mọi Pod: kube-system VÀ k8s-app=kube-dns (một phần tử), UDP+TCP 53; order phân giải được tên\n  ✓ Pod tạm trong namespace tạm của verify → catalog:8080, order:8080, postgres-rw:5432 bị chặn, DNS của nó vẫn chạy\n  ✓ kubectl exec từ Pod thật: luồng của app mở; catalog→order, gateway→postgres, catalog/order→Pod ngoài shop chặn\n  ✓ Dưới default-deny, từ máy Mac: :30180, Ingress :30080 (/api/products, /orders), Gateway :30280 đều trả 200\n  ✓ Dưới default-deny: HPA catalog có số liệu CPU; gateway, gateway-v1, catalog, order, data plane, postgres, controller sẵn sàng\n  ✓ answers.env: DEFAULT_NS_TO_CATALOG=blocked, DRAFT_TWO_PEERS=open; allow-probe và Pod probe ở default đã xoá\n  → 7/7 đạt",
+Tự kiểm bằng cách kiểm policy \`default-deny\` (mọi Pod, Ingress + Egress, không rule) và mọi NetworkPolicy của shop có YAML trong \`~/shop/\` khớp cluster; policy egress DNS cho mọi Pod với \`kube-system\` **và** \`k8s-app=kube-dns\` trong một phần tử, UDP+TCP 53, và order phân giải được tên. Từ chối rule mở cho mọi nguồn/đích (không \`from\`/\`to\`) ngoài chiều vào của gateway và data plane. Rồi **thử thật**: một Pod busybox chạy httpd trong namespace tạm gọi catalog, order, postgres-rw phải hết giờ (chỉ ingress của đích chặn được), còn catalog và order gọi IP của Pod tạm đó cũng phải hết giờ (chỉ egress của nguồn chặn được); \`kubectl exec\` vào Pod thật của gateway, gateway-v1, order, catalog và data plane: các luồng của ứng dụng mở, \`catalog → order\` và \`gateway → postgres\` bị chặn. Dưới default-deny, từ máy Mac 30180, Ingress 30080 (\`/api/products\`, \`/orders\`) và Gateway 30280 trả 200; HPA catalog có số liệu CPU. Cuối cùng \`DEFAULT_NS_TO_CATALOG\`, \`DRAFT_TWO_PEERS\`, policy nháp và Pod \`probe\` ở default đã xoá.`,
       projectDelta: "Mảnh \"NetworkPolicy\" của project: shop có security group cho từng service bằng nhãn, đóng mặc định, DNS mở riêng; cửa vào NodePort, Ingress và Gateway vẫn chạy. Buổi sau là sự cố mạng nhiều tầng trên chính trạng thái này.",
     },
     review: [
@@ -2391,7 +2352,7 @@ Verify kiểm policy \`default-deny\` (mọi Pod, Ingress + Egress, không rule)
 | IP Pod order cổng 8081 | treo 4 s | treo | \`Connection refused\` |
 | IP Pod order cổng 8080 | mở (suy ra) | treo (suy ra) | mở |
 
-Hai ô "suy ra" không đo riêng: gateway → order:8080 mở là dòng FLOWS của verify s31, Pod ở namespace khác → order bị chặn là dòng OUTSIDE.
+Hai ô "suy ra" không đo riêng: gateway → order:8080 mở là phép thử FLOWS của s31, Pod ở namespace khác → order bị chặn là phép thử OUTSIDE.
 
 - **Pod có policy** (mọi Pod của shop): egress chỉ cho tới IP Pod ở đúng cổng, nên gói tới ClusterIP không có endpoint, hay tới cổng sai, bị Calico bỏ trước khi ai kịp từ chối. Ở đây "treo" **không** chứng minh lỗi nằm ở policy.
 - **Pod không có policy**: Service rỗng hiện đúng là \`refused\`; nhưng đích có policy (order) thì vẫn treo.
@@ -2421,12 +2382,10 @@ Nhiều lỗi chồng nhau thì lỗi ở tầng dưới che lỗi ở tầng tr
       { label: "kubernetes.io: Debug Running Pods (ephemeral containers, kubectl debug)", href: "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/" },
       { label: "Bài thực hành s31 — NetworkPolicy", href: "#/practice/cka/s31" },
     ],
-    stateIn: "Đầu ra s31. Trên Mac chạy `./labs/lab begin cka s32`: lệnh kiểm đầu vào rồi **gây sự cố**: \"một đồng nghiệp dọn lại mạng của shop\", sửa vài tệp trong `~/shop/` (bằng một công cụ YAML: comment mất) rồi apply. shop.local từ Mac trả 503/504, vài luồng nội bộ hỏng. Bấm giờ 25 phút.",
-    stateOut: "Mọi dòng verify của s31 xanh lại: Service catalog có endpoints, order đúng targetPort, NetworkPolicy của shop như cuối s31 (DNS và ingress-nginx → order mở), ba cửa vào từ Mac trả 200; ~/shop/ khớp cluster; Pod netshoot đã xoá; ~/drills/s32/answers.env.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s32`, bấm giờ 25 phút. Trên cka-cp, chưa sửa gì: `curl -s -m 30 -w ' %{http_code}\\n' http://shop.local:30080/api/products` và `/orders`, `curl -s -m 30 -w ' %{http_code}\\n' http://shop.local:30280/api/products`. Ai trả lời mỗi request (trang HTML của nginx hay JSON của Spring)? Request `/api/products` qua Ingress đi được tới chặng nào? Ghi `FIRST_BROKEN_HOP=<nguồn>-><đích>` (chặng hỏng đầu tiên của `shop.local:30080/api/products`, ví dụ `ingress-nginx->gateway`) vào `~/drills/s32/answers.env`.",
+        text: "Kịch bản (giả sử): một đồng nghiệp vừa \"dọn lại mạng của shop\": sửa vài tệp trong `~/shop/` (công cụ YAML ghi lại, comment mất) rồi apply. Kết quả: `shop.local` từ Mac trả 503/504 và vài luồng nội bộ hỏng. Bấm giờ 25 phút. Trên cka-cp, `mkdir -p ~/drills/s32`; chưa sửa gì: `curl -s -m 30 -w ' %{http_code}\\n' http://shop.local:30080/api/products` và `/orders`, `curl -s -m 30 -w ' %{http_code}\\n' http://shop.local:30280/api/products`. Ai trả lời mỗi request (trang HTML của nginx hay JSON của Spring)? Request `/api/products` qua Ingress đi được tới chặng nào? Ghi `FIRST_BROKEN_HOP=<nguồn>-><đích>` (chặng hỏng đầu tiên của `shop.local:30080/api/products`, ví dụ `ingress-nginx->gateway`) vào `~/drills/s32/answers.env`.\n\n**Dựng sự cố (làm trước, đừng đọc kỹ nếu muốn tự tìm):** (chạy trên cka-cp, từ trạng thái cuối s31)\n```bash\n# Sửa đúng bốn giá trị này trong tệp chứa object tương ứng ở ~/shop/ rồi kubectl apply -f ~/shop/ :\n#  1. Service catalog:  spec.selector = {app: catalogue}\n#  2. Service order:    mọi spec.ports[].targetPort = 8081\n#  3. NetworkPolicy của order (rule ingress cho ingress-nginx): namespaceSelector.matchLabels[kubernetes.io/metadata.name] = nginx-ingress\n#  4. NetworkPolicy allow-dns-egress: podSelector.matchLabels[k8s-app] = coredns   # (đúng là kube-dns)\nkubectl apply -f ~/shop/\n```",
       },
       {
         id: "t2",
@@ -2446,11 +2405,15 @@ Nhiều lỗi chồng nhau thì lỗi ở tầng dưới che lỗi ở tầng tr
       },
       {
         id: "t6",
-        text: "Gọi lại từ đầu sau mỗi lần sửa: cka-cp `curl` ba URL của t1; trên Mac 30180, `--resolve shop.local:30080:<IP cka-w1>` cho `/api/products` và `/orders`, `--resolve shop.local:30280:<IP cka-cp>`. `k get netpol -o yaml` khớp `~/shop/netpol.yaml` chưa (verify so tệp với cluster)?",
+        text: "Gọi lại từ đầu sau mỗi lần sửa: cka-cp `curl` ba URL của t1; trên Mac 30180, `--resolve shop.local:30080:<IP cka-w1>` cho `/api/products` và `/orders`, `--resolve shop.local:30280:<IP cka-cp>`. `k diff -f ~/shop/netpol.yaml` còn khác không (tệp phải khớp cluster)?",
       },
       {
         id: "t7",
-        text: "`k -n default delete pod netshoot`. Kiểm `~/drills/s32/answers.env`. Trên Mac: `./labs/lab verify cka s32` phải đạt 8/8 (mọi dòng của s31 cộng đáp án). Dừng đồng hồ: bao nhiêu phút, lỗi nào tốn thời gian nhất?",
+        text: "`k -n default delete pod netshoot`. Kiểm `~/drills/s32/answers.env`.",
+      },
+      {
+        id: "t8",
+        text: "Tự kiểm: mọi luồng của s31 vẫn đúng (gateway → catalog/order mở, `catalog → order` bị chặn, từ Mac 30180/30080/30280 ra 200); `k diff -f ~/shop/` rỗng; `k -n default get pod netshoot` báo không còn (cả container tạm netshoot của `kubectl debug`); `FIRST_BROKEN_HOP` là chặng hỏng đầu tiên của `shop.local:30080/api/products`. Dừng đồng hồ: bao nhiêu phút, lỗi nào tốn thời gian nhất?.",
       },
     ],
     hints: [
@@ -2461,7 +2424,7 @@ Nhiều lỗi chồng nhau thì lỗi ở tầng dưới che lỗi ở tầng tr
       "Pod CoreDNS mang nhãn `k8s-app=kube-dns` (giữ từ thời kube-dns để tương thích), không phải `coredns`. Namespace của controller là `ingress-nginx`; `nginx-ingress` là tên của controller khác (F5).",
       "`/orders` qua Ingress vẫn 504 sau khi sửa targetPort: ingress-nginx gọi thẳng IP Pod order, policy `order` phải nhận Pod controller ở đúng namespace. Hai lỗi nằm trên cùng một chặng.",
       "Tắt máy giữa buổi rồi bật lại khi sự cố còn: catalog và order `CrashLoopBackOff` (`schema.sql` cần PostgreSQL lúc khởi động mà Pod không phân giải được tên), gateway kẹt ở initContainer `wait-catalog`, controller trả 503 của chính nó (đo). Lỗi vẫn là bốn chỗ cũ; sau khi sửa, chờ back-off của kubelet (tới 5 phút) hay `k rollout restart deploy/catalog deploy/order`.",
-      "`k apply -f ~/shop/` cả thư mục là đủ sau khi sửa tệp, nhưng nhớ sửa **tệp**: verify so NetworkPolicy và Service `gateway`, `catalog`, `order` trong `~/shop/` với cluster, nên `k edit` thẳng trên cluster làm dòng đầu đỏ.",
+      "`k apply -f ~/shop/` cả thư mục là đủ sau khi sửa tệp, nhưng nhớ sửa **tệp**: NetworkPolicy và Service `gateway`, `catalog`, `order` trong `~/shop/` phải khớp cluster, nên `k edit` thẳng trên cluster làm tệp lệch cluster.",
     ],
     solution: `Quy trình dưới đây là cách tìm ra lỗi, không chỉ lệnh sửa. Output là của máy soạn bài; tên Pod, IP sẽ khác. Context đã ở namespace shop.
 
@@ -2542,9 +2505,7 @@ curl -s -o /dev/null -w '%{http_code}\\n' http://shop.local:30080/orders
 k -n default delete pod netshoot
 \`\`\`
 
-Bốn lỗi của sự cố: Service \`catalog\` selector \`app: catalogue\` (EndpointSlice rỗng); Service \`order\` \`targetPort: 8081\` (container nghe 8080); policy \`order\` nhận controller từ namespace \`nginx-ingress\` (không tồn tại); policy \`allow-dns-egress\` chọn CoreDNS bằng \`k8s-app: coredns\` (mọi Pod của shop mất DNS).
-
-Lời giải tự động: \`labs/cka/sessions/s32/apply.sh\` (gây sự cố bằng \`lab_break st5-network\`, sửa bằng tệp chuẩn của s27 và s31; chạy lại được).`,
+Bốn lỗi của sự cố: Service \`catalog\` selector \`app: catalogue\` (EndpointSlice rỗng); Service \`order\` \`targetPort: 8081\` (container nghe 8080); policy \`order\` nhận controller từ namespace \`nginx-ingress\` (không tồn tại); policy \`allow-dns-egress\` chọn CoreDNS bằng \`k8s-app: coredns\` (mọi Pod của shop mất DNS).`,
     exam: {
       patterns: [
         "\"Service X không trả lời, sửa để Pod Y gọi được\" — `k get endpointslice`, selector vs nhãn, targetPort vs containerPort, readiness; sửa đúng object, không tạo object mới.",
@@ -2572,15 +2533,10 @@ Lời giải tự động: \`labs/cka/sessions/s32/apply.sh\` (gây sự cố b�
       "Sửa trong tệp ở `~/shop/` rồi apply, đừng `k edit`: đề thi không chấm tệp, nhưng cluster thật của bạn sẽ bị ghi đè bởi lần apply sau.",
     ],
     outcome: {
-      md: `shop phục vụ lại qua cả ba cửa, mọi luồng nội bộ đúng như cuối s31. Trên Mac:
+      md: `shop phục vụ lại qua cả ba cửa, mọi luồng nội bộ đúng như cuối s31. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s32
-\`\`\`
-
-Verify chạy lại **mọi dòng của s31** (cùng facts và cùng các luồng thử thật từ Pod thật, từ namespace tạm và từ máy Mac), cộng một dòng: \`FIRST_BROKEN_HOP\` là chặng hỏng đầu tiên của \`shop.local:30080/api/products\` và không còn Pod netshoot (cả container tạm netshoot của \`kubectl debug\` đang chạy).`,
-      verifyOutput: "lab: kiểm s32\n  (chờ apiserver, CoreDNS, postgres-0, Deployment của shop, ingress-nginx và NGF, nếu đang khởi động: tối đa ~14 phút)\n  ✓ default-deny (Ingress + Egress), không rule mở toang ngoài cửa công khai; NetworkPolicy và Service gateway/catalog/order khớp ~/shop/\n  ✓ Egress DNS cho mọi Pod: kube-system VÀ k8s-app=kube-dns (một phần tử), UDP+TCP 53; order phân giải được tên\n  ✓ Pod tạm trong namespace tạm của verify → catalog:8080, order:8080, postgres-rw:5432 bị chặn, DNS của nó vẫn chạy\n  ✓ kubectl exec từ Pod thật: luồng của app mở; catalog→order, gateway→postgres, catalog/order→Pod ngoài shop chặn\n  ✓ Dưới default-deny, từ máy Mac: :30180, Ingress :30080 (/api/products, /orders), Gateway :30280 đều trả 200\n  ✓ Dưới default-deny: HPA catalog có số liệu CPU; gateway, gateway-v1, catalog, order, data plane, postgres, controller sẵn sàng\n  ✓ answers.env: DEFAULT_NS_TO_CATALOG=blocked, DRAFT_TWO_PEERS=open; allow-probe và Pod probe ở default đã xoá\n  ✓ answers.env: FIRST_BROKEN_HOP của shop.local:30080/api/products; Pod netshoot (và kubectl debug netshoot) đã xoá\n  → 8/8 đạt",
-      projectDelta: "Chặng 5 xong: shop có mạng Pod (Calico), Service đặt tên cổng, DNS nội bộ có bản ghi riêng, ba cửa vào (NodePort, Ingress với TLS, Gateway API với canary 90/10) và NetworkPolicy đóng mặc định; bạn đã sửa một sự cố mạng nhiều tầng trên chính nó. Mốc snapshot st5-done.",
+Tự kiểm bằng cách chạy lại **mọi phép thử của s31** (cùng các luồng thử thật từ Pod thật, từ namespace tạm và từ máy Mac), cộng: \`FIRST_BROKEN_HOP\` là chặng hỏng đầu tiên của \`shop.local:30080/api/products\` và không còn Pod netshoot (cả container tạm netshoot của \`kubectl debug\` đang chạy).`,
+      projectDelta: "Chặng 5 xong: shop có mạng Pod (Calico), Service đặt tên cổng, DNS nội bộ có bản ghi riêng, ba cửa vào (NodePort, Ingress với TLS, Gateway API với canary 90/10) và NetworkPolicy đóng mặc định; bạn đã sửa một sự cố mạng nhiều tầng trên chính nó.",
     },
     review: [
       { q: "`/api/products` qua Ingress trả `{\"error\":\"không kết nối được catalog\"}` 503. Chặng nào đã đi được, chặng nào hỏng?", a: "Body là JSON của gateway (Spring), nên Mac → NodePort → controller → Service gateway → Pod gateway đều đi được. Chặng hỏng là gateway → catalog: kiểm Service catalog (endpoints, selector, targetPort), Pod catalog Ready, NetworkPolicy của gateway (egress) và catalog (ingress), DNS từ gateway." },

@@ -1,6 +1,6 @@
 // Chương trình thực hành CKAD — meta, đề thi, môi trường lab, project, chặng.
 // 26 buổi mượn từ CKA (stage-00.js, tiến độ dùng chung với CKA), 17 buổi riêng (stage-01…07.js), kỹ năng ở skills.js,
-// đề mock ở mocks.js (phát hành ở đợt sau). Ráp lại ở data/practice/index.js.
+// đề mock ở mocks.js. Ráp lại ở data/practice/index.js.
 //
 // Đối chiếu nguồn ngày 2026-11-28: curriculum CNCF CKAD_Curriculum_v1.37.pdf (github.com/cncf/curriculum) và trang
 // kỳ thi CKAD của Linux Foundation (đề chạy Kubernetes v1.37, 2 giờ). Ngưỡng đậu 66% theo Candidate Handbook.
@@ -61,33 +61,8 @@ export const program = {
       { id: "nw-ingress", domain: "networking", text: "Use Ingress rules to expose applications" },
     ],
   },
-  env: {
-    tool: "multipass",
-    image: "24.04",
-    // Dùng chung ba VM với CKA; trạng thái gốc = CKA sau buổi s42 (cluster 1.37).
-    vms: [
-      { name: "cka-cp", role: "control plane", cpus: 2, memGB: 3, diskGB: 20 },
-      { name: "cka-w1", role: "worker", cpus: 2, memGB: 2, diskGB: 15 },
-      { name: "cka-w2", role: "worker", cpus: 2, memGB: 2, diskGB: 15 },
-    ],
-    base: { program: "cka", session: "s42" },
-    // Chạy từ gốc repo trên máy Mac. <session>, <mock>, <id> là chỗ điền. Không có `destroy`: VM thuộc về CKA.
-    commands: {
-      up: "./labs/lab up ckad",
-      down: "./labs/lab down ckad",
-      status: "./labs/lab status ckad",
-      shell: "multipass shell cka-cp",
-      begin: "./labs/lab begin ckad <session>",
-      check: "./labs/lab check ckad <session>",
-      verify: "./labs/lab verify ckad <session>",
-      restore: "./labs/lab restore ckad <session>",
-      break: "./labs/lab break ckad <id>",
-      images: "./labs/lab images ckad",
-      mockStart: "./labs/lab mock ckad <mock> start",
-      mockScore: "./labs/lab mock ckad <mock> score",
-      selftest: "./labs/lab selftest ckad",
-    },
-  },
+  // Chỉ có nội dung: không dựng lab, không lệnh, không VM.
+  env: { tool: "none" },
   project: {
     summary:
       "Hệ thống \"shop\" quen thuộc từ CKA — `gateway`, `catalog`, `order` viết bằng Spring Boot cùng một PostgreSQL — nay nhìn bằng mắt " +
@@ -123,7 +98,7 @@ export const program = {
     {
       id: "st-b1",
       title: "Nền: VM, Linux và container",
-      goal: "Có ba VM lab, tay nghề vim, tmux, bash, Linux quản trị và network, và công cụ container thuần mà các buổi CKAD sau cần.",
+      goal: "Có ba VM của riêng bạn, tay nghề vim, tmux, bash, Linux quản trị và network, và công cụ container thuần mà các buổi CKAD sau cần.",
       projectMilestone: "3 VM sẵn sàng, containerd/crictl dùng được",
       sessions: ["cka-s01", "cka-s02", "cka-s03", "cka-s04", "cka-s05"],
     },
@@ -186,7 +161,7 @@ export const program = {
     {
       id: "st-d7",
       title: "Mock",
-      goal: "Làm hai đề thi thử đầy đủ 120 phút trên chính cluster lab, chấm điểm theo domain.",
+      goal: "Làm hai đề thi thử đầy đủ 120 phút trên chính cluster của bạn, chấm điểm theo domain.",
       projectMilestone: "Điểm theo domain",
       sessions: ["d16", "d17"],
     },

@@ -1,0 +1,19 @@
+# d12 — tình huống hỏng do setup.sh tạo: Certificate ckad-api trỏ tới Issuer "ckad-selfsign" (thiếu chữ "ed" cuối), một
+# Issuer không có trong ckad. cert-manager tạo CertificateRequest nhưng không có ai ký, nên Certificate đứng ở Ready=False.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ckad-api
+  namespace: ckad
+spec:
+  secretName: ckad-api-tls
+  dnsNames:
+  - api.ckad.local
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: ckad-selfsign
+    kind: Issuer

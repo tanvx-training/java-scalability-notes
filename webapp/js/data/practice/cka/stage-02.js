@@ -1,6 +1,6 @@
 // Chặng 2 — Workload: chạy ba service shop.
 // s10–s16 đã phát hành; script lab ở labs/cka/sessions/s10…s16 (đã chạy thật trên VM Multipass: Kubernetes 1.36.6,
-// image shop 1.0, H2 trong bộ nhớ). outcome.verifyOutput chép từ output thật của `./labs/lab verify cka sNN`
+// image shop 1.0, H2 trong bộ nhớ).
 // (node, IP, tên ReplicaSet trên máy bạn sẽ khác).
 
 export const sessions = [
@@ -58,15 +58,13 @@ export const sessions = [
       { label: "kubernetes.io: Debug Pods", href: "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/" },
       { label: "kubernetes.io: Use Port Forwarding to Access Applications in a Cluster", href: "https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/" },
     ],
-    stateIn: `Đầu ra s09: ba node \`Ready\`; image \`shop/gateway\`, \`shop/catalog\`, \`shop/order\` (tag \`1.0\`, \`2.0\`) đã nạp vào containerd cả ba node. Chưa nạp thì chạy trên Mac \`./labs/lab images cka\` (cần Docker). \`./labs/lab begin cka s10\` kiểm đầu vào bằng verify của s09. Làm mọi lệnh trên cka-cp bằng user \`ubuntu\`, với \`alias k=kubectl\` và biến \`$do\`, \`$now\` của s02.`,
-    stateOut: "Pod catalog (nhãn app=catalog, containerPort 8080) Running trong namespace default, trả UP ở /actuator/health; ~/drills/s10/pod.yaml và ~/drills/s10/answers.env.",
     tasks: [
       { id: "t1", text: "Trên cka-cp: `sudo crictl images | grep shop` (image đã có sẵn trên node, không cần registry). Chạy `k run catalog --image=shop/catalog:1.0`, rồi `k get pod -o wide` — Pod nằm ở node nào, IP gì?" },
       { id: "t2", text: "`k logs catalog` — tìm dòng `Tomcat started on port` và `Started CatalogApplication`. `k exec catalog -- id -u` và `k exec -it catalog -- bash`: image không có `curl`, hãy gọi `/actuator/health` từ trong Pod bằng `/dev/tcp` của bash. Ghi vào `~/drills/s10/answers.env` dòng `LOG_DB_USER=<giá trị>` với giá trị `user=` trong dòng `HikariPool-1 - Added connection` của log." },
       { id: "t3", text: "`k port-forward pod/catalog 8080:8080` ở một cửa sổ tmux, cửa sổ kia `curl -s localhost:8080/actuator/health` và `curl -s localhost:8080/products`. Ghi `PRODUCTS=<số sản phẩm /products trả về>` vào `answers.env`. Dừng port-forward bằng Ctrl-c." },
       { id: "t4", text: "Sinh YAML: `k run catalog --image=shop/catalog:1.0 $do > ~/drills/s10/pod.yaml`. Sửa trong vim: nhãn `app: catalog` (thay `run: catalog`) và `ports: - containerPort: 8080`. `k apply -f` lên Pod đang chạy — đọc lỗi, rồi thay Pod bằng tệp: `k replace --force -f ~/drills/s10/pod.yaml`." },
       { id: "t5", text: "Tình huống hỏng: `k run catalog-bad --image=shop/catalog:9.9`. Sau 30 giây `k get pod catalog-bad`, `k describe pod catalog-bad` — đọc Events từ trên xuống: node nào nhận Pod, kubelet thử kéo image từ đâu, vì sao thất bại? Ghi giá trị cột STATUS lúc bạn xem vào `answers.env` dạng `BAD_REASON=<STATUS>`, rồi xoá Pod." },
-      { id: "t6", text: "Ghi `~/drills/s10/answers.env`: `NODE=` (node chạy Pod catalog), `POD_IP=`, `RUN_UID=` (kết quả `id -u` trong Pod), cùng `LOG_DB_USER`, `PRODUCTS`, `BAD_REASON` từ các bước trước. Trên Mac: `./labs/lab verify cka s10` phải đạt 12/12." },
+      { id: "t6", text: "Tự kiểm: ghi `~/drills/s10/answers.env`: `NODE=` (node chạy Pod catalog), `POD_IP=`, `RUN_UID=` (kết quả `id -u` trong Pod), cùng `LOG_DB_USER`, `PRODUCTS`, `BAD_REASON` từ các bước trước. Rồi đối chiếu: `k get pod catalog -o jsonpath='{.spec.nodeName} {.status.podIP}'` khớp `NODE` và `POD_IP`; `k exec catalog -- id -u` khớp `RUN_UID`; `k get --raw /api/v1/namespaces/default/pods/catalog:8080/proxy/actuator/health` ra `UP`." },
     ],
     hints: [
       "Pod `Running` mà `curl` qua port-forward báo `connection refused`? Spring Boot cần vài giây sau khi container chạy; chờ tới khi `k logs catalog` có `Started CatalogApplication`.",
@@ -87,7 +85,7 @@ k get pod -o wide
 # catalog   1/1   Running   0   15s   10.244.62.132   cka-w2   <none>   <none>
 \`\`\`
 
-Image được \`lab images\` nạp thẳng vào containerd của từng node (namespace \`k8s.io\`), nên với tag \`1.0\` kubelet thấy image có sẵn và không kéo (mặc định \`imagePullPolicy: IfNotPresent\` cho tag khác \`latest\`).
+Image shop đã được nạp thẳng vào containerd của từng node (namespace \`k8s.io\`, như ở s05–s06), nên với tag \`1.0\` kubelet thấy image có sẵn và không kéo (mặc định \`imagePullPolicy: IfNotPresent\` cho tag khác \`latest\`).
 
 **2. logs và exec**
 
@@ -184,9 +182,7 @@ PRODUCTS=3
 BAD_REASON=ImagePullBackOff
 EOF
 cat ~/drills/s10/answers.env
-\`\`\`
-
-Lời giải tự động: \`labs/cka/sessions/s10/apply.sh\` (tạo cả Pod tag sai để đọc lý do chờ, rồi xoá).`,
+\`\`\``,
     exam: {
       patterns: [
         "\"Tạo Pod tên X, image Y, nhãn Z, cổng N trong namespace W\" — `k run … --port … -l … $do`, sửa thêm nếu cần, rồi `apply`.",
@@ -197,7 +193,7 @@ Lời giải tự động: \`labs/cka/sessions/s10/apply.sh\` (tạo cả Pod ta
       timeTargetMin: 4,
       drills: [
         {
-          text: "Trong 3 phút: tạo Pod `order-probe` image `shop/order:1.0`, nhãn `app=order-probe`, cổng 8080, rồi in ra (một lệnh) node và IP của nó. Xoá Pod khi xong (verify không cần).",
+          text: "Trong 3 phút: tạo Pod `order-probe` image `shop/order:1.0`, nhãn `app=order-probe`, cổng 8080, rồi in ra (một lệnh) node và IP của nó. Xoá Pod khi xong (phần sau không cần nó).",
           timeLimitMin: 3,
           solution: "```bash\nk run order-probe --image=shop/order:1.0 --port=8080 -l app=order-probe\nk get pod order-probe -o jsonpath='{.spec.nodeName} {.status.podIP}{\"\\n\"}'\nk delete pod order-probe $now\n```",
         },
@@ -215,14 +211,9 @@ Lời giải tự động: \`labs/cka/sessions/s10/apply.sh\` (tạo cả Pod ta
       "`k delete pod x $now` (`--force --grace-period=0`) chỉ dùng cho Pod bạn đang thử nghiệm (như `catalog-bad`); với Pod thật, `k replace --force -f` hay `k delete` thường để nó dừng tử tế.",
     ],
     outcome: {
-      md: `Pod \`catalog\` đầu tiên của shop chạy trong namespace \`default\`, đúng nhãn và cổng, trả \`UP\` ở Actuator. Trên Mac:
+      md: `Pod \`catalog\` đầu tiên của shop chạy trong namespace \`default\`, đúng nhãn và cổng, trả \`UP\` ở Actuator. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s10
-\`\`\`
-
-Verify gọi \`/actuator/health\` qua proxy của apiserver (\`/api/v1/namespaces/default/pods/catalog:8080/proxy/…\`), tự đọc node, IP và \`id -u\` của Pod để so với tệp của bạn.`,
-      verifyOutput: "lab: kiểm s10\n  (chờ apiserver và Pod catalog trả lời, tối đa khoảng 8 phút nếu Pod đang khởi động)\n  ✓ Pod catalog (default) Running và Ready\n  ✓ Pod catalog chạy image shop/catalog:1.0\n  ✓ Pod catalog có nhãn app=catalog\n  ✓ Pod catalog khai containerPort 8080\n  ✓ ~/drills/s10/pod.yaml qua apply --dry-run=server, mô tả Pod/catalog/default\n  ✓ /actuator/health của Pod catalog trả UP (qua apiserver proxy)\n  ✓ answers.env: NODE=cka-w2\n  ✓ answers.env: POD_IP=10.244.62.131\n  ✓ answers.env: RUN_UID=10001 (kubectl exec … id -u)\n  ✓ answers.env: LOG_DB_USER=SA (user trong dòng 'Added connection' của k logs)\n  ✓ answers.env: PRODUCTS=3 (số sản phẩm của /products; verify đếm lại qua apiserver proxy)\n  ✓ answers.env: BAD_REASON là lý do chờ của Pod tag sai (ErrImagePull hoặc ImagePullBackOff)\n  → 12/12 đạt",
+Tự kiểm bằng cách gọi \`/actuator/health\` qua proxy của apiserver (\`/api/v1/namespaces/default/pods/catalog:8080/proxy/…\`) và đọc node, IP, \`id -u\` của Pod để so với tệp của bạn.`,
       projectDelta: "catalog chạy được trên cluster dưới dạng một Pod: bạn đã thấy log, tiến trình, cổng và các Event của nó. Buổi sau thay Pod lẻ bằng Deployment cho cả ba service và nối chúng bằng Service.",
     },
     review: [
@@ -299,19 +290,17 @@ Mẹo để macro chạy đúng trên tệp khác: bắt đầu bằng một bư
       { label: "kubernetes.io: Service", href: "https://kubernetes.io/docs/concepts/services-networking/service/" },
       { label: "kubernetes.io: kubectl Quick Reference", href: "https://kubernetes.io/docs/reference/kubectl/quick-reference/" },
     ],
-    stateIn: `Đầu ra s10: Pod lẻ \`catalog\` (nhãn \`app=catalog\`) Running trong \`default\`, \`~/drills/s10/answers.env\` đã ghi. \`./labs/lab begin cka s11\` kiểm đầu vào bằng \`check.sh\` riêng của s11: như verify của s10 nhưng chỉ đòi \`POD_IP\` là một IPv4, vì Pod được dựng lại sau khi VM khởi động lại thì IP có thể khác.`,
-    stateOut: "Namespace shop có Deployment gateway (1), catalog (2), order (1) image :1.0 và ba Service ClusterIP cổng 8080; gateway gọi được catalog và order; manifest ở ~/shop/.",
     tasks: [
       { id: "t1", text: "Xoá Pod lẻ: `k delete pod catalog` (để nó dừng tử tế; Deployment thay nó từ đây). Tạo namespace `shop`." },
       { id: "t2", text: "Sinh ba tệp **không** kèm `-n`: `k create deploy gateway --image=shop/gateway:1.0 --port=8080 $do > ~/shop/gateway.yaml`, tương tự `catalog`, `order`. Mở cả ba `vim ~/shop/*.yaml`, ghi một macro thêm dòng `  namespace: shop` ngay dưới `  name:` của `metadata`, lưu, phát lại trên hai tệp còn lại. `k apply -f ~/shop/`." },
-      { id: "t3", text: "Trong 30 giây, tìm trong *kubectl Quick Reference* (kubernetes.io) mục *Scaling resources* rồi scale `catalog` lên 2 replica; sửa luôn `replicas: 2` trong `~/shop/catalog.yaml` và `k apply -f` lại (verify chấm cả tệp: buổi sau bạn sẽ apply lại chính tệp này). `k -n shop get deploy,rs,pod -o wide --show-labels`: đọc `pod-template-hash`." },
+      { id: "t3", text: "Trong 30 giây, tìm trong *kubectl Quick Reference* (kubernetes.io) mục *Scaling resources* rồi scale `catalog` lên 2 replica; sửa luôn `replicas: 2` trong `~/shop/catalog.yaml` và `k apply -f` lại (tệp phải khớp cluster: buổi sau bạn sẽ apply lại chính tệp này). `k -n shop get deploy,rs,pod -o wide --show-labels`: đọc `pod-template-hash`." },
       { id: "t4", text: "Xoá một Pod catalog. Lần ngược: `ownerReferences` của Pod mới trỏ tới đâu, của ReplicaSet đó trỏ tới đâu? Ghi `CATALOG_RS=<tên ReplicaSet hiện hành>` vào `~/drills/s11/answers.env`." },
       { id: "t5", text: "`k -n shop expose deploy <tên> --port=8080` cho cả ba. `k -n shop get svc,endpointslices`. Gọi gateway qua proxy của apiserver: `k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/products` phải ra 3 sản phẩm; `/api/orders` ra `[]`." },
       { id: "t6", text: "Tình huống hỏng: mở trang *Service* trên kubernetes.io, chép ví dụ đầu tiên (mục *Defining a Service*), trong vim `:set paste` rồi dán vào `~/drills/s11/catalog-api.yaml`, `:set nopaste`. Chỉ sửa tên thành `catalog-api`, thêm `namespace: shop`, cổng và targetPort 8080; **giữ nguyên selector của ví dụ**. Apply, gọi thử qua `k get --raw …/services/catalog-api:8080/proxy/products`, tìm vì sao không có đích. Ghi `EMPTY_SELECTOR=<selector của nó, dạng khoá=giá-trị>` vào `answers.env`, rồi xoá Service đó." },
-      { id: "t7", text: "Trên Mac: `./labs/lab verify cka s11` phải đạt 13/13." },
+      { id: "t7", text: "Tự kiểm: `k -n shop get deploy,svc` — gateway, catalog (2/2), order đủ READY và ba Service ClusterIP; `k -n shop get endpointslices` — mỗi Service có số địa chỉ `ready` bằng số replica; `k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/products` trả JSON sản phẩm; `k apply --dry-run=server -f ~/shop/` (không kèm `-n`) chạy được trên cả ba tệp vì mỗi tệp tự khai `namespace: shop`." },
     ],
     hints: [
-      "`k create deploy … $do` có `-n shop` thì tệp sinh ra đã có `namespace: shop`. Buổi này cố ý bỏ `-n` để luyện macro; verify đòi tệp tự khai namespace (chạy `apply --dry-run=server` không kèm `-n`).",
+      "`k create deploy … $do` có `-n shop` thì tệp sinh ra đã có `namespace: shop`. Buổi này cố ý bỏ `-n` để luyện macro; tệp phải tự khai namespace (kiểm bằng `apply --dry-run=server` không kèm `-n`).",
       "Macro gọn nhất là một lệnh thay thế: `qa:%s/^  name: .*/&\\r  namespace: shop/<Enter>:w<Enter>q`. `^  name:` (đúng hai dấu cách) chỉ khớp tên trong `metadata`; tên container thụt sâu hơn.",
       "Không thấy ReplicaSet nào là \"hiện hành\"? Chỉ có một: `k -n shop get rs -l app=catalog`. Nhanh: `k -n shop get pod <pod> -o jsonpath='{.metadata.ownerReferences[0].name}'`.",
       "Service có ClusterIP mà gọi không tới: so `k -n shop get svc catalog-api -o jsonpath='{.spec.selector}'` với `k -n shop get pod --show-labels`. EndpointSlice rỗng hiện `ENDPOINTS <unset>`.",
@@ -466,9 +455,7 @@ echo "EMPTY_SELECTOR=app.kubernetes.io/name=MyApp" >> ~/drills/s11/answers.env
 k -n shop delete svc catalog-api
 \`\`\`
 
-\`kubectl create service clusterip catalog-api --tcp=8080:8080\` rơi vào cùng bẫy: nó lấy selector \`app=<tên service>\` (lời giải tự động dùng cách này, nên đáp án của nó là \`EMPTY_SELECTOR=app=catalog-api\`; verify nhận mọi selector khoá=giá-trị không khớp Pod nào trong \`shop\`). \`kubectl expose deploy\` thì không, vì nó chép selector của Deployment.
-
-Lời giải tự động: \`labs/cka/sessions/s11/apply.sh\` (sinh tệp bằng \`-n shop\`, cùng nội dung với cách dùng macro).`,
+\`kubectl create service clusterip catalog-api --tcp=8080:8080\` rơi vào cùng bẫy: nó lấy selector \`app=<tên service>\` (selector thu được là \`app=catalog-api\`, không khớp Pod nào trong \`shop\`, nên EndpointSlice rỗng). \`kubectl expose deploy\` thì không, vì nó chép selector của Deployment.`,
     exam: {
       patterns: [
         "\"Tạo Deployment X, image Y, N replica trong namespace Z, rồi expose cổng P\" — `create deploy … $do`, `apply`, `expose`.",
@@ -497,14 +484,9 @@ Lời giải tự động: \`labs/cka/sessions/s11/apply.sh\` (sinh tệp bằng
       "`:set paste` trước khi dán từ kubernetes.io, `:set nopaste` ngay sau: quên tắt thì phím tắt chế độ chèn (và `autoindent`) không chạy.",
     ],
     outcome: {
-      md: `Ba service của shop chạy thành Deployment trong namespace \`shop\`, nối với nhau qua Service: gateway gọi được catalog và order. Trên Mac:
+      md: `Ba service của shop chạy thành Deployment trong namespace \`shop\`, nối với nhau qua Service: gateway gọi được catalog và order. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s11
-\`\`\`
-
-Verify đếm địa chỉ sẵn sàng trong EndpointSlice của từng Service, gọi \`/api/products\` của gateway qua proxy của apiserver, và chạy \`apply --dry-run=server\` trên ba tệp trong \`~/shop/\`.`,
-      verifyOutput: "lab: kiểm s11\n  (chờ apiserver, ba Deployment và app trả lời nếu Pod đang khởi động: thường vài phút, tối đa ~19 phút, lâu hơn nếu apiserver nhận kết nối mà không trả lời)\n  ✓ Pod lẻ catalog ở namespace default đã xoá\n  ✓ Deployment gateway: image shop/gateway:1.0, selector app=gateway, 1/1 Available\n  ✓ Deployment catalog: image shop/catalog:1.0, selector app=catalog, 2/2 Available\n  ✓ Deployment order: image shop/order:1.0, selector app=order, 1/1 Available\n  ✓ Service gateway: ClusterIP cổng 8080, 1 địa chỉ sẵn sàng trong EndpointSlice\n  ✓ Service catalog: ClusterIP cổng 8080, 2 địa chỉ sẵn sàng trong EndpointSlice\n  ✓ Service order: ClusterIP cổng 8080, 1 địa chỉ sẵn sàng trong EndpointSlice\n  ✓ gateway /api/products trả 3 sản phẩm (gateway → Service catalog)\n  ✓ answers.env: CATALOG_RS=catalog-cd5c8d544 (ReplicaSet hiện hành của catalog)\n  ✓ answers.env: EMPTY_SELECTOR là selector khoá=giá-trị không khớp Pod nào trong shop\n  ✓ ~/shop/gateway.yaml qua apply --dry-run=server, khai namespace shop, replicas 1 (Deployment/gateway/shop 1)\n  ✓ ~/shop/catalog.yaml qua apply --dry-run=server, khai namespace shop, replicas 2 (Deployment/catalog/shop 2)\n  ✓ ~/shop/order.yaml qua apply --dry-run=server, khai namespace shop, replicas 1 (Deployment/order/shop 1)\n  → 13/13 đạt",
+Tự kiểm bằng EndpointSlice của từng Service (số địa chỉ sẵn sàng), \`/api/products\` của gateway qua proxy của apiserver, và \`apply --dry-run=server\` trên ba tệp trong \`~/shop/\`.`,
       projectDelta: "Mảnh project **deployments** hoàn thành: gateway, catalog (2 replica), order chạy bằng Deployment, gọi nhau qua Service ClusterIP; manifest nằm ở `~/shop/` để các buổi sau sửa tiếp.",
     },
     review: [
@@ -572,8 +554,6 @@ Biến môi trường thắng tệp: đo trên lab, một Pod gateway có \`APP_
       { label: "kubernetes.io: Configure a Pod to Use a ConfigMap", href: "https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/" },
       { label: "Spring Boot: Externalized Configuration (thứ tự nguồn cấu hình, ./config/)", href: "https://docs.spring.io/spring-boot/reference/features/external-config.html" },
     ],
-    stateIn: `Đầu ra s11: ba Deployment \`gateway\`, \`catalog\` (2), \`order\` trong \`shop\` chạy với cấu hình mặc định trong image (H2 trong bộ nhớ, chưa có PostgreSQL tới s24), ba Service ClusterIP, manifest ở \`~/shop/\`. \`./labs/lab begin cka s12\` kiểm đầu vào bằng verify của s11.`,
-    stateOut: "gateway đọc shop-config qua envFrom và application.yaml từ ConfigMap gateway-files mount ở /config; catalog, order lấy DB_USER/DB_PASSWORD từ Secret db-cred qua secretKeyRef; ~/drills/s12/answers.env.",
     tasks: [
       { id: "t1", text: "ConfigMap từ literal: `shop-config` trong `shop` với `APP_GREETING` (một lời chào **khác** `Xin chào từ shop`, vd. `Xin chào từ ConfigMap`), `CATALOG_URL=http://catalog:8080`, `ORDER_URL=http://order:8080`." },
       { id: "t2", text: "ConfigMap từ tệp: viết `~/shop/config/application.yaml` (thư mục con: `~/shop/` chỉ chứa manifest, để `k apply -f ~/shop/` vẫn chạy) mở thêm endpoint `info` của Actuator (`management.endpoints.web.exposure.include: health,info`, `management.info.env.enabled: true`) và một khối `info.shop` (vd. `team: platform`), rồi `k -n shop create cm gateway-files --from-file=application.yaml=$HOME/shop/config/application.yaml`." },
@@ -581,7 +561,7 @@ Biến môi trường thắng tệp: đo trên lab, một Pod gateway có \`APP_
       { id: "t4", text: "Secret: `db-cred` với `DB_USER=shop`, `DB_PASSWORD` tuỳ bạn. Thêm vào `~/shop/catalog.yaml` và `~/shop/order.yaml` hai biến `DB_USER`, `DB_PASSWORD` bằng `valueFrom.secretKeyRef` (dán khối `env:` rồi chỉnh thụt lề cả khối bằng Ctrl-v + `I`). Apply; `k -n shop logs deploy/catalog | grep 'Added connection'` phải thấy `user=SHOP`." },
       { id: "t5", text: "Đọc ngược Secret: `k -n shop get secret db-cred -o jsonpath='{.data.DB_PASSWORD}' | base64 -d`. Ghi `DB_PASSWORD_DECODED=<giá trị>` vào `~/drills/s12/answers.env`. Thử chiều ngược lại: `echo -n '<giá trị>' | base64` có bằng chuỗi trong Secret không, và vì sao phải `-n`? Rồi mount `db-cred` thành volume ở `/etc/db` trong một Pod thử `secret-vol` (image `shop/catalog:1.0`, lệnh `sleep 3600`), ghi `SECRET_FILE_DB_USER=<nội dung /etc/db/DB_USER>`, xoá Pod." },
       { id: "t6", text: "Env và volume: đổi `APP_GREETING` trong `shop-config` và `team` trong `gateway-files`. Mỗi 10 giây xem `k exec deploy/gateway -- cat /config/application.yaml`, `printenv APP_GREETING`, `/api/info`, `/actuator/info`: cái nào đổi, sau bao lâu? Ghi `VOLUME_UPDATED_BEFORE_RESTART=` và `ENV_UPDATED_BEFORE_RESTART=` (`yes`/`no`: trước khi restart, tệp volume / biến môi trường đã đổi chưa). Rồi `k -n shop rollout restart deploy/gateway` và xem lại." },
-      { id: "t7", text: "Tình huống hỏng: tạo một Pod thử `cfg-bad` (image `shop/catalog:1.0`) có `DB_PASSWORD` từ `secretKeyRef` khoá `DB_PASS` (không có trong `db-cred`). Đọc STATUS và Events; ghi `CONFIG_ERROR_REASON=<STATUS>` vào `answers.env`; xoá Pod. Trên Mac: `./labs/lab verify cka s12` phải đạt 14/14." },
+      { id: "t7", text: "Tự kiểm: làm tình huống hỏng — tạo một Pod thử `cfg-bad` (image `shop/catalog:1.0`) có `DB_PASSWORD` từ `secretKeyRef` khoá `DB_PASS` (không có trong `db-cred`), đọc STATUS và Events, ghi `CONFIG_ERROR_REASON=<STATUS>` vào `answers.env`, xoá Pod. Rồi đối chiếu: `k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/info` in đúng lời chào của `k -n shop get cm shop-config -o jsonpath='{.data.APP_GREETING}'` (đổi ConfigMap mà quên restart thì lệch); `k -n shop exec deploy/gateway -- cat /config/application.yaml` khớp khoá của `gateway-files`; `k -n shop get secret db-cred -o jsonpath='{.data.DB_PASSWORD}' | base64 -d` khớp `DB_PASSWORD_DECODED`." },
     ],
     hints: [
       "`--from-file=application.yaml=<đường dẫn>`: phần trước dấu `=` là tên khoá, cũng là tên tệp trong volume. Không có phần đó thì khoá là tên tệp gốc.",
@@ -751,7 +731,7 @@ echo VOLUME_UPDATED_BEFORE_RESTART=yes >> ~/drills/s12/answers.env
 echo ENV_UPDATED_BEFORE_RESTART=no >> ~/drills/s12/answers.env
 \`\`\`
 
-Verify so lời chào của gateway với ConfigMap **hiện tại**, nên đổi ConfigMap mà quên restart là đỏ. Sửa \`kubectl create … $do | kubectl apply -f -\` là cách "cập nhật bằng lệnh tạo" hay dùng trong phòng thi.
+Lời chào gateway trả về phải khớp ConfigMap **hiện tại**: đổi ConfigMap mà quên restart thì hai bên lệch nhau. Sửa \`kubectl create … $do | kubectl apply -f -\` là cách "cập nhật bằng lệnh tạo" hay dùng trong phòng thi.
 
 **7. Tình huống hỏng: khoá không tồn tại**
 
@@ -769,9 +749,7 @@ echo "CONFIG_ERROR_REASON=CreateContainerConfigError" >> ~/drills/s12/answers.en
 k -n shop delete pod cfg-bad $now
 \`\`\`
 
-Image đã kéo xong (\`Pulled\`), lỗi nằm ở bước dựng cấu hình container, trước khi có tiến trình nào chạy: \`k logs\` không có gì để đọc.
-
-Lời giải tự động: \`labs/cka/sessions/s12/apply.sh\` (manifest đầy đủ trong \`labs/cka/sessions/s12/files/\`).`,
+Image đã kéo xong (\`Pulled\`), lỗi nằm ở bước dựng cấu hình container, trước khi có tiến trình nào chạy: \`k logs\` không có gì để đọc.`,
     exam: {
       patterns: [
         "\"Tạo ConfigMap từ literal/tệp và cho Pod dùng dưới dạng biến môi trường / tệp ở đường dẫn X\" — `create cm`, `envFrom`/`env.valueFrom` hoặc `volumes.configMap` + `volumeMounts`.",
@@ -801,14 +779,9 @@ Lời giải tự động: \`labs/cka/sessions/s12/apply.sh\` (manifest đầy �
       "Đề hỏi \"đọc Secret\": `-o jsonpath='{.data.<khoá>}' | base64 -d`. Khoá có dấu chấm thì thoát: `'{.data.tls\\.crt}'`.",
     ],
     outcome: {
-      md: `Cấu hình của shop đã ra khỏi image: gateway đọc lời chào và URL từ \`shop-config\`, đọc \`application.yaml\` từ volume \`/config\`; catalog và order nhận thông tin đăng nhập database từ Secret \`db-cred\`. Trên Mac:
+      md: `Cấu hình của shop đã ra khỏi image: gateway đọc lời chào và URL từ \`shop-config\`, đọc \`application.yaml\` từ volume \`/config\`; catalog và order nhận thông tin đăng nhập database từ Secret \`db-cred\`. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s12
-\`\`\`
-
-Verify so lời chào gateway trả về với ConfigMap hiện tại, so tệp trong Pod với khoá của ConfigMap (chờ tới khoảng 90 giây nếu bạn vừa sửa ConfigMap), và giải mã Secret để so với đáp án của bạn.`,
-      verifyOutput: "lab: kiểm s12\n  (chờ apiserver, ba Deployment và app trả lời nếu Pod đang khởi động: thường vài phút, tối đa ~19 phút, lâu hơn nếu apiserver nhận kết nối mà không trả lời)\n  ✓ ConfigMap shop-config: khoá APP_GREETING CATALOG_URL ORDER_URL, URL trỏ tới Service, lời chào khác mặc định\n  ✓ ConfigMap gateway-files: khoá application.yaml\n  ✓ Secret db-cred: Opaque, khoá DB_PASSWORD DB_USER\n  ✓ gateway: envFrom configMapRef shop-config, 1/1 cập nhật và Available\n  ✓ gateway /api/info: greeting = APP_GREETING của shop-config (Xin chào từ ConfigMap)\n  ✓ gateway: volume từ ConfigMap gateway-files mount ở /config\n  ✓ Pod gateway: /config/application.yaml bằng nội dung khoá application.yaml\n  ✓ gateway /actuator/info có khối shop (Spring đã nạp /config/application.yaml)\n  ✓ catalog: DB_USER, DB_PASSWORD từ secretKeyRef db-cred, 2/2/2 cập nhật và Available\n  ✓ order: DB_USER, DB_PASSWORD từ secretKeyRef db-cred, 1/1/1 cập nhật và Available\n  ✓ answers.env: DB_PASSWORD_DECODED khớp Secret db-cred\n  ✓ answers.env: SECRET_FILE_DB_USER=shop (tệp DB_USER khi mount db-cred thành volume)\n  ✓ answers.env: trước rollout restart volume đã đổi, env chưa (VOLUME_/ENV_UPDATED_BEFORE_RESTART)\n  ✓ answers.env: CONFIG_ERROR_REASON=CreateContainerConfigError (tham chiếu khoá không có)\n  → 14/14 đạt",
+Tự kiểm bằng cách so lời chào gateway trả về với ConfigMap hiện tại, so tệp trong Pod với khoá của ConfigMap (chờ tới khoảng 90 giây nếu bạn vừa sửa ConfigMap), và giải mã Secret để so với đáp án của bạn.`,
       projectDelta: "Mảnh project **config** hoàn thành: shop có ConfigMap `shop-config`, `gateway-files` và Secret `db-cred`; ba manifest trong `~/shop/` đọc cấu hình từ đó. Buổi sau gắn probe vào Actuator và cho Pod dừng tử tế.",
     },
     review: [
@@ -887,8 +860,6 @@ Image shop đã có \`server.shutdown=graceful\` và \`timeout-per-shutdown-phas
       { label: "Spring Boot: Kubernetes Probes (Actuator)", href: "https://docs.spring.io/spring-boot/reference/actuator/endpoints.html#actuator.endpoints.kubernetes-probes" },
       { label: "Spring Boot: Graceful Shutdown", href: "https://docs.spring.io/spring-boot/reference/web/graceful-shutdown.html" },
     ],
-    stateIn: `Đầu ra s12: ba Deployment \`gateway\` (1), \`catalog\` (2), \`order\` (1) trong \`shop\`, cấu hình từ \`shop-config\`, \`gateway-files\` và \`db-cred\`, chưa có probe; manifest ở \`~/shop/\`. \`./labs/lab begin cka s13\` kiểm đầu vào bằng verify của s12. Init container dùng \`busybox:1.37\`, kéo từ Docker Hub: node cần Internet.`,
-    stateOut: "Ba Deployment có startupProbe/livenessProbe (/actuator/health/liveness), readinessProbe (/actuator/health/readiness), preStop sleep 10 và terminationGracePeriodSeconds 45; gateway có init container wait-catalog; EndpointSlice chỉ chứa địa chỉ Pod Ready; ~/drills/s13/answers.env.",
     tasks: [
       { id: "t1", text: "Tra trường trước khi viết: `k explain pod.spec.containers.livenessProbe`, rồi `k explain pod.spec.containers.livenessProbe.periodSeconds` và `k explain pod.spec.terminationGracePeriodSeconds`. Ghi `PROBE_PERIOD_DEFAULT=<số giây>` (periodSeconds mặc định) vào `~/drills/s13/answers.env`. `k explain deploy.spec.template.spec.containers.lifecycle --recursive | less` để thấy preStop có những dạng nào." },
       { id: "t2", text: "Thí nghiệm readiness trên Deployment nháp: `k -n shop create deploy probe-lab --image=shop/catalog:1.0 --port=8080 $do > ~/drills/s13/probe-lab.yaml`, thêm **chỉ** `readinessProbe` httpGet path `/actuator/health/khong-co` cổng 8080; apply, `k -n shop expose deploy probe-lab --port=8080`. Sau một phút: READY, RESTARTS, `k -n shop get endpointslices -l kubernetes.io/service-name=probe-lab -o yaml` (xem `conditions.ready`), Events của Pod. Ghi `READINESS_RESTARTS=<số lần restart>`." },
@@ -896,7 +867,7 @@ Image shop đã có \`server.shutdown=graceful\` và \`timeout-per-shutdown-phas
       { id: "t4", text: "Gắn probe cho ba service: trong `~/shop/catalog.yaml`, `order.yaml`, `gateway.yaml` thêm `startupProbe` và `livenessProbe` → `/actuator/health/liveness`, `readinessProbe` → `/actuator/health/readiness`, cổng 8080. Chọn số sao cho JVM có tới 150 giây để khởi động (startupProbe) và liveness không giết một JVM chỉ đang chậm (dán khối YAML với `:set paste`). Apply catalog, order trước." },
       { id: "t5", text: "Dừng tử tế: cũng trong ba tệp, thêm `lifecycle.preStop` ngủ 10 giây và `terminationGracePeriodSeconds` đủ cho preStop + 20 giây shutdown của Spring (đọc `timeout-per-shutdown-phase` trong `labs/cka/app/*/src/main/resources/application.yml` hoặc trong README của app). Xoá một Pod catalog trong khi `k -n shop logs -f` nó ở cửa sổ khác: ghi lại thời điểm `Commencing graceful shutdown` so với lúc bạn gõ `delete`." },
       { id: "t6", text: "Init container: thêm vào `~/shop/gateway.yaml` một init container tên `wait-catalog` (image `busybox:1.37`) lặp `wget` tới `http://catalog:8080/actuator/health/readiness` cho tới khi được. Apply, xem `k -n shop get pod -l app=gateway -w` (cột STATUS `Init:0/1` → `PodInitializing` → `Running`) và `k -n shop logs <pod> -c wait-catalog`." },
-      { id: "t7", text: "Kiểm: `k -n shop get pod` — ba Deployment đủ replica Ready, `k -n shop get endpointslices` mọi địa chỉ `ready`. Trên Mac: `./labs/lab verify cka s13` phải đạt 14/14 (verify so cả ba tệp trong `~/shop/` với Deployment đang chạy)." },
+      { id: "t7", text: "Tự kiểm: `k -n shop get pod` — ba Deployment đủ replica Ready; `k -n shop get endpointslices` — mọi địa chỉ `ready`; `k apply --dry-run=server -f ~/shop/` và `k diff -f ~/shop/` không đổi gì (ba tệp khớp Deployment đang chạy: probe, preStop, `terminationGracePeriodSeconds`); `k -n shop get pod probe-lab` báo không còn." },
     ],
     hints: [
       "`k explain` nhận đường dẫn của resource đã có: `pod.spec.containers.readinessProbe.httpGet`. Với Deployment thì đi qua `deploy.spec.template.spec.…`. `--recursive` in cả cây trường mà không có mô tả.",
@@ -1008,7 +979,7 @@ k apply -f ~/shop/catalog.yaml -f ~/shop/order.yaml
 k -n shop rollout status deploy/catalog; k -n shop rollout status deploy/order
 \`\`\`
 
-Image shop có \`sleep\` (Ubuntu), nên \`exec\` dùng được. Kubernetes 1.36 nhận cả dạng \`preStop: {sleep: {seconds: 10}}\` (đã thử bằng \`--dry-run=server\` trên lab), không cần binary nào trong image; verify chấp nhận cả hai. Grace 45 = preStop 10 + Spring 20 + dư 15.
+Image shop có \`sleep\` (Ubuntu), nên \`exec\` dùng được. Kubernetes 1.36 nhận cả dạng \`preStop: {sleep: {seconds: 10}}\` (đã thử bằng \`--dry-run=server\` trên lab), không cần binary nào trong image; cả hai dạng đều dùng được. Grace 45 = preStop 10 + Spring 20 + dư 15.
 
 Xoá một Pod catalog và xem log (dòng thật trên lab):
 
@@ -1049,9 +1020,7 @@ READY \`0/1\` sau \`Running\` là lúc startupProbe/readinessProbe chưa đạt:
 
 \`\`\`bash
 k -n shop get endpointslices -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]} {.conditions.ready}{"\\n"}{end}'
-\`\`\`
-
-Lời giải tự động: \`labs/cka/sessions/s13/apply.sh\` (manifest đầy đủ trong \`labs/cka/sessions/s13/files/\`).`,
+\`\`\``,
     exam: {
       patterns: [
         "\"Thêm liveness probe kiểu httpGet/exec/tcpSocket vào Pod/Deployment X, kiểm mỗi N giây\" — viết trong YAML rồi `apply`; Pod không sửa probe tại chỗ được: `replace --force`.",
@@ -1081,14 +1050,9 @@ Lời giải tự động: \`labs/cka/sessions/s13/apply.sh\` (manifest đầy �
       "Ngại sửa nhiều Deployment một lúc: sửa tệp rồi `k apply -f ~/shop/` một lần; đừng `kubectl edit` mà quên tệp.",
     ],
     outcome: {
-      md: `Ba service của shop có probe trỏ vào Actuator, dừng tử tế khi bị xoá, và gateway chỉ khởi động khi catalog đã sẵn sàng. Từ buổi này \`Ready\` mới là "app đã nhận request". Trên Mac:
+      md: `Ba service của shop có probe trỏ vào Actuator, dừng tử tế khi bị xoá, và gateway chỉ khởi động khi catalog đã sẵn sàng. Từ buổi này \`Ready\` mới là "app đã nhận request". Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s13
-\`\`\`
-
-Verify đọc probe, preStop và grace period của ba Deployment (cổng có tên cũng được), so với \`~/shop/*.yaml\` qua \`apply --dry-run=server\`, đếm địa chỉ ready trong EndpointSlice, và kiểm \`probe-lab\` đã xoá.`,
-      verifyOutput: "lab: kiểm s13\n  (chờ apiserver và ba Deployment nếu Pod đang khởi động: thường vài phút, tối đa ~15 phút, lâu hơn nếu apiserver nhận kết nối mà không trả lời)\n  ✓ gateway: startup/liveness → /actuator/health/liveness:8080, readiness → /actuator/health/readiness:8080; 1/1/1 Available, EndpointSlice 1/1 địa chỉ ready\n  ✓ catalog: startup/liveness → /actuator/health/liveness:8080, readiness → /actuator/health/readiness:8080; 2/2/2 Available, EndpointSlice 2/2 địa chỉ ready\n  ✓ order: startup/liveness → /actuator/health/liveness:8080, readiness → /actuator/health/readiness:8080; 1/1/1 Available, EndpointSlice 1/1 địa chỉ ready\n  ✓ gateway: preStop có, terminationGracePeriodSeconds khai rõ và ≥ preStop + 20 giây\n  ✓ catalog: preStop có, terminationGracePeriodSeconds khai rõ và ≥ preStop + 20 giây\n  ✓ order: preStop có, terminationGracePeriodSeconds khai rõ và ≥ preStop + 20 giây\n  ✓ gateway: initContainer wait-catalog\n  ✓ ~/shop/gateway.yaml (apply --dry-run=server): probe, preStop, grace khớp Deployment đang chạy\n  ✓ ~/shop/catalog.yaml (apply --dry-run=server): probe, preStop, grace khớp Deployment đang chạy\n  ✓ ~/shop/order.yaml (apply --dry-run=server): probe, preStop, grace khớp Deployment đang chạy\n  ✓ answers.env: READINESS_RESTARTS=0 (readiness sai không restart); probe-lab đã xoá\n  ✓ answers.env: LIVENESS_RESTARTS_GE1=yes (liveness sai thì kubelet restart container)\n  ✓ answers.env: LIVENESS_EXIT_CODE=143 (lastState.terminated của container bị liveness giết: SIGTERM)\n  ✓ answers.env: PROBE_PERIOD_DEFAULT=10 (k explain …livenessProbe.periodSeconds)\n  → 14/14 đạt",
+Tự kiểm bằng cách đọc probe, preStop và grace period của ba Deployment (cổng có tên cũng được), so với \`~/shop/*.yaml\` qua \`apply --dry-run=server\`, đếm địa chỉ ready trong EndpointSlice, và kiểm \`probe-lab\` đã xoá.`,
       projectDelta: "Mảnh project **probes** hoàn thành: ba Deployment có startup/liveness/readiness probe nối với nhóm health của Actuator, preStop + grace period khớp graceful shutdown của Spring, gateway có init container chờ catalog. Buổi sau dựa vào đó để rollout gateway lên 2.0 mà không rớt request.",
     },
     review: [
@@ -1157,8 +1121,6 @@ Mặc định là \`25%\` / \`25%\` (làm tròn: surge lên, unavailable xuống
       { label: "kubernetes.io: Deployments — Updating, Rolling Back, Strategy", href: "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/" },
       { label: "kubernetes.io: kubectl rollout", href: "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/" },
     ],
-    stateIn: `Đầu ra s13: ba Deployment bản 1.0 có ba probe, preStop và grace period; gateway 1 replica. Image \`shop/gateway:2.0\` đã nạp sẵn trên các node từ s09 (\`./labs/lab images cka\` nếu thiếu). \`./labs/lab begin cka s14\` kiểm đầu vào bằng verify của s13.`,
-    stateOut: "gateway 2 replica chạy shop/gateway:2.0, RollingUpdate maxUnavailable 0 / maxSurge 1; lịch sử revision có change-cause, có revision image hỏng đã rollback; ~/drills/s14/curl.log toàn 200; ~/shop/gateway.yaml khớp.",
     tasks: [
       { id: "t1", text: "Trong `~/shop/gateway.yaml`: `replicas: 2` và `strategy` RollingUpdate với `maxUnavailable: 0`, `maxSurge: 1` (vẫn image 1.0). Apply, `k -n shop rollout status deploy/gateway`. Ghi change-cause cho revision hiện tại: `k -n shop annotate deploy/gateway kubernetes.io/change-cause=\"2 replica, maxUnavailable 0\"`." },
       { id: "t2", text: "Vòng curl: ở một cửa sổ tmux trên cka-cp, lấy ClusterIP của Service gateway, `mkdir -p ~/drills/s14 && : > ~/drills/s14/curl.log` (tệp chỉ ghi nối: lần thử trước còn dòng `000` thì xoá đi), rồi chạy một vòng `curl -s -o /dev/null -m 5 -w '%{http_code} %{exitcode}\\n' http://<ClusterIP>:8080/api/info >> ~/drills/s14/curl.log; sleep 0.2` không dừng (mỗi dòng: mã HTTP và mã thoát của curl). Để nó chạy suốt bước 3." },
@@ -1166,7 +1128,7 @@ Mặc định là \`25%\` / \`25%\` (làm tròn: surge lên, unavailable xuống
       { id: "t4", text: "Bản hỏng: `set image` lên `shop/gateway:2.1` (tag không có), annotate `thử 2.1`. `rollout status --timeout=30s` báo gì? `k -n shop get pod -l app=gateway`: Pod cũ có bị xoá không, vì sao? `k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/info` vẫn trả version nào?" },
       { id: "t5", text: "`k -n shop rollout history deploy/gateway`, rồi `… --revision=<n>` để xem template của từng revision. Ghi `BROKEN_REVISION=<revision của image 2.1>` vào `~/drills/s14/answers.env`. Rollback về **revision của 1.0 mới nhất** bằng `rollout undo --to-revision=<n>`, annotate change-cause; xem lại history: số revision đó đi đâu?" },
       { id: "t6", text: "Roll lại lên 2.0 (`set image`, change-cause `lên lại 2.0`), chờ rollout xong. Sửa `~/shop/gateway.yaml` cho khớp (image 2.0) và `k apply -f ~/shop/gateway.yaml` — không được tạo thêm revision nào (`rollout history` không đổi). Thử `k -n shop rollout restart deploy/catalog` và xem nó có tạo revision mới cho catalog không." },
-      { id: "t7", text: "Trên Mac: `./labs/lab verify cka s14` phải đạt 7/7." },
+      { id: "t7", text: "Tự kiểm: `k -n shop get deploy gateway -o jsonpath='{.spec.strategy.rollingUpdate} {.spec.template.spec.containers[0].image}'` ra `maxUnavailable 0, maxSurge 1` và `shop/gateway:2.0`; `k -n shop rollout history deploy/gateway` có change-cause cho từng revision; `k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/info` trả `\"version\":\"2.0\"`; `sort ~/drills/s14/curl.log | uniq -c` chỉ có `200 0`." },
     ],
     hints: [
       "`set image deploy/gateway gateway=…`: phần trước `=` là **tên container** (xem `k -n shop get deploy gateway -o jsonpath='{.spec.template.spec.containers[*].name}'`), không phải tên Deployment.",
@@ -1268,9 +1230,7 @@ k -n shop get rs -l app=gateway
 
 Revision 4 (1.0) thành 7 lúc undo; revision 5 (2.0 đầu tiên) thành 8 lúc lên lại 2.0, vì template giống hệt nên Deployment dùng lại đúng ReplicaSet \`gateway-84cf744666\`. Change-cause của revision là annotation lúc nó *trở thành* hiện hành, nên "lên 2.0" ban đầu bị ghi đè. \`k apply\` sau cùng không tạo revision: template trong tệp trùng template đang chạy.
 
-\`k -n shop rollout restart deploy/catalog\` thêm annotation \`kubectl.kubernetes.io/restartedAt\` vào template: catalog có thêm một revision, Pod được thay theo đúng nhịp rolling update.
-
-Lời giải tự động: \`labs/cka/sessions/s14/apply.sh\` (manifest cuối trong \`labs/cka/sessions/s14/files/gateway.yaml\`).`,
+\`k -n shop rollout restart deploy/catalog\` thêm annotation \`kubectl.kubernetes.io/restartedAt\` vào template: catalog có thêm một revision, Pod được thay theo đúng nhịp rolling update.`,
     exam: {
       patterns: [
         "\"Cập nhật image của Deployment X lên Y, ghi lại change-cause, rồi rollback về bản trước\" — `set image`, `annotate kubernetes.io/change-cause=…`, `rollout undo` (hoặc `--to-revision`).",
@@ -1283,7 +1243,7 @@ Lời giải tự động: \`labs/cka/sessions/s14/apply.sh\` (manifest cuối t
         {
           text: "Trong 3 phút: Deployment `order` lên `shop/order:2.0` với change-cause `order 2.0`, xác nhận rollout xong, rồi quay về bản trước bằng một lệnh và chứng minh image là `1.0`.",
           timeLimitMin: 3,
-          solution: "```bash\nk -n shop set image deploy/order order=shop/order:2.0\nk -n shop annotate deploy/order kubernetes.io/change-cause='order 2.0'\nk -n shop rollout status deploy/order\nk -n shop rollout undo deploy/order\nk -n shop rollout status deploy/order\nk -n shop get deploy order -o jsonpath='{.spec.template.spec.containers[0].image}{\"\\n\"}'   # shop/order:1.0\n```\nVerify của s16 so `order` với `shop/order:1.0`: đừng để nó ở 2.0.",
+          solution: "```bash\nk -n shop set image deploy/order order=shop/order:2.0\nk -n shop annotate deploy/order kubernetes.io/change-cause='order 2.0'\nk -n shop rollout status deploy/order\nk -n shop rollout undo deploy/order\nk -n shop rollout status deploy/order\nk -n shop get deploy order -o jsonpath='{.spec.template.spec.containers[0].image}{\"\\n\"}'   # shop/order:1.0\n```\nBuổi s16 coi `order` ở `shop/order:1.0` là trạng thái đúng: đừng để nó ở 2.0.",
         },
         {
           text: "Trong 2 phút: tạm dừng rollout của gateway, đổi hai thứ (image và một biến môi trường) rồi tiếp tục để chỉ tạo **một** revision. Đưa mọi thứ về như cũ sau đó.",
@@ -1300,14 +1260,9 @@ Lời giải tự động: \`labs/cka/sessions/s14/apply.sh\` (manifest cuối t
       "Sau mọi lệnh mệnh lệnh (`set image`, `undo`), đồng bộ lại tệp YAML: nguồn sự thật phải là một.",
     ],
     outcome: {
-      md: `gateway chạy 2.0 trên hai replica, lên phiên bản không rớt request nào trong vòng đo của bạn; bạn đã thấy một bản hỏng kẹt lại mà shop vẫn phục vụ, và quay lui về đúng revision. Trên Mac:
+      md: `gateway chạy 2.0 trên hai replica, lên phiên bản không rớt request nào trong vòng đo của bạn; bạn đã thấy một bản hỏng kẹt lại mà shop vẫn phục vụ, và quay lui về đúng revision. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s14
-\`\`\`
-
-Verify đọc chiến lược, image và lịch sử ReplicaSet của gateway, gọi \`/api/info\` qua proxy của apiserver, và đếm mã HTTP trong \`curl.log\` của bạn.`,
-      verifyOutput: "lab: kiểm s14\n  (chờ apiserver và Deployment gateway nếu Pod đang khởi động: tối đa ~6 phút, lâu hơn nếu apiserver nhận kết nối mà không trả lời)\n  ✓ gateway: image shop/gateway:2.0, 2/2/2 cập nhật và Available\n  ✓ gateway: strategy RollingUpdate, maxUnavailable 0, maxSurge 1\n  ✓ gateway /api/info trả version 2.0 (qua apiserver proxy)\n  ✓ lịch sử: ≥ 3 revision, có revision image hỏng cũ hơn revision hiện hành, revision hiện hành có change-cause\n  ✓ ~/drills/s14/curl.log: ≥ 30 dòng, mọi dòng mã 200 (dạng '<mã HTTP> <mã thoát curl>', curl -m 5)\n  ✓ ~/shop/gateway.yaml (apply --dry-run=server): image 2.0, replicas 2, maxUnavailable 0, maxSurge 1\n  ✓ answers.env: BROKEN_REVISION là revision của ReplicaSet image hỏng (đọc từ rollout history)\n  → 7/7 đạt",
+Tự kiểm bằng cách đọc chiến lược, image và lịch sử ReplicaSet của gateway, gọi \`/api/info\` qua proxy của apiserver, và đếm mã HTTP trong \`curl.log\` của bạn.`,
       projectDelta: "gateway lên 2.0 bằng rolling update không downtime (2 replica, maxUnavailable 0, maxSurge 1), có lịch sử revision với change-cause và một lần rollback thật. Buổi sau thêm các workload chạy nền: DaemonSet, Job, CronJob.",
     },
     review: [
@@ -1359,7 +1314,7 @@ Verify đọc chiến lược, image và lịch sử ReplicaSet của gateway, g
 
 **Job: restartPolicy, completions, backoffLimit.** Pod của Job phải có \`restartPolicy\` \`OnFailure\` (kubelet chạy lại container trong cùng Pod) hoặc \`Never\` (Job controller tạo Pod mới, Pod lỗi ở lại để bạn đọc log). \`backoffLimit\` (mặc định 6) là số lần thử lại trước khi Job bỏ cuộc với condition \`Failed\`, lý do \`BackoffLimitExceeded\`. Trên lab, \`seed-bad\` (\`backoffLimit: 1\`) dừng với \`BackoffLimitExceeded\` chỉ vài giây sau khi tạo. Buổi này dùng \`OnFailure\` cho \`seed\` và \`order-report\` để không để lại Pod Failed (s16 chấm "không Pod lỗi nào trong shop").
 
-**Dữ liệu H2 mất khi order khởi động lại.** \`seed\` tạo 3 đơn hàng trong H2 của Pod order; Pod order bị tạo lại là mất. Vì thế verify chấm Job \`succeeded=3\`, không đếm đơn hàng. PostgreSQL đến ở s24.`,
+**Dữ liệu H2 mất khi order khởi động lại.** \`seed\` tạo 3 đơn hàng trong H2 của Pod order; Pod order bị tạo lại là mất. Vì thế bước tự kiểm dựa vào Job \`succeeded=3\`, không đếm đơn hàng. PostgreSQL đến ở s24.`,
     refs: [
       { label: "Bài lộ trình CKA: DaemonSets — vì sao chạy được trên mọi node", href: "#/roadmap/cka/cka-w4-7" },
       { label: "Bài lộ trình CKAD: Jobs — completions, parallelism, backoffLimit, activeDeadlineSeconds", href: "#/roadmap/ckad/w3-6" },
@@ -1371,16 +1326,14 @@ Verify đọc chiến lược, image và lịch sử ReplicaSet của gateway, g
       { label: "kubernetes.io: Jobs", href: "https://kubernetes.io/docs/concepts/workloads/controllers/job/" },
       { label: "kubernetes.io: CronJob", href: "https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/" },
     ],
-    stateIn: `Đầu ra s14: gateway 2.0 (2 replica), catalog (2), order (1), có probe; manifest ở \`~/shop/\`. Buổi này kéo \`busybox:1.37\` từ Docker Hub (node nào đã chạy init container của gateway ở s13 thì đã có sẵn; cka-cp kéo lần đầu). \`./labs/lab begin cka s15\` kiểm đầu vào bằng verify của s14.`,
-    stateOut: "DaemonSet log-agent có một Pod Ready trên mỗi node (cả cka-cp); Job seed Complete 3/3; CronJob order-report (*/5, giữ 2/1 Job) đã có lastSuccessfulTime; Job order-report-manual Complete; manifest ở ~/shop/{log-agent,seed,order-report}.yaml; ~/drills/s15/answers.env.",
     tasks: [
       { id: "t1", text: "DaemonSet không có lệnh `create`: sinh khung bằng `k -n shop create deploy log-agent --image=busybox:1.37 $do > ~/shop/log-agent.yaml`, đổi `kind: DaemonSet`, xoá `replicas`, `strategy`, `status`. Container `agent` chạy vòng `while true; do echo \"$(date -Iseconds) $NODE_NAME $(ls /var/log/pods | wc -l) thư mục log Pod\"; sleep 60; done`, `NODE_NAME` lấy từ `fieldRef: spec.nodeName`, mount `hostPath /var/log` vào `/var/log` với `readOnly: true`. Apply: `k -n shop get ds,pod -l app=log-agent -o wide` — bao nhiêu Pod, trên node nào?" },
       { id: "t2", text: "Thêm toleration cho taint `node-role.kubernetes.io/control-plane` (`k describe node cka-cp | grep Taints` để thấy nó) rồi apply lại; DESIRED/READY phải là 3. `k -n shop logs -l app=log-agent --prefix`." },
       { id: "t3", text: "Job: sinh khung bằng `k -n shop create job seed --image=busybox:1.37 $do -- sh -c true > ~/shop/seed.yaml`, rồi trong vim đặt lệnh vào một khối `|` của YAML: `wget -qO- --header 'Content-Type: application/json' --post-data '{\"productId\":1,\"qty\":2}' http://gateway:8080/api/orders` (đừng gõ cả lệnh này trong `sh -c '…'` hay `\"…\"` trên dòng lệnh: nháy của JSON sẽ đụng nháy của shell, body mất dấu `\"`, không còn là JSON), thêm `completions: 3`, `backoffLimit: 2`, `restartPolicy: OnFailure`. Apply, `k -n shop get job seed -w`, `k -n shop logs job/seed`, rồi `k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/orders`." },
       { id: "t4", text: "CronJob: `k -n shop create cronjob order-report --image=busybox:1.37 --schedule='*/5 * * * *' $do -- sh -c '…'` > `~/shop/order-report.yaml` (lệnh gọi `GET /api/orders`, in kèm thời điểm, `set -e` để wget lỗi thì Job lỗi), thêm `concurrencyPolicy: Forbid`, `successfulJobsHistoryLimit: 2`, `failedJobsHistoryLimit: 1`, `restartPolicy: OnFailure`. Apply." },
-      { id: "t5", text: "Không chờ lịch: `k -n shop create job order-report-manual --from=cronjob/order-report`, chờ Complete, đọc log. `k -n shop get job order-report-manual -o yaml | grep -A6 ownerReferences` — Job này thuộc về ai? `k -n shop get cronjob order-report` — LAST SCHEDULE và `.status.lastSuccessfulTime`. Lưu bằng chứng: `k -n shop get job order-report-manual -o yaml > ~/drills/s15/order-report-manual.yaml` (CronJob dọn Job này theo `successfulJobsHistoryLimit`: verify chấm tệp, không chấm Job còn sống)." },
+      { id: "t5", text: "Không chờ lịch: `k -n shop create job order-report-manual --from=cronjob/order-report`, chờ Complete, đọc log. `k -n shop get job order-report-manual -o yaml | grep -A6 ownerReferences` — Job này thuộc về ai? `k -n shop get cronjob order-report` — LAST SCHEDULE và `.status.lastSuccessfulTime`. Lưu bằng chứng: `k -n shop get job order-report-manual -o yaml > ~/drills/s15/order-report-manual.yaml` (CronJob dọn Job này theo `successfulJobsHistoryLimit`: bằng chứng là tệp YAML, vì Job có thể đã bị dọn)." },
       { id: "t6", text: "Tình huống hỏng: Job `seed-bad` gọi sai đường dẫn (`http://gateway:8080/api/order`), `backoffLimit: 1`, `restartPolicy: Never` (mặc định của `create job`). Theo dõi Pod và Job; `k -n shop describe job seed-bad` — condition và lý do? Ghi `BROKEN_JOB_REASON=<lý do>` vào `~/drills/s15/answers.env`, đọc log Pod lỗi, rồi xoá Job." },
-      { id: "t7", text: "Trên Mac: `./labs/lab verify cka s15` phải đạt 7/7." },
+      { id: "t7", text: "Tự kiểm: `k -n shop get ds log-agent` có DESIRED = READY = 3 (mỗi node một Pod); `k -n shop get job seed -o jsonpath='{.spec.completions} {.spec.backoffLimit} {.status.succeeded}'` ra `3 2 3`; `k -n shop get cronjob order-report -o jsonpath='{.spec.schedule} {.spec.successfulJobsHistoryLimit} {.spec.failedJobsHistoryLimit}'` ra `*/5 * * * * 2 1`; `grep -A6 ownerReferences ~/drills/s15/order-report-manual.yaml` thấy `kind: CronJob`; `k -n shop get job seed-bad` báo không còn." },
     ],
     hints: [
       "DaemonSet DESIRED 2 trên cluster 3 node: Pod không xếp được lên cka-cp vì taint. Toleration `operator: Exists` + `effect: NoSchedule` với đúng `key`.",
@@ -1562,7 +1515,7 @@ k -n shop get events --field-selector involvedObject.kind=CronJob
 # Warning   UnexpectedJob   cronjob/order-report   Saw a job that the controller did not create or forgot: order-report-manual
 \`\`\`
 
-Job chạy tay **thuộc về** CronJob (\`ownerReferences\` với \`controller: true\`): xoá CronJob là xoá cả nó. Nó cập nhật \`lastSuccessfulTime\` nhưng không đụng \`LAST SCHEDULE\` (chỉ lần chạy theo lịch mới ghi); Event \`UnexpectedJob\` là CronJob controller nhận ra một Job nó không tự tạo. Và vì nó thuộc về CronJob, nó cũng bị **dọn theo** \`successfulJobsHistoryLimit\`. Đo trên lab: \`order-report-manual\` tạo lúc 21:13; lần chạy theo lịch 21:15 thành công, lần 21:20 (ngay sau khi VM khởi động lại, gateway chưa lên) thất bại nên không tính; lần 21:25 thành công là Job thành công thứ ba, và CronJob xoá Job cũ nhất — chính \`order-report-manual\`. Vì vậy verify chấm tệp YAML bạn lưu, không chấm Job còn sống.
+Job chạy tay **thuộc về** CronJob (\`ownerReferences\` với \`controller: true\`): xoá CronJob là xoá cả nó. Nó cập nhật \`lastSuccessfulTime\` nhưng không đụng \`LAST SCHEDULE\` (chỉ lần chạy theo lịch mới ghi); Event \`UnexpectedJob\` là CronJob controller nhận ra một Job nó không tự tạo. Và vì nó thuộc về CronJob, nó cũng bị **dọn theo** \`successfulJobsHistoryLimit\`. Đo trên lab: \`order-report-manual\` tạo lúc 21:13; lần chạy theo lịch 21:15 thành công, lần 21:20 (ngay sau khi VM khởi động lại, gateway chưa lên) thất bại nên không tính; lần 21:25 thành công là Job thành công thứ ba, và CronJob xoá Job cũ nhất — chính \`order-report-manual\`. Vì vậy bạn lưu bằng chứng ra tệp YAML thay vì trông chờ Job còn sống.
 
 **6. Tình huống hỏng: chạm backoffLimit**
 
@@ -1580,9 +1533,7 @@ echo BROKEN_JOB_REASON=BackoffLimitExceeded > ~/drills/s15/answers.env
 k -n shop delete job seed-bad
 \`\`\`
 
-Đường dẫn \`/api/order\` không có trên gateway, \`wget\` thoát khác 0. Trên lab Job dừng với \`BackoffLimitExceeded\` chỉ vài giây sau khi tạo. Với \`restartPolicy: Never\` (mặc định của \`create job\`) Pod lỗi ở lại để đọc log cho tới khi bạn xoá Job.
-
-Lời giải tự động: \`labs/cka/sessions/s15/apply.sh\` (manifest trong \`labs/cka/sessions/s15/files/\`).`,
+Đường dẫn \`/api/order\` không có trên gateway, \`wget\` thoát khác 0. Trên lab Job dừng với \`BackoffLimitExceeded\` chỉ vài giây sau khi tạo. Với \`restartPolicy: Never\` (mặc định của \`create job\`) Pod lỗi ở lại để đọc log cho tới khi bạn xoá Job.`,
     exam: {
       patterns: [
         "\"Tạo DaemonSet chạy trên mọi node, kể cả control plane\" — khung từ `create deploy $do`, đổi kind, thêm toleration.",
@@ -1611,14 +1562,9 @@ Lời giải tự động: \`labs/cka/sessions/s15/apply.sh\` (manifest trong \`
       "Đề yêu cầu múi giờ thì thêm `spec.timeZone` (vd. `Asia/Ho_Chi_Minh`); không khai thì cột TIMEZONE của `k get cronjob` là `<none>`. Giờ trong log của busybox là UTC.",
     ],
     outcome: {
-      md: `shop có thêm ba workload chạy nền: một agent trên mọi node, một Job nạp đơn hàng mẫu, một CronJob báo cáo. Trên Mac:
+      md: `shop có thêm ba workload chạy nền: một agent trên mọi node, một Job nạp đơn hàng mẫu, một CronJob báo cáo. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s15
-\`\`\`
-
-Verify đếm Pod log-agent trên từng node, đọc completions/backoffLimit/succeeded của Job seed, lịch và giới hạn lịch sử của CronJob, ownerReference của Job chạy tay, và kiểm \`seed-bad\` đã xoá.`,
-      verifyOutput: "lab: kiểm s15\n  (chờ apiserver và DaemonSet log-agent nếu Pod đang khởi động: tối đa ~6 phút, lâu hơn nếu apiserver nhận kết nối mà không trả lời)\n  ✓ DaemonSet log-agent: desired = ready = 3, một Pod Ready trên mỗi node (cka-cp cka-w1 cka-w2)\n  ✓ log-agent: image busybox ghim tag (không latest), hostPath /var/log mount chỉ đọc\n  ✓ Job seed: completions 3, backoffLimit 2, succeeded 3, lệnh POST /api/orders qua gateway\n  ✓ CronJob order-report: */5 * * * *, giữ 2/1 Job, concurrencyPolicy Forbid, GET /api/orders qua gateway, đã có lastSuccessfulTime\n  ✓ ~/drills/s15/order-report-manual.yaml: Job tạo từ CronJob order-report (ownerReference, instantiate=manual), Complete\n  ✓ ~/shop/log-agent.yaml, seed.yaml, order-report.yaml qua apply --dry-run=server, khớp cluster\n  ✓ answers.env: BROKEN_JOB_REASON=BackoffLimitExceeded; Job seed-bad đã xoá\n  → 7/7 đạt",
+Tự kiểm bằng cách đếm Pod log-agent trên từng node, đọc completions/backoffLimit/succeeded của Job seed, lịch và giới hạn lịch sử của CronJob, ownerReference của Job chạy tay, và kiểm \`seed-bad\` đã xoá.`,
       projectDelta: "shop có DaemonSet log-agent, Job seed và CronJob order-report. Buổi sau là buổi sự cố của chặng 2: một số Pod của shop không chạy.",
     },
     review: [
@@ -1669,7 +1615,7 @@ Tab thành \`>---\`, khoảng trắng cuối dòng thành \`~\`, NBSP thành \`+
 
 **2. Ngoài vim.** \`cat -A tệp\` in tab là \`^I\`, cuối dòng là \`$\`, byte ngoài ASCII dạng \`M-…\` (NBSP, hai byte \`c2 a0\` trong UTF-8, hiện là \`M-BM- \`). \`grep -nP '\\xa0|\\t' tệp\` chỉ ra dòng. Với một biến môi trường trong container: \`printenv JAVA_OPTS | od -An -tx1\` in từng byte — NBSP trong UTF-8 là hai byte \`c2 a0\`.
 
-**Bài tập nền (5 phút, trên cka-cp trước khi \`begin\`):** \`printf 'a:\\tb\\nc: d \\ne:\\xc2\\xa0f\\n' > /tmp/ws.yaml\`, mở bằng vim, bật \`list\` như trên và chỉ ra ba ký tự lạ; rồi \`cat -A /tmp/ws.yaml\`.`,
+**Bài tập nền (5 phút, trên cka-cp trước khi vào kịch bản):** \`printf 'a:\\tb\\nc: d \\ne:\\xc2\\xa0f\\n' > /tmp/ws.yaml\`, mở bằng vim, bật \`list\` như trên và chỉ ra ba ký tự lạ; rồi \`cat -A /tmp/ws.yaml\`.`,
     },
     mindset: `**Pod không chạy có bốn chỗ để hỏng, và mỗi chỗ để lại dấu ở một nơi khác.** Trình tự một Pod đi qua: được xếp lên node → kubelet kéo image → kubelet dựng cấu hình container (env, volume, Secret/ConfigMap) → tiến trình chạy → probe. Hỏng ở bước nào, cột STATUS nói bước đó:
 
@@ -1702,15 +1648,14 @@ Tab thành \`>---\`, khoảng trắng cuối dòng thành \`~\`, NBSP thành \`+
       { label: "kubernetes.io: Debug Running Pods (kubectl debug, --copy-to)", href: "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/" },
       { label: "kubernetes.io: Determine the Reason for Pod Failure", href: "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/" },
     ],
-    stateIn: `Đầu ra s15 (gateway 2.0 ×2, catalog ×2, order ×1, có probe; log-agent, Job seed, CronJob order-report). Trên Mac chạy \`./labs/lab begin cka s16\`: lệnh kiểm đầu vào rồi **gây sự cố**: "một đồng nghiệp" sửa vài tệp trong \`~/shop/\` rồi apply, và tạo một Pod báo cáo lẻ \`report-once\` từ \`~/drills/s16/report-once.yaml\`. Ba tệp trong \`~/shop/\` được ghi lại bằng một công cụ YAML: comment và cách viết danh sách có thể đổi, nội dung vẫn là của bạn cộng chỗ bị sửa. Không nói đã làm gì. Bấm giờ 20 phút. Đừng đọc \`labs/cka/breaks/\` trước khi làm xong.`,
-    stateOut: "Ba Deployment về đúng image và số replica cuối s15, cấu hình (envFrom, secretKeyRef, probe, preStop) nguyên vẹn, gateway không có JAVA_OPTS (như cuối s15); ~/shop/*.yaml khớp cluster; Pod report-once Succeeded; không Pod lỗi nào trong shop; ~/drills/s16/answers.env.",
     tasks: [
-      { id: "t1", text: "Trạng thái: `k -n shop get pod -o wide`, `k -n shop get deploy,rs`. Ghi ra giấy từng Pod không Running/Ready: STATUS, RESTARTS, thuộc ReplicaSet nào. Shop còn trả lời không (`k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/info`)? Vì sao?" },
+      { id: "t1", text: "Kịch bản (giả sử): một đồng nghiệp vừa sửa vài tệp trong `~/shop/` rồi apply, và tạo một Pod báo cáo lẻ `report-once` (manifest `~/drills/s16/report-once.yaml`, `restartPolicy: Never`, chạy `wget` tới gateway rồi in kết quả). Ba tệp trong `~/shop/` đã bị ghi lại bằng công cụ YAML (comment mất). Kết quả: rollout của catalog, gateway, order đều kẹt (Pod cũ vẫn phục vụ, Pod mới hỏng, bốn STATUS khác nhau), `report-once` kết thúc `Error`. Bấm giờ 20 phút. Trạng thái: `k -n shop get pod -o wide`, `k -n shop get deploy,rs`. Ghi ra giấy từng Pod không Running/Ready: STATUS, RESTARTS, thuộc ReplicaSet nào. Shop còn trả lời không (`k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/info`)? Vì sao?\n\n**Dựng sự cố (làm trước, đừng đọc kỹ nếu muốn tự tìm):**\n```bash\npython3 - <<'PY'\nimport os, yaml\ndef ed(n, fn):\n    p = os.path.expanduser(f'~/shop/{n}.yaml'); d = yaml.safe_load(open(p)); fn(d)\n    open(p, 'w').write(yaml.safe_dump(d, sort_keys=False, allow_unicode=True, width=1000))\nC = lambda d: d['spec']['template']['spec']['containers'][0]\ndef catalog(d): C(d)['image'] = 'shop/catalog:1.1'\ndef order(d):\n    for e in C(d).get('env') or []:\n        r = (e.get('valueFrom') or {}).get('secretKeyRef')\n        if e.get('name') == 'DB_PASSWORD' and r: r['key'] = 'DB_PASS'\ndef gateway(d):\n    c = C(d); c['env'] = [e for e in c.get('env') or [] if e['name'] != 'JAVA_OPTS'] + [{'name': 'JAVA_OPTS', 'value': '-XX:+UseSerialGC\\u00a0-XX:MaxRAMPercentage=60'}]   # \\u00a0 = NBSP, không phải dấu cách\ned('catalog', catalog); ed('order', order); ed('gateway', gateway)\nPY\nkubectl apply -f ~/shop/catalog.yaml -f ~/shop/order.yaml -f ~/shop/gateway.yaml\nmkdir -p ~/drills/s16\ncat > ~/drills/s16/report-once.yaml <<'YAML'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: report-once\n  namespace: shop\n  labels:\n    app: report-once\nspec:\n  restartPolicy: Never\n  containers:\n  - name: report\n    image: busybox:1.37\n    command:\n    - sh\n    - -c\n    - |\n      set -e; o=$(wget -qO- http://gateway:8080/api/oders); echo \"$(date -Iseconds) đơn hàng: $o\"\nYAML\nkubectl replace --force -f ~/drills/s16/report-once.yaml   # /api/oders sai chính tả: Pod kết thúc Error\n```" },
       { id: "t2", text: "Events: `k -n shop get events --sort-by=.metadata.creationTimestamp | tail -30`. Với mỗi Pod hỏng, tìm Event `Warning` của nó và xếp vào một hàng của bảng trong phần Tư duy." },
       { id: "t3", text: "Pod đã chết ít nhất một lần: `k -n shop logs <pod> --previous`. Đọc kỹ thông báo: nó nói về một cờ hay hai cờ? So với giá trị `JAVA_OPTS` trong `k -n shop get deploy gateway -o yaml`. Rồi `cat -A ~/shop/gateway.yaml | grep JAVA` và mở tệp bằng vim với `:set list listchars=nbsp:+,tab:>-,trail:~`. Xác nhận trong container: `k -n shop debug <pod hỏng> --copy-to=gw-debug --container=gateway -- sleep 600` rồi `k -n shop exec gw-debug -c gateway -- sh -c 'printenv JAVA_OPTS | od -An -tx1'`. Ghi `BAD_CHAR=<hai byte hex của ký tự lạ>`; thoát và xoá `gw-debug`." },
       { id: "t4", text: "YAML đang chạy: với mỗi Deployment hỏng, `k -n shop get deploy <tên> -o yaml` so với trạng thái cuối s15 (image, khoá Secret, biến môi trường; các ReplicaSet cũ trong `k -n shop get rs -o wide` giữ template cũ). Đưa cả ba về **đúng cấu hình cuối s15**: sửa **tệp** `~/shop/*.yaml` (gateway cuối s15 không có `JAVA_OPTS`: xoá hẳn biến đó), `k apply -f ~/shop/`, `k -n shop rollout status` từng Deployment." },
       { id: "t5", text: "Pod `report-once`: `k -n shop logs report-once`, `k -n shop get pod report-once -o jsonpath='{.status.containerStatuses[0].state.terminated.exitCode}'` — ghi `REPORT_EXIT_CODE=<mã>`. Thử sửa lệnh bằng `k -n shop edit pod report-once`: đọc lỗi. Sửa `~/drills/s16/report-once.yaml` rồi `k replace --force -f ~/drills/s16/report-once.yaml`; Pod phải `Completed`." },
-      { id: "t6", text: "Dọn: `k -n shop get pod` không còn Pod nào Error/BackOff/ConfigError, không còn Pod lẻ nào ngoài `report-once`. Ghi thời gian bạn đã dùng. Trên Mac: `./labs/lab verify cka s16` phải đạt 8/8 (chạy lại bao nhiêu lần cũng được: verify không chờ rollout đang kẹt)." },
+      { id: "t6", text: "Dọn: `k -n shop get pod` không còn Pod nào Error/BackOff/ConfigError, không còn Pod lẻ nào ngoài `report-once`. Ghi thời gian bạn đã dùng." },
+      { id: "t7", text: "Tự kiểm: `k -n shop get pod` không còn Pod nào Error/BackOff/ConfigError và không còn Pod lẻ nào ngoài `report-once` (`Completed`); `k -n shop get deploy` ba Deployment đủ READY; `k -n shop get deploy gateway -o yaml | grep -c JAVA_OPTS` ra `0`; `k diff -f ~/shop/` rỗng (tệp khớp cluster)." },
     ],
     hints: [
       "Bốn Pod hỏng, bốn STATUS khác nhau: đừng sửa theo thói quen. Mỗi STATUS chỉ thẳng tới một hàng trong bảng của phần Tư duy.",
@@ -1722,7 +1667,7 @@ Tab thành \`>---\`, khoảng trắng cuối dòng thành \`~\`, NBSP thành \`+
     ],
     solution: `Quy trình dưới đây là cách tìm ra lỗi, không chỉ lệnh sửa. Output là của máy soạn bài; tên Pod, IP và thời điểm sẽ khác.
 
-**Bước 1 — Trạng thái** (cka-cp, ngay sau \`begin\`)
+**Bước 1 — Trạng thái** (cka-cp, lúc bắt đầu kịch bản)
 
 \`\`\`bash
 k -n shop get pod -o wide
@@ -1831,7 +1776,7 @@ k -n shop get pod report-once            # Completed
 k -n shop get pod          # không còn ErrImagePull, CrashLoopBackOff, CreateContainerConfigError, Error
 \`\`\`
 
-Rồi \`./labs/lab verify cka s16\`. Lời giải tự động \`labs/cka/sessions/s16/apply.sh\` chạy chính kịch bản gây lỗi rồi áp đúng các cách sửa này.`,
+Rồi làm nhiệm vụ Tự kiểm: ba Deployment khớp trạng thái cuối s15, tệp trong \`~/shop/\` khớp cluster, \`report-once\` \`Completed\`, không còn Pod hỏng.`,
     exam: {
       patterns: [
         "\"Pod X không chạy, tìm nguyên nhân và sửa\" — STATUS → Events → `logs --previous` → `get -o yaml`.",
@@ -1860,14 +1805,9 @@ Rồi \`./labs/lab verify cka s16\`. Lời giải tự động \`labs/cka/sessio
       "Chép lệnh từ web vào YAML: bật `:set list` có `nbsp` trước khi lưu.",
     ],
     outcome: {
-      md: `Shop về đúng trạng thái cuối s15 sau sự cố đầu tiên ở tầng workload, và \`~/shop/\` lại là nguồn sự thật. Trên Mac:
+      md: `Shop về đúng trạng thái cuối s15 sau sự cố đầu tiên ở tầng workload, và \`~/shop/\` lại là nguồn sự thật. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s16
-\`\`\`
-
-Verify so ba Deployment với trạng thái cuối s15 (image, replica, cấu hình), đòi gateway không có \`JAVA_OPTS\`, so tệp trong \`~/shop/\` với cluster, đọc lệnh và trạng thái của \`report-once\`, rồi quét mọi Pod của \`shop\`. Chặng 2 xong: mốc \`st2-done\`.`,
-      verifyOutput: "lab: kiểm s16\n  (chờ apiserver và các Pod đang khởi động, nếu có)\n  ✓ gateway: shop/gateway:2.0, 2/2/2, rollout xong, EndpointSlice 2/2; envFrom, volume, probe, preStop nguyên; ~/shop/gateway.yaml khớp\n  ✓ catalog: shop/catalog:1.0, 2/2/2, rollout xong, EndpointSlice 2/2; secretKeyRef, probe, preStop nguyên; ~/shop/catalog.yaml khớp\n  ✓ order: shop/order:1.0, 1/1/1, rollout xong, EndpointSlice 1/1; secretKeyRef, probe, preStop nguyên; ~/shop/order.yaml khớp\n  ✓ gateway: không có JAVA_OPTS (như cuối s15)\n  ✓ Pod report-once: image busybox:1.37 (như CronJob order-report), gọi /api/orders, Succeeded\n  ✓ namespace shop: không Pod nào Failed, chờ vì lỗi, hay là Pod lẻ ngoài report-once\n  ✓ answers.env: REPORT_EXIT_CODE=1 (mã thoát của report-once trước khi sửa)\n  ✓ answers.env: BAD_CHAR=c2a0 (hai byte của ký tự lạ trong JAVA_OPTS)\n  → 8/8 đạt",
+Tự kiểm bằng cách so ba Deployment với trạng thái cuối s15 (image, replica, cấu hình), đòi gateway không có \`JAVA_OPTS\`, so tệp trong \`~/shop/\` với cluster, đọc lệnh và trạng thái của \`report-once\`, rồi quét mọi Pod của \`shop\`. Chặng 2 xong: mốc \`st2-done\`.`,
       projectDelta: "shop đã qua sự cố đầu tiên ở tầng workload và có quy trình chẩn đoán Pod để dùng lại. Chặng 2 xong (mốc `st2-done`): chặng 3 bắt đầu đặt requests/limits và lập lịch.",
     },
     review: [

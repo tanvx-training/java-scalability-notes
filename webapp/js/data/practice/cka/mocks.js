@@ -5,8 +5,8 @@
 // của từng câu là cách làm của labs/cka/mocks/<id>/files/solve.sh (cùng lệnh; solve.sh chỉ thêm --dry-run | apply
 // để chạy lại được và vòng chờ), mà s52/apply.sh (m1) và s53/apply.sh (m2) chạy và đòi 100/100.
 
-const M1_ALL = "Mọi câu làm trên `cka-cp` (`multipass shell cka-cp`, user ubuntu, `kubectl`/`helm` sẵn), trừ khi câu ghi node khác. Tệp đáp án ghi vào `/opt/m1/` đúng tên câu yêu cầu.";
-const M2_ALL = "Mọi câu làm trên `cka-cp` (`multipass shell cka-cp`, user ubuntu, `kubectl`/`kubeadm` sẵn), trừ khi câu ghi node khác. Tệp đáp án ghi vào `/opt/m2/` đúng tên câu yêu cầu. Cluster dùng chung cho cả 16 câu (đề thật mỗi câu một cluster): sự cố ở một câu có thể làm câu khác chưa làm được — đọc lướt hết đề trước.";
+const M1_ALL = "Mọi câu làm trên `cka-cp` (control plane, user ubuntu, `kubectl`/`helm` sẵn), trừ khi câu ghi node khác. Tệp đáp án ghi vào `/opt/m1/` đúng tên câu yêu cầu. Câu nào cần đồ dựng sẵn thì có khối **Chuẩn bị**: chạy khối đó trước khi bấm giờ câu (đề thật đã dựng sẵn; khối này thay phần đó). Chuẩn bị chung, một lần: `alias k=kubectl`, rồi `sudo mkdir -p /opt/m1 && sudo chown $USER /opt/m1`.";
+const M2_ALL = "Mọi câu làm trên `cka-cp` (control plane, user ubuntu, `kubectl`/`kubeadm` sẵn), trừ khi câu ghi node khác. Tệp đáp án ghi vào `/opt/m2/` đúng tên câu yêu cầu. Câu nào cần đồ dựng sẵn thì có khối **Chuẩn bị**: chạy khối đó trước khi bấm giờ câu (đề thật đã dựng sẵn; khối này thay phần đó). Chuẩn bị chung, một lần: `alias k=kubectl`, `export do='--dry-run=client -o yaml'`, rồi `sudo mkdir -p /opt/m2 && sudo chown $USER /opt/m2`. Cluster dùng chung cho cả 16 câu (đề thật mỗi câu một cluster): sự cố ở một câu có thể làm câu khác chưa làm được — đọc lướt hết đề trước.";
 
 export const mocks = [
   {
@@ -20,6 +20,12 @@ export const mocks = [
         weight: 6,
         context: "cka-cp, namespace m1-q1",
         text: `${M1_ALL}
+
+**Chuẩn bị:** namespace \`m1-q1\` trống.
+
+\`\`\`bash
+k create ns m1-q1
+\`\`\`
 
 Một pipeline CI cần quyền triển khai trong namespace \`m1-q1\`, và chỉ ở đó.
 
@@ -66,6 +72,34 @@ Chấm: SA (1), sáu verb trên deployments (1), get/list pods (1), **không th�
         context: "cka-cp, namespace m1-q2",
         text: `${M1_ALL}
 
+**Chuẩn bị:** Deployment \`web\` (httpd, **chưa** có \`requests.cpu\`) trong \`m1-q2\`. Cluster cần có metrics-server (đã cài ở các buổi trước).
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m1-q2}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web, namespace: m1-q2}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: web}}
+  template:
+    metadata: {labels: {app: web}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: web
+        image: busybox:1.37
+        env: [{name: PAGE, value: "m1-q2 web"}]
+        command: ["sh", "-c", 'mkdir -p /www && echo "$PAGE" > /www/index.html && exec httpd -f -p 8080 -h /www']
+        ports: [{containerPort: 8080}]
+EOF
+k -n m1-q2 rollout status deploy/web
+\`\`\`
+
 Deployment \`web\` trong \`m1-q2\` cần tự co giãn theo CPU.
 
 1. Đặt \`resources.requests.cpu: 20m\` cho container của \`web\`.
@@ -90,6 +124,13 @@ Chấm: HPA trỏ Deployment web (1), min/max 2/4 (1), đúng một metric cpu U
         weight: 5,
         context: "cka-cp, namespace m1-q3",
         text: `${M1_ALL}
+
+**Chuẩn bị:** namespace \`m1-q3\` trống. Cluster cần có một StorageClass mặc định (local-path của các buổi lưu trữ trước).
+
+\`\`\`bash
+k create ns m1-q3
+k get sc          # có đúng một lớp (default)
+\`\`\`
 
 1. Tạo StorageClass \`m1-fast\` dùng cùng provisioner với StorageClass mặc định của cluster, \`reclaimPolicy: Retain\`, \`volumeBindingMode: WaitForFirstConsumer\`. **Không** đặt nó làm lớp mặc định.
 2. Trong \`m1-q3\`, tạo PVC \`cache\` 200Mi, \`ReadWriteOnce\`, dùng \`m1-fast\`.
@@ -140,6 +181,59 @@ Chấm: provisioner + Retain (1), WaitForFirstConsumer và không mặc định 
         context: "cka-cp, namespace m1-q4",
         text: `${M1_ALL}
 
+**Chuẩn bị:** ba Pod trong \`m1-q4\`, cùng ghim \`cka-w2\` (Pod lẻ: node hỏng thì mất hẳn bằng chứng). \`cache-7f3a\` ngốn CPU (limit 150m), \`cpu-burner\` là mồi (limit 40m), \`ingest\` có hai container ghi log INFO/WARN/ERROR. metrics-server phải chạy.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m1-q4}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: cache-7f3a, namespace: m1-q4, labels: {app: cache}}
+spec:
+  terminationGracePeriodSeconds: 0
+  nodeSelector: {kubernetes.io/hostname: cka-w2}
+  containers:
+  - name: warm
+    image: busybox:1.37
+    command: ["sh", "-c", "while :; do :; done"]
+    resources: {requests: {cpu: 20m, memory: 8Mi}, limits: {cpu: 150m, memory: 16Mi}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: cpu-burner, namespace: m1-q4, labels: {app: burner}}
+spec:
+  terminationGracePeriodSeconds: 0
+  nodeSelector: {kubernetes.io/hostname: cka-w2}
+  containers:
+  - name: burn
+    image: busybox:1.37
+    command: ["sh", "-c", "while :; do :; done"]
+    resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {cpu: 40m, memory: 16Mi}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: ingest, namespace: m1-q4, labels: {app: ingest}}
+spec:
+  terminationGracePeriodSeconds: 0
+  nodeSelector: {kubernetes.io/hostname: cka-w2}
+  containers:
+  - name: app
+    image: busybox:1.37
+    env: [{name: T, value: "5c1e9a"}]
+    command: ["sh", "-c", 'echo "INFO app start batch=$T"; echo "ERROR app cache miss batch=$T-a"; echo "INFO app ready"; while :; do sleep 3600; done']
+    resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+  - name: parser
+    image: busybox:1.37
+    env: [{name: T, value: "5c1e9a"}]
+    command: ["sh", "-c", 'for i in 1 2 3; do echo "INFO parser batch=$T-$i rows=\${i}00"; echo "WARN parser batch=$T-$i slow disk"; echo "ERROR parser batch=$T-$i bad record at line \${i}7"; done; echo "INFO parser done"; while :; do sleep 3600; done']
+    resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+EOF
+k -n m1-q4 wait --for=condition=Ready pod --all --timeout=90s
+\`\`\`
+
 1. Pod \`ingest\` trong \`m1-q4\` có hai container. Ghi **mọi dòng log chứa \`ERROR\` của container \`parser\`** (đúng các dòng đó, không thêm gì) vào \`/opt/m1/q4-errors.log\`.
 2. Tìm Pod đang dùng nhiều CPU nhất trong namespace \`m1-q4\`. Ghi **tên Pod** (chỉ tên, một dòng) vào \`/opt/m1/q4-top.txt\`.`,
         solution: `Thời gian mục tiêu: **4 phút**.
@@ -153,7 +247,7 @@ k -n m1-q4 top pod --sort-by=cpu --no-headers | head -n1 | awk '{print $1}' > /o
 cat /opt/m1/q4-errors.log /opt/m1/q4-top.txt
 \`\`\`
 
-Chấm: mỗi tệp 4 điểm, đúng từng dòng; có đủ dòng ERROR mà lẫn dòng khác (\`--all-containers\`, quên \`grep\`) hay ghi \`m1-q4/<pod>\`, cả dòng của \`top\` thay vì chỉ tên: 2.`,
+Chấm: tệp \`q4-errors.log\` đúng từng dòng (4), tệp \`q4-top.txt\` đúng từng dòng (4). Có đủ dòng ERROR mà lẫn dòng khác (\`--all-containers\`, quên \`grep\`) hay ghi \`m1-q4/<pod>\`, cả dòng của \`top\` thay vì chỉ tên: tệp đó chỉ được 2 thay vì 4.`,
       },
       {
         id: "q5",
@@ -161,6 +255,69 @@ Chấm: mỗi tệp 4 điểm, đúng từng dòng; có đủ dòng ERROR mà l�
         weight: 7,
         context: "cka-cp, namespace m1-q5",
         text: `${M1_ALL}
+
+**Chuẩn bị:** \`api\` (nghe 8080, sau Service \`api\`), \`client\` và \`other\` trong \`m1-q5\`.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m1-q5}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api, namespace: m1-q5}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: api}}
+  template:
+    metadata: {labels: {app: api}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: api
+        image: busybox:1.37
+        env: [{name: PAGE, value: "api-3b9d21"}]
+        command: ["sh", "-c", 'mkdir -p /www && echo "$PAGE" > /www/index.html && exec httpd -f -p 8080 -h /www']
+        ports: [{containerPort: 8080}]
+        readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: api, namespace: m1-q5}
+spec:
+  selector: {app: api}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: client, namespace: m1-q5}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: client}}
+  template:
+    metadata: {labels: {app: client}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - {name: sh, image: busybox:1.37, command: ["sh", "-c", "while :; do sleep 3600; done"], resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: other, namespace: m1-q5}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: other}}
+  template:
+    metadata: {labels: {app: other}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - {name: sh, image: busybox:1.37, command: ["sh", "-c", "while :; do sleep 3600; done"], resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}}
+EOF
+k -n m1-q5 rollout status deploy/api
+\`\`\`
 
 Trong \`m1-q5\` có Deployment \`api\` (nhãn \`app=api\`, nghe TCP 8080, sau Service \`api\`), \`client\` (\`app=client\`) và \`other\` (\`app=other\`).
 
@@ -220,6 +377,44 @@ Chấm: \`etcdutl snapshot status\` đọc được (3), revision của snapshot
         context: "cka-cp, namespace m1-q7",
         text: `${M1_ALL}
 
+**Chuẩn bị:** Deployment \`shopfront\` (2 replica) trong \`m1-q7\` với lịch sử revision: bản mồi \`v0.1\`, rồi \`v1\`, \`v2\`, cuối cùng \`v3\` hỏng (CrashLoop; \`v2\` vẫn phục vụ nhờ \`maxUnavailable: 0\`).
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m1-q7}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: shopfront, namespace: m1-q7}
+spec:
+  replicas: 2
+  revisionHistoryLimit: 10
+  strategy: {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
+  selector: {matchLabels: {app: shopfront}}
+  template:
+    metadata: {labels: {app: shopfront}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: web
+        image: busybox:1.37
+        env: [{name: VERSION, value: "v0.1"}]
+        command: ["sh", "-c", 'mkdir -p /www && echo "$VERSION" > /www/index.html && exec httpd -f -p 8080 -h /www']
+        ports: [{containerPort: 8080}]
+        readinessProbe: {httpGet: {path: /, port: 8080}, periodSeconds: 3}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+EOF
+k -n m1-q7 rollout status deploy/shopfront
+for v in v1 v2; do
+  k -n m1-q7 set env deploy/shopfront VERSION=$v
+  k -n m1-q7 rollout status deploy/shopfront --timeout=180s
+done
+# v3 hỏng: thiếu mkdir -p /www nên httpd không có thư mục gốc, container thoát ngay
+k -n m1-q7 patch deploy shopfront --type json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/env/0/value","value":"v3"},{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","echo \\"$VERSION\\" > /www/index.html && exec httpd -f -p 8080 -h /www"]}]'
+\`\`\`
+
 Deployment \`shopfront\` trong \`m1-q7\` vừa được cập nhật lên một bản hỏng. Đội phát triển muốn quay về **bản có biến môi trường \`VERSION=v1\`** (không phải bản liền trước).
 
 1. Tìm số revision của bản \`VERSION=v1\` và ghi số đó (chỉ con số) vào \`/opt/m1/q7-revision.txt\` **trước khi** rollback.
@@ -247,6 +442,48 @@ Chấm: template \`VERSION=v1\`, rollout xong, mọi Pod v1 (3); đúng số rev
         context: "cka-cp, namespace m1-q8",
         text: `${M1_ALL}
 
+**Chuẩn bị:** Deployment \`web\` (2 replica) cùng ConfigMap \`web-page\` và Service \`web\` trong \`m1-q8\`; đề dựng sẵn hai lỗi chồng nhau, nên chạy nguyên khối rồi mới đọc câu.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m1-q8}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: web-page, namespace: m1-q8}
+data: {index.html: "m1-q8 6e2f8a14"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web, namespace: m1-q8}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: web}}
+  template:
+    metadata: {labels: {app: web}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: httpd
+        image: busybox:1.73
+        command: ["httpd", "-f", "-p", "8080", "-h", "/www"]
+        ports: [{name: http, containerPort: 8080}]
+        readinessProbe: {httpGet: {path: /, port: 8081}, periodSeconds: 5}
+        volumeMounts: [{name: page, mountPath: /www}]
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+      volumes: [{name: page, configMap: {name: web-page}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web, namespace: m1-q8}
+spec:
+  selector: {app: web}
+  ports: [{port: 80, targetPort: 8080}]
+EOF
+\`\`\`
+
 Service \`web\` trong \`m1-q8\` (cổng 80) không trả lời: \`curl http://<ClusterIP của web>\` từ cka-cp bị treo hay bị từ chối. Sửa Deployment \`web\` để Service trả trang của ConfigMap \`web-page\` với đủ 2 replica sẵn sàng.
 
 Ràng buộc: không sửa Service, không sửa ConfigMap, **không xoá** readinessProbe (nó phải kiểm đúng cổng ứng dụng nghe).`,
@@ -272,6 +509,44 @@ Chấm: image \`busybox:1.37\` và 2 replica sẵn sàng (2), readinessProbe htt
         weight: 7,
         context: "cka-cp, namespace m1-q9 (Gateway m1-gw có sẵn)",
         text: `${M1_ALL}
+
+**Chuẩn bị:** Deployment \`echo\` và Gateway \`m1-gw\` (GatewayClass \`nginx\` của NGINX Gateway Fabric, cài ở s30) trong \`m1-q9\`.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m1-q9}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: echo, namespace: m1-q9}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: echo}}
+  template:
+    metadata: {labels: {app: echo}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: echo
+        image: busybox:1.37
+        env: [{name: PAGE, value: "echo-91ab4c7e"}]
+        command: ["sh", "-c", 'mkdir -p /www && echo "$PAGE" > /www/index.html && exec httpd -f -p 8080 -h /www']
+        ports: [{name: http, containerPort: 8080}]
+        readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: m1-gw, namespace: m1-q9}
+spec:
+  gatewayClassName: nginx
+  listeners:
+  - {name: http, protocol: HTTP, port: 8080, hostname: echo.m1.lab}
+EOF
+k -n m1-q9 get gateway m1-gw
+\`\`\`
 
 Trong \`m1-q9\` có Deployment \`echo\` (nhãn \`app=echo\`, container nghe 8080) và Gateway \`m1-gw\` (GatewayClass \`nginx\` của NGINX Gateway Fabric mà bạn cài ở s30, listener \`http\` cổng 8080, hostname \`echo.m1.lab\`).
 
@@ -309,6 +584,85 @@ Chấm: Service \`echo\` cổng 80 trả trang (3), route \`Accepted\` + \`Resol
         context: "cka-cp, namespace m1-q10",
         text: `${M1_ALL}
 
+**Chuẩn bị:** chart Helm nhỏ \`notice\` ở \`/opt/m1/charts/notice\` (Chart.yaml, values.yaml và bốn tệp trong \`templates/\`).
+
+\`\`\`bash
+d=/opt/m1/charts/notice
+mkdir -p $d/templates
+cat > $d/Chart.yaml <<'EOF'
+apiVersion: v2
+name: notice
+description: Trang thông báo nhỏ (busybox httpd) cho đề mock m1
+type: application
+version: 0.3.0
+appVersion: "1.37"
+EOF
+cat > $d/values.yaml <<'EOF'
+replicaCount: 1
+image:
+  repository: busybox
+  tag: "1.37"
+message: hello
+service:
+  type: ClusterIP
+  port: 80
+resources:
+  requests: {cpu: 5m, memory: 8Mi}
+  limits: {memory: 32Mi}
+EOF
+cat > $d/templates/configmap.yaml <<'EOF'
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-page
+  labels: {app.kubernetes.io/name: notice, app.kubernetes.io/instance: {{ .Release.Name }}}
+data:
+  index.html: |
+    {{ .Values.message }}
+EOF
+cat > $d/templates/deployment.yaml <<'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels: {app.kubernetes.io/name: notice, app.kubernetes.io/instance: {{ .Release.Name }}}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels: {app.kubernetes.io/name: notice, app.kubernetes.io/instance: {{ .Release.Name }}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: notice, app.kubernetes.io/instance: {{ .Release.Name }}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: httpd
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: IfNotPresent
+        command: ["httpd", "-f", "-p", "8080", "-h", "/www"]
+        ports: [{name: http, containerPort: 8080}]
+        readinessProbe: {httpGet: {path: /, port: http}, periodSeconds: 5}
+        resources: {{- toYaml .Values.resources | nindent 10 }}
+        volumeMounts: [{name: page, mountPath: /www}]
+      volumes:
+      - name: page
+        configMap: {name: {{ .Release.Name }}-page}
+EOF
+cat > $d/templates/service.yaml <<'EOF'
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels: {app.kubernetes.io/name: notice, app.kubernetes.io/instance: {{ .Release.Name }}}
+spec:
+  type: {{ .Values.service.type }}
+  selector: {app.kubernetes.io/name: notice, app.kubernetes.io/instance: {{ .Release.Name }}}
+  ports:
+  - {name: http, port: {{ .Values.service.port }}, targetPort: http}
+EOF
+helm lint $d
+\`\`\`
+
 Chart Helm cục bộ ở \`/opt/m1/charts/notice\`. Cài release \`notice\` vào namespace \`m1-q10\` (tạo namespace nếu chưa có) với:
 
 - \`replicaCount\` = 2
@@ -338,6 +692,27 @@ Chấm: release \`deployed\` từ chart notice (1), Deployment 2 replica sẵn s
         weight: 5,
         context: "cka-cp, namespace m1-q11",
         text: `${M1_ALL}
+
+**Chuẩn bị:** PersistentVolume \`m1-old\` (64Mi, \`Delete\`, lớp \`m1-manual\`, còn \`Available\`) và namespace \`m1-q11\` trống.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: m1-old}
+spec:
+  capacity: {storage: 64Mi}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Delete
+  storageClassName: m1-manual
+  hostPath: {path: /tmp/m1-old, type: DirectoryOrCreate}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: m1-q11}
+EOF
+k get pv m1-old
+\`\`\`
 
 1. PersistentVolume \`m1-old\` (có sẵn) đang \`reclaimPolicy: Delete\`. Đổi sang \`Retain\`.
 2. Tạo PersistentVolume \`m1-data\`: 128Mi, \`ReadWriteOnce\`, \`hostPath\` \`/srv/m1-data\`, \`storageClassName: m1-manual\`, \`Retain\`.
@@ -377,10 +752,63 @@ Chấm: m1-old Retain (1), PV m1-data đủ năm trường (2), PVC đúng class
         id: "q12",
         domain: "troubleshooting",
         weight: 8,
-        context: "cka-cp, namespace m1-q12; node cka-w1 (multipass shell cka-w1)",
-        text: `Trong \`m1-q12\` có hai Deployment cùng spec: \`dns-probe\` (ghim \`cka-w1\`) và \`dns-probe-w2\` (ghim \`cka-w2\`). Pod của \`dns-probe-w2\` Ready; Pod của \`dns-probe\` không bao giờ Ready vì không phân giải được tên nào. Mọi node đều \`Ready\`.
+        context: "cka-cp, namespace m1-q12; node cka-w1 (ssh cka-w1)",
+        text: `**Chuẩn bị:** sự cố ở **cấp node**: đổi \`clusterDNS\` của kubelet \`cka-w1\` sang một IP không Service nào dùng, rồi tạo hai Deployment \`dns-probe\` (ghim \`cka-w1\`) và \`dns-probe-w2\` (cùng spec, ghim \`cka-w2\`, để so). Node vẫn \`Ready\`; chỉ Pod tạo **mới** trên \`cka-w1\` nhận \`nameserver\` sai. Chạy trên \`cka-cp\`, từ user \`ubuntu\` có ssh sang \`cka-w1\` không mật khẩu (s01).
 
-Tìm nguyên nhân **ở cấp node** trên \`cka-w1\` (vào node bằng \`multipass shell cka-w1\` từ máy Mac) và sửa tận gốc, bền qua lần khởi động lại: sửa đúng tệp cấu hình, không thêm cờ dòng lệnh, không sửa Deployment, không sửa CoreDNS. Sau đó Pod của \`dns-probe\` trên \`cka-w1\` phải Ready.`,
+\`\`\`bash
+DNS_BAD=10.96.0.77
+k get svc -A | grep -w $DNS_BAD && echo "IP này đã có Service dùng: đổi DNS_BAD"
+# bản tốt của config.yaml nằm ở ~/config.yaml.good trên cka-w1; sửa dòng đầu của clusterDNS rồi restart kubelet
+ssh cka-w1 "sudo cp -p /var/lib/kubelet/config.yaml ~/config.yaml.good && sudo sed -i '/^clusterDNS:/{n;s/^- .*/- $DNS_BAD/;}' /var/lib/kubelet/config.yaml && sudo systemctl restart kubelet"
+k get node cka-w1          # vẫn Ready
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m1-q12}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: dns-probe, namespace: m1-q12}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: dns-probe}}
+  template:
+    metadata: {labels: {app: dns-probe}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      nodeSelector: {kubernetes.io/hostname: cka-w1}
+      containers:
+      - name: probe
+        image: busybox:1.37
+        command: ["sh", "-c", "while :; do nslookup kubernetes.default.svc.cluster.local >/dev/null 2>&1 && echo 'dns ok' || echo 'dns FAIL: kubernetes.default.svc.cluster.local'; sleep 15; done"]
+        readinessProbe: {exec: {command: [nslookup, kubernetes.default.svc.cluster.local]}, periodSeconds: 10, timeoutSeconds: 5}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: dns-probe-w2, namespace: m1-q12}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: dns-probe-w2}}
+  template:
+    metadata: {labels: {app: dns-probe-w2}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      nodeSelector: {kubernetes.io/hostname: cka-w2}
+      containers:
+      - name: probe
+        image: busybox:1.37
+        command: ["sh", "-c", "while :; do nslookup kubernetes.default.svc.cluster.local >/dev/null 2>&1 && echo 'dns ok' || echo 'dns FAIL: kubernetes.default.svc.cluster.local'; sleep 15; done"]
+        readinessProbe: {exec: {command: [nslookup, kubernetes.default.svc.cluster.local]}, periodSeconds: 10, timeoutSeconds: 5}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+EOF
+until k -n m1-q12 exec deploy/dns-probe -- cat /etc/resolv.conf | grep -q "^nameserver $DNS_BAD"; do sleep 3; done
+k -n m1-q12 get pod -o wide   # dns-probe không Ready, dns-probe-w2 Ready
+\`\`\`
+
+Trong \`m1-q12\` có hai Deployment cùng spec: \`dns-probe\` (ghim \`cka-w1\`) và \`dns-probe-w2\` (ghim \`cka-w2\`). Pod của \`dns-probe-w2\` Ready; Pod của \`dns-probe\` không bao giờ Ready vì không phân giải được tên nào. Mọi node đều \`Ready\`.
+
+Tìm nguyên nhân **ở cấp node** trên \`cka-w1\` (vào node bằng \`ssh cka-w1\` từ cka-cp) và sửa tận gốc, bền qua lần khởi động lại: sửa đúng tệp cấu hình, không thêm cờ dòng lệnh, không sửa Deployment, không sửa CoreDNS. Sau đó Pod của \`dns-probe\` trên \`cka-w1\` phải Ready.`,
         solution: `Thời gian mục tiêu: **7 phút**.
 
 Cùng spec, khác node, một bên hỏng: lỗi nằm ở node. \`/etc/resolv.conf\` của Pod do **kubelet của node** viết lúc tạo Pod, \`nameserver\` lấy từ \`clusterDNS\` trong \`/var/lib/kubelet/config.yaml\`. Ở \`cka-w1\` nó trỏ một IP không có Service nào, nên mọi truy vấn hết giờ (\`connection timed out; no servers could be reached\`), còn CoreDNS hoàn toàn khoẻ. kubelet chỉ đọc tệp lúc khởi động, và Pod đang chạy giữ resolv.conf cũ: sửa xong phải restart kubelet **và** tạo lại Pod.
@@ -408,6 +836,12 @@ Chấm: kubelet đang chạy với \`clusterDNS\` = ClusterIP của kube-dns (đ
         weight: 5,
         context: "cka-cp, namespace m1-q13",
         text: `${M1_ALL}
+
+**Chuẩn bị:** namespace \`m1-q13\` trống.
+
+\`\`\`bash
+k create ns m1-q13
+\`\`\`
 
 Tạo Pod \`logger\` trong \`m1-q13\` (image \`busybox:1.37\` cho mọi container):
 
@@ -454,6 +888,56 @@ Chấm: Pod Running/Ready (1), \`shipper\` trong initContainers với \`restartP
         context: "cka-cp, namespace kube-system và m1-q14",
         text: `${M1_ALL}
 
+**Chuẩn bị:** Deployment và Service \`backend\`, cùng Pod khách \`dns-client\` (ghim \`cka-w2\`) trong \`m1-q14\`. Câu này cần tên \`db.shop.internal\` đã khai ở CoreDNS từ s28 và CoreDNS đang khoẻ; nếu \`cka-w1\` còn lỗi DNS của câu q12, đưa \`/var/lib/kubelet/config.yaml\` của nó về bản tốt trước.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m1-q14}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: backend, namespace: m1-q14}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: backend}}
+  template:
+    metadata: {labels: {app: backend}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: backend
+        image: busybox:1.37
+        env: [{name: PAGE, value: "legacy backend"}]
+        command: ["sh", "-c", 'mkdir -p /www && echo "$PAGE" > /www/index.html && exec httpd -f -p 8080 -h /www']
+        ports: [{containerPort: 8080}]
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: backend, namespace: m1-q14}
+spec:
+  selector: {app: backend}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: dns-client, namespace: m1-q14}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: client}}
+  template:
+    metadata: {labels: {app: client}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      nodeSelector: {kubernetes.io/hostname: cka-w2}
+      containers:
+      - {name: sh, image: busybox:1.37, command: ["sh", "-c", "while :; do sleep 3600; done"], resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}}
+EOF
+k -n m1-q14 rollout status deploy/dns-client
+\`\`\`
+
 Ứng dụng cũ gọi máy chủ \`legacy.m1.lab\`. Cấu hình **CoreDNS** của cluster để mọi Pod phân giải \`legacy.m1.lab\` ra **ClusterIP của Service \`backend\`** trong \`m1-q14\`.
 
 Mọi tên đang phân giải được (\`*.svc.cluster.local\`, \`db.shop.internal\` của s28, tên ngoài cluster) phải vẫn phân giải được. Kiểm từ Pod \`dns-client\` trong \`m1-q14\`.`,
@@ -496,14 +980,14 @@ k get crd -o name | grep 'cert-manager\\.io$' | cut -d/ -f2 > /opt/m1/q15-crds.t
 k explain certificates.spec.subject > /opt/m1/q15-subject.txt
 k get --raw /api/v1/nodes/cka-w2/proxy/configz | python3 -c \\
   'import json,sys; print(json.load(sys.stdin)["kubeletconfig"]["containerRuntimeEndpoint"])' > /opt/m1/q15-cri.txt
-# CNI: trên cka-w2 (multipass shell cka-w2) chạy sudo ls /etc/cni/net.d, hay từ cka-cp:
+# CNI: trên cka-w2 (ssh cka-w2) chạy sudo ls /etc/cni/net.d, hay từ cka-cp:
 k debug node/cka-w2 --image=busybox:1.37 --profile=general -- ls /host/etc/cni/net.d   # in tên Pod debug
 k logs <pod debug>        # 10-calico.conflist, calico-kubeconfig
 echo 10-calico.conflist > /opt/m1/q15-cni.txt
 k delete pod <pod debug>
 \`\`\`
 
-Chấm: đúng tập CRD, không dòng thừa (2) — dán nguyên \`k get crd | grep cert-manager\` (có cột CREATED AT) là 0; tài liệu có đủ các trường con của subject (2); CRI (1; có hay không có \`unix://\` đều được); CNI (1).`,
+Chấm: đúng tập CRD, không dòng thừa (2) — dán nguyên \`k get crd | grep cert-manager\` (có cột CREATED AT) là 0; tài liệu có đủ các trường con của subject (2); CRI (1, có hay không có \`unix://\` đều được); CNI (1).`,
       },
       {
         id: "q16",
@@ -511,6 +995,34 @@ Chấm: đúng tập CRD, không dòng thừa (2) — dán nguyên \`k get crd |
         weight: 7,
         context: "cka-cp, namespace m1-q16",
         text: `${M1_ALL}
+
+**Chuẩn bị:** Deployment \`worker\` (2 replica) trong \`m1-q16\`: \`requests.cpu\` 3 quá lớn cho node nên Pod \`Pending\`, và \`envFrom\` trỏ tới ConfigMap \`worker-config\` chưa có.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m1-q16}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: worker, namespace: m1-q16}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: worker}}
+  template:
+    metadata: {labels: {app: worker}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: worker
+        image: busybox:1.37
+        command: ["sh", "-c", 'echo "worker mode=$MODE"; while :; do sleep 3600; done']
+        envFrom: [{configMapRef: {name: worker-config}}]
+        resources: {requests: {cpu: "3", memory: 16Mi}, limits: {memory: 32Mi}}
+EOF
+k -n m1-q16 get pod
+\`\`\`
 
 Deployment \`worker\` trong \`m1-q16\` không có Pod nào chạy.
 
@@ -546,6 +1058,38 @@ Chấm: reason (1), requests.cpu 50m (1), ConfigMap \`MODE=batch\` và container
         weight: 8,
         context: "cka-cp, namespace m2-q1 và kube-system (control plane)",
         text: `${M2_ALL}
+
+**Chuẩn bị:** làm hỏng \`kube-scheduler\` bằng một cờ trỏ namespace gõ sai, rồi tạo Deployment \`nightly\` trong \`m2-q1\`: Pod của nó đứng \`Pending\` không có Event. Chạy trên \`cka-cp\` (control plane). Bản tốt của manifest lưu ở \`~/kube-scheduler.yaml.good\`.
+
+\`\`\`bash
+k create ns m2-q1
+sudo cp -p /etc/kubernetes/manifests/kube-scheduler.yaml ~/kube-scheduler.yaml.good
+sudo python3 - <<'PY'
+import re
+p = "/etc/kubernetes/manifests/kube-scheduler.yaml"
+t = open(p).read()
+m = re.search(r"^([ ]*)- --leader-elect=true[ ]*$", t, re.M)
+t = t[: m.end()] + "\\n" + m.group(1) + "- --leader-elect-resource-namespace=kube-sytem" + t[m.end():]
+open(p, "w").write(t)
+PY
+# kubelet tạo lại Pod tĩnh; chờ container mới mang cờ sai
+until sudo crictl ps --name '^kube-scheduler$' --state running -q | head -n1 | xargs -r sudo crictl inspect | grep -q 'kube-sytem'; do sleep 3; done
+k apply -f - <<'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: nightly, namespace: m2-q1}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: nightly}}
+  template:
+    metadata: {labels: {app: nightly}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - {name: job, image: busybox:1.37, command: ["sh", "-c", "while :; do sleep 3600; done"], resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}}
+EOF
+sleep 20; k -n m2-q1 get pod      # Pending, NODE <none>
+\`\`\`
 
 Deployment \`nightly\` trong \`m2-q1\` vừa được tạo nhưng Pod của nó đứng \`Pending\`, và \`kubectl describe\` không có Event nào. Mọi node đều Ready.
 
@@ -630,6 +1174,30 @@ Chấm: CSR Approved có cert (1), cert CN/O đúng do CA cluster ký (1), kubec
         context: "cka-cp, namespace m2-q3",
         text: `${M2_ALL}
 
+**Chuẩn bị:** Deployment \`batch\` (2 replica, **không** khai \`resources\`) trong \`m2-q3\`.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m2-q3}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: batch, namespace: m2-q3}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: batch}}
+  template:
+    metadata: {labels: {app: batch}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - {name: batch, image: busybox:1.37, command: ["sh", "-c", "while :; do sleep 3600; done"]}
+EOF
+k -n m2-q3 rollout status deploy/batch
+\`\`\`
+
 Namespace \`m2-q3\` của một đội cần hạn mức.
 
 1. Tạo ResourceQuota \`team-quota\`: \`pods: 4\`, \`requests.cpu: 200m\`, \`requests.memory: 256Mi\`, \`limits.memory: 512Mi\`.
@@ -667,6 +1235,32 @@ Chấm: quota đúng bốn giá trị (1), LimitRange đúng ba mặc định (1
         weight: 5,
         context: "cka-cp, namespace m2-q4 (StorageClass là cluster-scoped)",
         text: `${M2_ALL}
+
+**Chuẩn bị:** Pod \`log-writer\` trong \`m2-q4\` đang chờ PVC \`logs\` (chưa có). Cluster cần có provisioner \`rancher.io/local-path\` (local-path-provisioner của các buổi lưu trữ trước).
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m2-q4}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: log-writer, namespace: m2-q4}
+spec:
+  terminationGracePeriodSeconds: 0
+  containers:
+  - name: writer
+    image: busybox:1.37
+    command: ["sh", "-c", "while :; do date >> /logs/app.log; sleep 30; done"]
+    volumeMounts: [{name: logs, mountPath: /logs}]
+    resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+  volumes:
+  - name: logs
+    persistentVolumeClaim: {claimName: logs}
+EOF
+k -n m2-q4 get pod log-writer        # Pending: chưa có PVC
+\`\`\`
 
 1. Tạo StorageClass \`m2-standard\`: provisioner \`rancher.io/local-path\`, \`reclaimPolicy: Delete\`, \`volumeBindingMode: WaitForFirstConsumer\`.
 2. Đặt \`m2-standard\` làm StorageClass mặc định **duy nhất** của cluster.
@@ -707,6 +1301,99 @@ Chấm: \`m2-standard\` đúng provisioner/reclaim/binding mode (1), là mặc �
         weight: 7,
         context: "cka-cp, namespace m2-q5 và m2-q5-db",
         text: `${M2_ALL}
+
+**Chuẩn bị:** hai namespace \`m2-q5\` (Pod \`fetcher\`, \`auditor\`) và \`m2-q5-db\` (Pod \`store\`, \`cache\` cùng Service cùng tên, cổng 8080).
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m2-q5}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: m2-q5-db}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: fetcher, namespace: m2-q5}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: fetcher}}
+  template:
+    metadata: {labels: {app: fetcher}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - {name: sh, image: busybox:1.37, command: ["sh", "-c", "while :; do sleep 3600; done"], resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: auditor, namespace: m2-q5}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: auditor}}
+  template:
+    metadata: {labels: {app: auditor}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - {name: sh, image: busybox:1.37, command: ["sh", "-c", "while :; do sleep 3600; done"], resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: store, namespace: m2-q5-db}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: store}}
+  template:
+    metadata: {labels: {app: store}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: store
+        image: busybox:1.37
+        env: [{name: PAGE, value: "store-4a7c19"}, {name: PORT, value: "8080"}]
+        command: ["sh", "-c", 'mkdir -p /www && echo "$PAGE" > /www/index.html && exec httpd -f -p $PORT -h /www']
+        ports: [{containerPort: 8080}]
+        readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: store, namespace: m2-q5-db}
+spec:
+  selector: {app: store}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cache, namespace: m2-q5-db}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: cache}}
+  template:
+    metadata: {labels: {app: cache}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: cache
+        image: busybox:1.37
+        env: [{name: PAGE, value: "cache-d2b805"}, {name: PORT, value: "8080"}]
+        command: ["sh", "-c", 'mkdir -p /www && echo "$PAGE" > /www/index.html && exec httpd -f -p $PORT -h /www']
+        ports: [{containerPort: 8080}]
+        readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cache, namespace: m2-q5-db}
+spec:
+  selector: {app: cache}
+  ports: [{port: 8080, targetPort: 8080}]
+EOF
+k -n m2-q5-db rollout status deploy/store; k -n m2-q5-db rollout status deploy/cache
+\`\`\`
 
 Pod \`app=fetcher\` trong \`m2-q5\` chỉ được phép gọi ra kho dữ liệu.
 
@@ -755,6 +1442,17 @@ Chấm: policy chọn \`app=fetcher\`, Egress (1); fetcher tới store theo Clus
         context: "cka-cp (etcd static pod — chỉ đọc; thư mục /var/lib/etcd-m2-check)",
         text: `${M2_ALL}
 
+**Chuẩn bị:** ConfigMap \`ledger\` (để snapshot có dữ liệu của đề) và bản sao lưu "đêm qua" \`/opt/m2/etcd-backup.db\`. Cần \`etcdctl\` (cài ở s43; không có thì dùng khối cài ở s43).
+
+\`\`\`bash
+k create ns m2-q6
+k -n m2-q6 create cm ledger --from-literal=token=8c41e2f7a9b3
+P=/etc/kubernetes/pki/etcd
+sudo etcdctl --endpoints=https://127.0.0.1:2379 --cacert=$P/ca.crt --cert=$P/server.crt --key=$P/server.key snapshot save /opt/m2/etcd-backup.db
+sudo chown $USER /opt/m2/etcd-backup.db
+ls -l /opt/m2/etcd-backup.db
+\`\`\`
+
 Bạn cần kiểm thử bản sao lưu etcd mà không đụng etcd đang chạy.
 
 1. Ghi output của \`etcdctl member list\` (bảng hay mặc định) vào \`/opt/m2/q6-members.txt\`.
@@ -784,6 +1482,45 @@ Chấm: tệp member list có ID (hex), tên và peer URL của member (2); revi
         weight: 8,
         context: "cka-cp, namespace m2-q7",
         text: `${M2_ALL}
+
+**Chuẩn bị:** Deployment \`importer\` trong \`m2-q7\`: container \`loader\` cấp ~20 MB lúc khởi động trong khi \`limits.memory\` chỉ 16Mi nên bị OOM kill (exit 137) và restart liên tục; container \`proxy\` đi kèm. Service \`importer\` cổng 80.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m2-q7}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: importer, namespace: m2-q7}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: importer}}
+  template:
+    metadata: {labels: {app: importer}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: loader
+        image: busybox:1.37
+        env: [{name: T, value: "b3f7d1"}]
+        command: ["sh", "-c", 'echo "importer: start batch $T"; echo "importer: loading chunk $T-20mb"; x=$(head -c 20000000 /dev/zero | tr "\\\\0" a); echo "importer: chunk loaded (\${#x} bytes)"; x=; mkdir -p /www && echo "importer $T" > /www/index.html && exec httpd -f -p 8080 -h /www']
+        ports: [{containerPort: 8080}]
+        readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 16Mi}}
+      - {name: proxy, image: busybox:1.37, command: ["sh", "-c", "while :; do sleep 3600; done"], resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 24Mi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: importer, namespace: m2-q7}
+spec:
+  selector: {app: importer}
+  ports: [{port: 80, targetPort: 8080}]
+EOF
+# chờ lần chết đầu tiên (exit 137) để câu có Last State
+until k -n m2-q7 get pod -l app=importer -o jsonpath='{.items[0].status.containerStatuses[?(@.name=="loader")].lastState.terminated.exitCode}' | grep -qx 137; do sleep 3; done
+\`\`\`
 
 Deployment \`importer\` trong \`m2-q7\` không bao giờ sẵn sàng, Pod của nó restart liên tục.
 
@@ -815,6 +1552,13 @@ Chấm: exit code \`137\` (2), đúng dòng log cuối của lần chạy trư�
         weight: 5,
         context: "cka-cp, namespace m2-q8",
         text: `${M2_ALL}
+
+**Chuẩn bị:** ConfigMap \`rotate-config\` (key \`target\`) trong \`m2-q8\`.
+
+\`\`\`bash
+k create ns m2-q8
+k -n m2-q8 create cm rotate-config --from-literal=target=bucket-4e1b9c7a
+\`\`\`
 
 Tạo CronJob \`rotate\` trong \`m2-q8\`:
 
@@ -869,6 +1613,77 @@ Chấm: lịch, \`Forbid\`, \`suspend: true\` (1); history 2/1, \`backoffLimit\`
         context: "cka-cp, namespace m2-q9 (Gateway m2-gw có sẵn)",
         text: `${M2_ALL}
 
+**Chuẩn bị:** hai Deployment \`web-v1\`, \`web-v2\` cùng Service cùng tên (cổng 80) và Gateway \`m2-gw\` (GatewayClass \`nginx\` của NGINX Gateway Fabric, cài ở s30) trong \`m2-q9\`.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m2-q9}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web-v1, namespace: m2-q9}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: web, version: v1}}
+  template:
+    metadata: {labels: {app: web, version: v1}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: web
+        image: busybox:1.37
+        env: [{name: PAGE, value: "web-v1-6a0d3c"}, {name: PORT, value: "8080"}]
+        command: ["sh", "-c", 'mkdir -p /www && echo "$PAGE" > /www/index.html && exec httpd -f -p $PORT -h /www']
+        ports: [{name: http, containerPort: 8080}]
+        readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web-v2, namespace: m2-q9}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: web, version: v2}}
+  template:
+    metadata: {labels: {app: web, version: v2}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: web
+        image: busybox:1.37
+        env: [{name: PAGE, value: "web-v2-e91f57"}, {name: PORT, value: "8080"}]
+        command: ["sh", "-c", 'mkdir -p /www && echo "$PAGE" > /www/index.html && exec httpd -f -p $PORT -h /www']
+        ports: [{name: http, containerPort: 8080}]
+        readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web-v1, namespace: m2-q9}
+spec:
+  selector: {app: web, version: v1}
+  ports: [{port: 80, targetPort: http}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web-v2, namespace: m2-q9}
+spec:
+  selector: {app: web, version: v2}
+  ports: [{port: 80, targetPort: http}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: m2-gw, namespace: m2-q9}
+spec:
+  gatewayClassName: nginx
+  listeners:
+  - {name: http, protocol: HTTP, port: 8080, hostname: app.m2.lab}
+EOF
+k -n m2-q9 get gateway m2-gw
+\`\`\`
+
 Namespace \`m2-q9\` có Gateway \`m2-gw\` (GatewayClass \`nginx\`, listener \`http\` cổng 8080, host \`app.m2.lab\`) và hai Service \`web-v1\`, \`web-v2\` (cổng 80).
 
 Tạo HTTPRoute \`web\` gắn listener \`http\` của \`m2-gw\` cho host \`app.m2.lab\`:
@@ -915,6 +1730,63 @@ Chấm: route Accepted + ResolvedRefs (1), request thường → v1 (2), header 
         weight: 6,
         context: "cka-cp, namespace m2-q10, thư mục /opt/m2/kustomize",
         text: `${M2_ALL}
+
+**Chuẩn bị:** namespace \`m2-q10\` trống và thư mục base của Kustomize \`/opt/m2/kustomize/base\` (Deployment \`api\`, Service \`api\`, \`configMapGenerator\` \`api-config\` với \`MODE=dev\`).
+
+\`\`\`bash
+k create ns m2-q10
+d=/opt/m2/kustomize/base
+mkdir -p $d
+cat > $d/kustomization.yaml <<'EOF'
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- deployment.yaml
+- service.yaml
+configMapGenerator:
+- name: api-config
+  literals:
+  - MODE=dev
+EOF
+cat > $d/deployment.yaml <<'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels: {app: api}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: api}
+  template:
+    metadata:
+      labels: {app: api}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: api
+        image: busybox:1.37
+        command: ["sh", "-c", 'mkdir -p /www && echo "api mode=$MODE" > /www/index.html && exec httpd -f -p 8080 -h /www']
+        envFrom:
+        - configMapRef: {name: api-config}
+        ports: [{name: http, containerPort: 8080}]
+        readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+        resources:
+          requests: {cpu: 5m, memory: 8Mi}
+          limits: {memory: 32Mi}
+EOF
+cat > $d/service.yaml <<'EOF'
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector: {app: api}
+  ports:
+  - {name: http, port: 80, targetPort: http}
+EOF
+k kustomize $d | head -n 5      # build được, chưa áp gì
+\`\`\`
 
 \`/opt/m2/kustomize/base\` có Deployment \`api\`, Service \`api\` và \`configMapGenerator\` \`api-config\` (\`MODE=dev\`).
 
@@ -966,6 +1838,56 @@ Chấm: overlay build được và base không đổi (1); \`prod-api\` 2 replic
         context: "cka-cp, namespace m2-q11",
         text: `${M2_ALL}
 
+**Chuẩn bị:** Deployment \`orders\` (nhãn \`app=orders,tier=backend\`, cổng tên \`api\` 9090), Service \`orders\` cố ý sai và Deployment \`frontend\` trong \`m2-q11\`.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m2-q11}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: orders, namespace: m2-q11}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: orders, tier: backend}}
+  template:
+    metadata: {labels: {app: orders, tier: backend}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: orders
+        image: busybox:1.37
+        env: [{name: PAGE, value: "orders-0f6b8d"}, {name: PORT, value: "9090"}]
+        command: ["sh", "-c", 'mkdir -p /www && echo "$PAGE" > /www/index.html && exec httpd -f -p $PORT -h /www']
+        ports: [{name: api, containerPort: 9090}]
+        readinessProbe: {tcpSocket: {port: api}, periodSeconds: 5}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: orders, namespace: m2-q11}
+spec:
+  selector: {app: order, tier: backend}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: frontend, namespace: m2-q11}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: frontend}}
+  template:
+    metadata: {labels: {app: frontend}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - {name: sh, image: busybox:1.37, command: ["sh", "-c", "while :; do sleep 3600; done"], resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}}
+EOF
+k -n m2-q11 rollout status deploy/orders; k -n m2-q11 rollout status deploy/frontend
+\`\`\`
+
 Pod của Deployment \`frontend\` trong \`m2-q11\` gọi \`http://orders\` (cổng 80) thì lỗi, dù Pod \`orders\` đang Running và Ready.
 
 Sửa **Service** \`orders\` để \`frontend\` nhận được trang của \`orders\`. Không sửa Deployment \`orders\` (nhãn, cổng, replica giữ nguyên).`,
@@ -992,6 +1914,75 @@ Chấm: endpoint đúng các Pod \`orders\` (2), cổng 9090 (1), \`frontend\` n
         weight: 5,
         context: "cka-cp, namespace m2-q12 (PV là cluster-scoped)",
         text: `${M2_ALL}
+
+**Chuẩn bị:** PV \`m2-archive\` (\`Retain\`, hostPath \`/srv/m2-archive\`, ghim \`cka-w2\`) từng được một PVC cũ dùng để ghi báo cáo; PVC đó đã bị xoá nên PV ở \`Released\` (\`claimRef\` còn trỏ PVC cũ). Pod \`reporter\` trong \`m2-q12\` đang chờ PVC \`archive\`.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: m2-archive}
+spec:
+  capacity: {storage: 64Mi}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: m2-archive
+  hostPath: {path: /srv/m2-archive, type: DirectoryOrCreate}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+      - matchExpressions: [{key: kubernetes.io/hostname, operator: In, values: [cka-w2]}]
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: m2-q12}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: archive-2026-10, namespace: m2-q12}
+spec:
+  storageClassName: m2-archive
+  volumeName: m2-archive
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 64Mi}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: archiver, namespace: m2-q12}
+spec:
+  terminationGracePeriodSeconds: 0
+  restartPolicy: Never
+  containers:
+  - name: archiver
+    image: busybox:1.37
+    command: ["sh", "-c", 'echo "report 2026-10 7d3e91b0" > /data/report.txt && sync']
+    volumeMounts: [{name: data, mountPath: /data}]
+    resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+  volumes:
+  - name: data
+    persistentVolumeClaim: {claimName: archive-2026-10}
+EOF
+until [ "$(k -n m2-q12 get pod archiver -o jsonpath='{.status.phase}')" = Succeeded ]; do sleep 3; done
+k -n m2-q12 delete pod archiver
+k -n m2-q12 delete pvc archive-2026-10
+until [ "$(k get pv m2-archive -o jsonpath='{.status.phase}')" = Released ]; do sleep 2; done
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata: {name: reporter, namespace: m2-q12}
+spec:
+  terminationGracePeriodSeconds: 0
+  containers:
+  - name: reporter
+    image: busybox:1.37
+    command: ["sh", "-c", "cat /data/report.txt; while :; do sleep 3600; done"]
+    volumeMounts: [{name: data, mountPath: /data}]
+    resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+  volumes:
+  - name: data
+    persistentVolumeClaim: {claimName: archive}
+EOF
+\`\`\`
 
 PV \`m2-archive\` (\`Retain\`, lớp \`m2-archive\`) chứa báo cáo tháng trước; PVC cũ của nó đã bị xoá. Pod \`reporter\` trong \`m2-q12\` đang chờ PVC \`archive\`.
 
@@ -1028,6 +2019,30 @@ Chấm: PVC \`archive\` Bound vào \`m2-archive\` (2), PV vẫn là PV cũ (cùn
         context: "cka-cp, namespace m2-q13 (PriorityClass là cluster-scoped)",
         text: `${M2_ALL}
 
+**Chuẩn bị:** Deployment \`ledger\` trong \`m2-q13\`.
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m2-q13}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ledger, namespace: m2-q13}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ledger}}
+  template:
+    metadata: {labels: {app: ledger}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - {name: ledger, image: busybox:1.37, command: ["sh", "-c", "while :; do sleep 3600; done"], resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}}
+EOF
+k -n m2-q13 rollout status deploy/ledger
+\`\`\`
+
 1. Tạo PriorityClass \`m2-high\`: \`value: 50000\`, \`preemptionPolicy: Never\`, không phải mặc định của cluster, có \`description\`.
 2. Cho Pod của Deployment \`ledger\` trong \`m2-q13\` dùng class này (Pod đang chạy phải được thay bằng Pod mang priority mới).
 3. Ghi tên mọi PriorityClass có \`value\` ≥ 1000000000 (mỗi dòng một tên, sắp theo tên) vào \`/opt/m2/q13-system.txt\`.`,
@@ -1052,6 +2067,52 @@ Chấm: \`m2-high\` đúng value, \`Never\`, không \`globalDefault\` (1); templ
         weight: 6,
         context: "cka-cp, namespace m2-q14",
         text: `${M2_ALL}
+
+**Chuẩn bị:** StatefulSet \`kv\` (2 Pod, \`serviceName: kv\` nhưng chưa có Service) và Deployment \`probe\` trong \`m2-q14\`. Cổng NodePort \`30362\` phải còn trống.
+
+\`\`\`bash
+k get svc -A -o jsonpath='{range .items[*]}{range .spec.ports[*]}{.nodePort}{"\\n"}{end}{end}' | grep -qx 30362 && echo "30362 đã có Service dùng: dọn trước"
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m2-q14}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: kv, namespace: m2-q14}
+spec:
+  serviceName: kv
+  replicas: 2
+  podManagementPolicy: Parallel
+  selector: {matchLabels: {app: kv}}
+  template:
+    metadata: {labels: {app: kv}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - name: kv
+        image: busybox:1.37
+        env: [{name: T, value: "2c58a4"}]
+        command: ["sh", "-c", 'mkdir -p /www && echo "$(hostname) $T" > /www/index.html && exec httpd -f -p 8080 -h /www']
+        ports: [{name: http, containerPort: 8080}]
+        readinessProbe: {tcpSocket: {port: 8080}, periodSeconds: 5}
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: probe, namespace: m2-q14}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: probe}}
+  template:
+    metadata: {labels: {app: probe}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+      - {name: sh, image: busybox:1.37, command: ["sh", "-c", "while :; do sleep 3600; done"], resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}}
+EOF
+k -n m2-q14 rollout status sts/kv
+\`\`\`
 
 StatefulSet \`kv\` trong \`m2-q14\` (2 Pod, cổng 8080) khai \`serviceName: kv\` nhưng Service đó chưa có.
 
@@ -1093,6 +2154,13 @@ Chấm: \`kv\` headless chọn \`app=kv\` (1), \`kv-0.kv…\` ra đúng IP \`kv-
         context: "cka-cp (kubeadm; không chạy join)",
         text: `${M2_ALL}
 
+**Chuẩn bị:** hai bootstrap token cũ có description \`m2-stale\` (coi như đã bị lộ).
+
+\`\`\`bash
+for i in 1 2; do sudo kubeadm token create --ttl 24h --description m2-stale; done
+sudo kubeadm token list | grep m2-stale
+\`\`\`
+
 Sắp thêm một worker mới vào cluster.
 
 1. Tạo một bootstrap token **mới**, TTL **2 giờ**, description \`m2-q15\`. Ghi lệnh \`kubeadm join\` đầy đủ dùng token đó (endpoint apiserver, \`--token\`, \`--discovery-token-ca-cert-hash\`) vào \`/opt/m2/q15-join.sh\`. **Không** chạy lệnh đó.
@@ -1117,8 +2185,97 @@ Chấm: \`kubeadm join <IP cka-cp>:6443\` (1); token trong lệnh là token th�
         id: "q16",
         domain: "troubleshooting",
         weight: 7,
-        context: "cka-cp, namespace m2-q16; node cka-w2 (multipass shell cka-w2)",
+        context: "cka-cp, namespace m2-q16; node cka-w2 (ssh cka-w2)",
         text: `${M2_ALL}
+
+**Chuẩn bị:** (a) trên **cka-w2**: tạo bản xuất OCI \`/opt/m2-images/tools.tar\` của image \`m2.lab/tools:1.0\` từ \`busybox:1.37\` có sẵn trên node (cùng layer, config mới nên có image ID riêng), và bảo đảm image chưa nằm trong containerd; (b) trên cka-cp: Deployment \`toolbox\` trong \`m2-q16\`, ghim \`cka-w2\`, \`imagePullPolicy: Never\`, nên Pod đứng \`ErrImageNeverPull\`.
+
+Trên \`cka-w2\` (\`ssh cka-w2\`), user \`ubuntu\`:
+
+\`\`\`bash
+IMG=m2.lab/tools:1.0
+SRC=docker.io/library/busybox:1.37
+DIR=/opt/m2-images
+sudo ctr -n k8s.io images rm $IMG 2>/dev/null
+sudo install -d -m 755 $DIR
+tmp=$(mktemp -d)
+sudo ctr -n k8s.io images export --platform linux/arm64 $tmp/src.tar $SRC
+sudo chown $(id -u) $tmp/src.tar
+python3 - $tmp/src.tar $tmp/tools.tar $IMG <<'PY'
+import hashlib, io, json, sys, tarfile
+src, dst, name = sys.argv[1:4]
+blobs = {}
+with tarfile.open(src) as t:
+    for m in t.getmembers():
+        if m.isfile() and m.name.startswith("blobs/sha256/"):
+            blobs["sha256:" + m.name.rsplit("/", 1)[1]] = t.extractfile(m).read()
+    index = json.load(t.extractfile("index.json"))
+def find(desc):
+    d = json.loads(blobs[desc["digest"]])
+    if "manifests" in d:
+        for x in d["manifests"]:
+            p = x.get("platform") or {}
+            if p.get("architecture") == "arm64" and p.get("os") == "linux" and x["digest"] in blobs: return find(x)
+        raise SystemExit("không có manifest arm64")
+    return desc, d
+mdesc, man = find(index["manifests"][0])
+cfg = json.loads(blobs[man["config"]["digest"]])
+c = cfg.setdefault("config", {})
+c["Env"] = (c.get("Env") or []) + ["M2_TOOLS=1.0"]
+c["Labels"] = dict(c.get("Labels") or {}, **{"lab.m2.image": "tools-1.0"})
+def put(b):
+    d = "sha256:" + hashlib.sha256(b).hexdigest(); blobs[d] = b; return d
+cb = json.dumps(cfg, separators=(",", ":")).encode()
+man["config"] = dict(man["config"], digest=put(cb), size=len(cb))
+mb = json.dumps(man, separators=(",", ":")).encode()
+md = put(mb)
+keep = {md, man["config"]["digest"]} | {l["digest"] for l in man["layers"]}
+idx = {"schemaVersion": 2, "mediaType": "application/vnd.oci.image.index.v1+json", "manifests": [{
+    "mediaType": mdesc.get("mediaType") or man.get("mediaType"), "digest": md, "size": len(mb),
+    "platform": {"architecture": "arm64", "os": "linux"},
+    "annotations": {"io.containerd.image.name": name, "org.opencontainers.image.ref.name": name.rsplit(":", 1)[1]}}]}
+with tarfile.open(dst, "w") as t:
+    def add(n, b):
+        i = tarfile.TarInfo(n); i.size = len(b); i.mode = 0o644; t.addfile(i, io.BytesIO(b))
+    add("oci-layout", b'{"imageLayoutVersion":"1.0.0"}')
+    add("index.json", json.dumps(idx).encode())
+    for d in sorted(keep): add("blobs/sha256/" + d.split(":", 1)[1], blobs[d])
+PY
+sudo install -m 644 $tmp/tools.tar $DIR/tools.tar
+rm -rf $tmp
+sudo crictl images | grep tools || echo "ok: image chưa có trong containerd"
+\`\`\`
+
+Lý do làm vậy: một tên mới gắn vào đúng image ID của busybox mà kubelet từng tự kéo bị kubelet coi là "phải kéo lại", Pod \`Never\` vẫn \`ErrImageNeverPull\` sau khi nạp. Image ID mới thì kubelet coi là image nạp sẵn.
+
+Rồi trên \`cka-cp\`:
+
+\`\`\`bash
+k apply -f - <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: m2-q16}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: toolbox, namespace: m2-q16}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: toolbox}}
+  template:
+    metadata: {labels: {app: toolbox}}
+    spec:
+      terminationGracePeriodSeconds: 0
+      nodeSelector: {kubernetes.io/hostname: cka-w2}
+      containers:
+      - name: tools
+        image: m2.lab/tools:1.0
+        imagePullPolicy: Never
+        command: ["sh", "-c", "while :; do sleep 3600; done"]
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+EOF
+until k -n m2-q16 get pod -l app=toolbox -o jsonpath='{.items[0].status.containerStatuses[0].state.waiting.reason}' | grep -qx ErrImageNeverPull; do sleep 3; done
+\`\`\`
 
 Pod của Deployment \`toolbox\` trong \`m2-q16\` (ghim \`cka-w2\`) không chạy.
 
@@ -1131,7 +2288,7 @@ Pod của Deployment \`toolbox\` trong \`m2-q16\` (ghim \`cka-w2\`) không chạ
 \`\`\`bash
 k -n m2-q16 get pod -o wide                                            # ErrImageNeverPull trên cka-w2
 k -n m2-q16 get pod -l app=toolbox -o jsonpath='{.items[0].status.containerStatuses[0].state.waiting.reason}' > /opt/m2/q16-reason.txt
-# trên cka-w2 (multipass shell cka-w2):
+# trên cka-w2 (ssh cka-w2):
 sudo ctr -n k8s.io images import /opt/m2-images/tools.tar
 sudo crictl images | grep m2.lab                                       # m2.lab/tools  1.0
 # lại trên cka-cp: tạo lại Pod cho kubelet thử ngay (không đổi gì của template)

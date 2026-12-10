@@ -10,7 +10,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { baseProblems, borrowProblems, parseMilestones, programShapeProblems, sessionContentProblems, sessionLabProblems } from "./practice-rules.mjs";
+import { baseProblems, borrowProblems, isLabless, labReferenceProblems, parseMilestones, programShapeProblems, sessionContentProblems, sessionLabProblems } from "./practice-rules.mjs";
 
 // scripts/ nằm trong webapp/ — mọi đường dẫn tính từ gốc webapp.
 const WEBAPP = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -116,7 +116,7 @@ const EXPECTED = {
     // hành TĂNG DẦN theo từng đợt nội dung; sửa ở đây TRƯỚC khi phát hành buổi.
     "practice-sessions:ckad": 43,
     "practice-sessions:cka": 53,
-    "practice-published:ckad": 34,
+    "practice-published:ckad": 43,
     "practice-published:cka": 53,
     // Chương trình ssia: 17 chặng (chương 2–18 của sách), 53 buổi. Số buổi đã phát hành TĂNG DẦN
     // theo từng đợt nội dung (đợt 1 = st02–st04, s01–s08); sửa ở đây TRƯỚC khi phát hành buổi.
@@ -1492,7 +1492,7 @@ await check("PR7 — buổi khung có đủ trường bắt buộc", () => {
       const kind = sessionKind(s);
       if (!SESSION_KINDS.includes(kind)) { bad.push(`${at}: kind "${kind}" lạ`); continue; }
       if (kind === "borrow") continue; // buổi mượn: PR13 kiểm
-      for (const k of ["id", "stage", "title", "stateIn", "stateOut"]) {
+      for (const k of ["id", "stage", "title", ...(isLabless(p) ? [] : ["stateIn", "stateOut"])]) {
         if (!nonEmptyStr(s[k])) bad.push(`${at}: thiếu ${k}`);
       }
       if (!("domain" in s)) bad.push(`${at}: thiếu domain (null nếu ngoài đề thi)`);
@@ -1549,7 +1549,7 @@ await check("PR8 — buổi đã phát hành có đủ nội dung; link #/docs, 
       if (!strList(s.hints, 2)) bad.push(`${at}: hints cần ≥2`);
       if (!nonEmptyStr(s.solution)) bad.push(`${at}: thiếu solution`);
       if (!strList(s.tips, 2)) bad.push(`${at}: tips cần ≥2`);
-      const outcomeKeys = (p.project?.pieces?.length ? ["md", "verifyOutput", "projectDelta"] : ["md", "verifyOutput"]);
+      const outcomeKeys = ["md", ...(isLabless(p) ? [] : ["verifyOutput"]), ...(p.project?.pieces?.length ? ["projectDelta"] : [])];
       for (const k of outcomeKeys) {
         if (!nonEmptyStr(s.outcome?.[k])) bad.push(`${at}: thiếu outcome.${k}`);
       }
@@ -1601,6 +1601,7 @@ await check("PR10 — đề mock: id câu không trùng, domain hợp lệ, tr�
 await check("PR11 — thư mục lab khớp dữ liệu (ORDER, script buổi đã phát hành, mock, mốc, lỗi gây có chủ ý)", () => {
   const bad = [];
   for (const p of PROGRAMS) {
+    if (isLabless(p)) continue; // chương trình chỉ có nội dung: PR15 canh việc không còn nhắc lab
     const dir = join(LABS, p.id);
     const orderFile = join(dir, "sessions", "ORDER");
     const own = orderedSessions(p).filter((s) => s.kind !== "borrow");
@@ -1705,6 +1706,12 @@ await check("PR14 — trạng thái gốc (env.base): nguồn, VM, mốc, LAB_BA
     const envFile = join(LABS, p.id, "env.sh");
     bad.push(...baseProblems(p, PROGRAMS_BY_ID, milestonesOf, existsSync(envFile) ? readFileSync(envFile, "utf8") : null));
   }
+  expect(!bad.length, bad.join("; "));
+});
+
+await check("PR15 — chương trình env.tool none không nhắc ./labs/lab trong buổi, mock, chặng, project", () => {
+  const bad = [];
+  for (const p of PROGRAMS) bad.push(...labReferenceProblems(p));
   expect(!bad.length, bad.join("; "));
 });
 

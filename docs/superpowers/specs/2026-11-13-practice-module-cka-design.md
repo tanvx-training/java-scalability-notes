@@ -1,6 +1,6 @@
 # Module Thực hành và chương trình thực hành CKA — bản thiết kế
 
-Ngày: 2026-11-13. Trạng thái: chờ duyệt.
+Ngày: 2026-11-13. Trạng thái: đã triển khai; Chương trình nay chỉ còn nội dung, không có VM lab; xem `2026-12-10-practice-content-only-design.md`.
 
 Quy ước trong tài liệu: **[Đã chốt]** là điều người dùng nói hoặc xác nhận; **[Đề xuất]** là lựa chọn của người viết thiết kế, người dùng đã xem nhưng chưa phản đối; **[Tự quyết]** là lựa chọn của người viết mà người dùng chưa xem riêng; **[Builder]** là phần để người triển khai quyết.
 

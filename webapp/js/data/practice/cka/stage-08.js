@@ -69,12 +69,10 @@ topologySpreadConstraints:
       { label: "kubernetes.io: Pod lifecycle — Termination of Pods", href: "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination" },
       { label: "Spring Boot: Graceful Shutdown", href: "https://docs.spring.io/spring-boot/reference/web/graceful-shutdown.html" },
     ],
-    stateIn: "Đầu ra s40 (cluster 1.36.6): release shop chart 0.1.0, gateway và catalog 2 replica, order 1 replica, chưa có PDB. `./labs/lab begin cka s41` kiểm đầu vào bằng check.sh riêng (release shop deployed với javaOpts và order 2.0 như cuối s37, release demo, demo-canary đã gỡ, đáp án s40: những gì buổi này không được đổi) và đặt vòng request ~/drills/s41/loop.sh.",
-    stateOut: "Release shop chart 0.2.0: order 2 replica; gateway, catalog, order trải theo topologySpreadConstraints, mỗi service một Pod Ready trên cka-w1 và một trên cka-w2; PDB gateway-pdb, catalog-pdb, order-pdb (minAvailable 1) trong chart; catalog, order, postgres-0 dùng PriorityClass shop-critical như gateway (postgres qua ~/shop/postgres.yaml); ~/drills/s41/loop.log ghi một vòng drain/uncordon cka-w1 với 0 request lỗi; cka-w1 Ready, schedulable.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s41`. Trên cka-cp: `k get pod -o wide -l 'app in (gateway,catalog,order)'`, `k get pdb`. Mỗi service có mấy replica, nằm trên node nào? Nếu drain cka-w1 bây giờ thì service nào chắc chắn mất request? Đọc `~/drills/s41/loop.sh` (phần đầu tệp) để biết nó ghi gì.",
+        text: "Trên cka-cp: `mkdir -p ~/drills/s41`, `k get pod -o wide -l 'app in (gateway,catalog,order)'`, `k get pdb`. Mỗi service có mấy replica, nằm trên node nào? Nếu drain cka-w1 bây giờ thì service nào chắc chắn mất request? Chuẩn bị vòng request cho t4–t6: một vòng `curl` mỗi 0,5 giây tới `http://<IP cka-w1>:30180/api/products` (NodePort `gateway-nodeport` của s27), mỗi dòng ghi giờ, mã HTTP và mã thoát của curl vào `~/drills/s41/loop.log` (lệnh ở Cách xử lý mục 1).",
       },
       {
         id: "t2",
@@ -86,19 +84,19 @@ topologySpreadConstraints:
       },
       {
         id: "t4",
-        text: "Tình huống hỏng (cố ý): đặt `order.pdb.minAvailable: 2`, upgrade lại, `k get pdb order-pdb` (ALLOWED DISRUPTIONS bằng mấy?). `~/drills/s41/loop.sh start ~/drills/s41/loop.log`, rồi `k drain cka-w1 --ignore-daemonsets --delete-emptydir-data --timeout=45s`. Đọc thông báo lặp lại, Pod nào kẹt, drain dừng thế nào. `k get pod -o wide`: Pod nào đã đi, Pod nào `Pending`, vì sao? Gỡ: `k uncordon cka-w1` trước (để Pod Pending có chỗ), trả `minAvailable: 1`, upgrade lại với `--wait`.",
+        text: "Tình huống hỏng (cố ý): đặt `order.pdb.minAvailable: 2`, upgrade lại, `k get pdb order-pdb` (ALLOWED DISRUPTIONS bằng mấy?). Bật vòng request (một cửa sổ tmux riêng), rồi `k drain cka-w1 --ignore-daemonsets --delete-emptydir-data --timeout=45s`. Đọc thông báo lặp lại, Pod nào kẹt, drain dừng thế nào. `k get pod -o wide`: Pod nào đã đi, Pod nào `Pending`, vì sao? Gỡ: `k uncordon cka-w1` trước (để Pod Pending có chỗ), trả `minAvailable: 1`, upgrade lại với `--wait`.",
       },
       {
         id: "t5",
-        text: "Vòng thật: (vòng request vẫn chạy, hay `loop.sh start` lại) `k cordon cka-w1`, `k drain cka-w1 --ignore-daemonsets --delete-emptydir-data`. Ghi thời gian drain. `k get pod -A -o wide --field-selector spec.nodeName=cka-w1`: còn những Pod nào và vì sao chúng được ở lại? `tail -f ~/drills/s41/loop.log` ở terminal khác trong lúc drain.",
+        text: "Vòng thật: (vòng request vẫn chạy; nếu đã dừng thì bật lại) `k cordon cka-w1`, `k drain cka-w1 --ignore-daemonsets --delete-emptydir-data`. Ghi thời gian drain. `k get pod -A -o wide --field-selector spec.nodeName=cka-w1`: còn những Pod nào và vì sao chúng được ở lại? `tail -f ~/drills/s41/loop.log` và `k get pod -o wide -w` ở hai cửa sổ khác trong lúc drain.",
       },
       {
         id: "t6",
-        text: "`k uncordon cka-w1`. Pod `Pending` đi đâu? Service nào giờ có cả hai Pod trên cka-w2? `k rollout restart deploy/<tên>` cho service đó và xem Pod mới trải ra hai node. `~/drills/s41/loop.sh stop ~/drills/s41/loop.log`: bao nhiêu request, bao nhiêu lỗi? `grep '^#' ~/drills/s41/loop.log`: đọc từng dòng trạng thái (cordon, `ev:cka-w1=N` là số Pod đang bị đuổi qua Eviction API, số Pod trên cka-w1 về 0, uncordon).",
+        text: "`k uncordon cka-w1`. Pod `Pending` đi đâu? Service nào giờ có cả hai Pod trên cka-w2? `k rollout restart deploy/<tên>` cho service đó và xem Pod mới trải ra hai node. Dừng vòng request (Ctrl-c): `wc -l ~/drills/s41/loop.log` cho bao nhiêu request, `awk '$2!=200' ~/drills/s41/loop.log | wc -l` cho bao nhiêu lỗi? Đọc lại những gì cửa sổ `k get pod -o wide -w` đã ghi: lúc cordon, Pod trên cka-w1 bị đuổi qua Eviction API (đó là drain; `k delete pod` thì không), số Pod trên cka-w1 về 0, rồi uncordon.",
       },
       {
         id: "t7",
-        text: "Trên Mac: `./labs/lab verify cka s41` phải 3/3. Rồi trả lời miệng: một Pod gateway nhận `SIGTERM` lúc 10:00:00, khi nào nó ngừng nhận request mới, khi nào kubelet `SIGKILL` nếu ứng dụng treo? (preStop, graceful shutdown, `terminationGracePeriodSeconds` của chart).",
+        text: "Tự kiểm: `k get pdb` có `gateway-pdb`, `catalog-pdb`, `order-pdb` (`minAvailable: 1`, ALLOWED DISRUPTIONS ≥ 1) và `helm list -n shop` ra `shop-0.2.0` `deployed`; `k get deploy` gateway, catalog, order ≥ 2 replica Available và `k get pod -o wide -l 'app in (gateway,catalog,order)'` có Pod Ready của mỗi service trên cả cka-w1 lẫn cka-w2; `k get deploy,sts -o custom-columns=NAME:.metadata.name,PC:.spec.template.spec.priorityClassName` cho `shop-critical` ở gateway, catalog, order, postgres; `awk '$2!=200' ~/drills/s41/loop.log` rỗng; `k get node` cka-w1 và cka-w2 không còn `SchedulingDisabled`. Rồi trả lời miệng: một Pod gateway nhận `SIGTERM` lúc 10:00:00, khi nào nó ngừng nhận request mới, khi nào kubelet `SIGKILL` nếu ứng dụng treo? (preStop, graceful shutdown, `terminationGracePeriodSeconds` của chart).",
       },
     ],
     hints: [
@@ -107,9 +105,9 @@ topologySpreadConstraints:
       "`cannot delete DaemonSet-managed Pods (use --ignore-daemonsets to ignore)`: thiếu cờ. `cannot delete Pods with local storage (use --delete-emptydir-data to override)`: có Pod dùng emptyDir.",
       "Pod thay ở trạng thái `Pending` với `0/3 nodes are available: 1 Insufficient memory, 1 node(s) had untolerated taint(s) {node-role.kubernetes.io/control-plane: }, 1 node(s) were unschedulable` (đọc `k describe pod`): cka-w2 hết chỗ theo requests. Bình thường trong lúc drain; Pod còn lại vẫn phục vụ.",
       "`postgres-0: Preempted by pod … on node cka-w2` trong `k get events` lúc drain cka-w1 (đo, trước khi sửa priority), shop trả `000`/`503`: Pod thay của gateway (shop-critical) đá Pod priority 0. Cho catalog, order, postgres cùng PriorityClass với gateway (t3). Gỡ ngay lúc đó: uncordon, và nếu postgres-0 vẫn `Insufficient memory` thì xoá một Pod gateway trên cka-w2 để spread đưa nó sang cka-w1.",
-      "Sau uncordon, verify báo `gateway: Pod Ready chỉ ở cka-w2`: uncordon không dời Pod về. `k rollout restart deploy/gateway` (spread với `matchLabelKeys: [pod-template-hash]` trải ReplicaSet mới đều hai node).",
-      "Verify báo `đoạn cordon không có Pod nào bị evict (xoá Pod thay vì drain?)` (đo): bạn cordon rồi `k delete pod`; delete bỏ qua PDB và không để lại dấu Eviction API. Làm lại t5–t6 bằng `k drain`. `Pod trên cka-w1 có trước lúc cordon trong log`: log không khớp Pod đang chạy (log cũ hay viết tay); `~/drills/s41/loop.sh khác bản cho sẵn`: `./labs/lab begin cka s41` đặt lại tệp.",
-      "Dòng log của verify báo `trong đoạn cordon, Pod … trên cka-w1 chưa về 0`: bạn đã cordon/uncordon nhưng chưa drain xong trong lúc vòng chạy. Chạy lại t5–t6 với vòng request đang ghi.",
+      "Sau uncordon, `k get pod -o wide` cho thấy Pod gateway Ready chỉ ở cka-w2: uncordon không dời Pod về. `k rollout restart deploy/gateway` (spread với `matchLabelKeys: [pod-template-hash]` trải ReplicaSet mới đều hai node).",
+      "Cordon rồi `k delete pod` không phải drain: delete bỏ qua PDB và không để lại dấu Eviction API (Pod bị đuổi thật có condition `DisruptionTarget=EvictionByEvictionAPI`: `k get pod <tên> -o jsonpath='{.status.conditions}'`). Làm lại t5–t6 bằng `k drain`.",
+      "Nếu Pod của shop trên cka-w1 chưa về 0 khi bạn uncordon thì drain chưa xong. Chạy lại t5–t6 với vòng request đang ghi.",
     ],
     solution: `Output là của máy soạn bài (2026-11-20, Kubernetes 1.36.6, Helm v4.3.2); tên Pod, số revision, thời điểm sẽ khác. Context đã ở namespace shop.
 
@@ -124,13 +122,13 @@ k get pod -o wide -l 'app in (gateway,catalog,order)' | awk '{print $1, $3, $7}'
 # order-86498bc69d-nztnv   Running cka-w1      ← một replica: drain cka-w1 là mất order
 k get pdb -A
 # kube-system   calico-kube-controllers   N/A   1   1   6d      (shop chưa có PDB nào)
-~/drills/s41/loop.sh start ~/drills/s41/loop.log
-# đã chạy nền (PID 11849), ghi vào /home/ubuntu/drills/s41/loop.log; dừng: … stop …
-head -4 ~/drills/s41/loop.log
-# # 1795111973 01:12:53 start http://192.168.252.36:30180/api/products
-# # 1795111973 01:12:53 nodes cka-cp=v1.36.6/sched cka-w1=v1.36.6/sched cka-w2=v1.36.6/sched pods cka-cp=0 cka-w1=3 cka-w2=2
-# 1795111973.698 01:12:53 200 0.513784
-# 1795111973.758 01:12:53 200 0.047928
+mkdir -p ~/drills/s41
+IP=$(k get node cka-w1 -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
+while :; do echo "$(date +%T) $(curl -s -o /dev/null -m 5 -w '%{http_code} %{exitcode}' http://$IP:30180/api/products)" >> ~/drills/s41/loop.log; sleep 0.5; done      # chạy ở một cửa sổ tmux riêng, Ctrl-c để dừng
+head -3 ~/drills/s41/loop.log
+# 01:12:53 200 0
+# 01:12:53 200 0
+# 01:12:54 200 0
 \`\`\`
 
 **2. Chart 0.2.0: PDB, replica, spread**
@@ -286,21 +284,11 @@ k rollout restart deploy/gateway && k rollout status deploy/gateway      # 44 gi
 k get pod -o wide -l app=gateway | awk '{print $1, $7}'
 # gateway-68c4768b4f-vn7cr cka-w2
 # gateway-68c4768b4f-vzxmk cka-w1
-~/drills/s41/loop.sh stop ~/drills/s41/loop.log
-# đã dừng; 1286 request, 0 lỗi
-grep '^#' ~/drills/s41/loop.log      # (lần chạy của apply.sh, bản loop.sh có ev:, 188 request, 0 lỗi)
-# # 1795126263 05:11:03 start http://192.168.252.36:30180/api/products
-# # 1795126264 05:11:04 nodes cka-cp=v1.36.6/sched cka-w1=v1.36.6/sched cka-w2=v1.36.6/sched pods cka-cp=0 cka-w1=3 cka-w2=4
-# # 1795126276 05:11:16 nodes cka-cp=v1.36.6/sched cka-w1=v1.36.6/cordon cka-w2=v1.36.6/sched pods cka-cp=0 cka-w1=3 cka-w2=4 ev:cka-w1=3
-# # 1795126287 05:11:27 nodes cka-cp=v1.36.6/sched cka-w1=v1.36.6/cordon cka-w2=v1.36.6/sched pods cka-cp=0 cka-w1=0 cka-w2=4
-# # 1795126319 05:11:59 nodes cka-cp=v1.36.6/sched cka-w1=v1.36.6/sched cka-w2=v1.36.6/sched pods cka-cp=0 cka-w1=1 cka-w2=4
-# # 1795126332 05:12:12 nodes cka-cp=v1.36.6/sched cka-w1=v1.36.6/sched cka-w2=v1.36.6/sched pods cka-cp=0 cka-w1=3 cka-w2=4
-# # 1795126359 05:12:39 stop
+# Ctrl-c ở cửa sổ vòng request
+wc -l ~/drills/s41/loop.log; awk '$2!=200' ~/drills/s41/loop.log | wc -l      # 1286 request, 0 lỗi (lần làm tay)
 \`\`\`
 
-Đọc từ trên xuống: cordon lúc 05:11:16 và cùng lúc ba Pod trên cka-w1 mang condition "bị đuổi qua Eviction API" (\`ev:cka-w1=3\`: đó là drain, \`k delete pod\` thì không có), Pod shop trên cka-w1 về 0 sau 11 giây, uncordon trước 05:11:59, ba Pod trở lại cka-w1 lúc 05:12:12. Lần làm tay trên máy soạn bài: 1286 request trong ~10 phút (gồm cả lần drain treo, lần upgrade lỗi và lần drain thật), không request nào khác 200. Lúc drain, cka-w2 còn 370 MB available (\`free -m\`).
-
-Lời giải tự động: \`labs/cka/sessions/s41/apply.sh\` (chép các tệp đổi của chart ở \`files/chart/\` đè lên \`~/charts/shop\`, upgrade, rồi \`files/solve.sh\`: vòng request, cordon + drain + uncordon cka-w1, \`rollout restart\` service nào dồn về một worker; chạy lại được, mỗi lần là một vòng drain mới).`,
+Đọc từ trên xuống (theo cửa sổ \`k get pod -o wide -w\`): cordon rồi ba Pod trên cka-w1 mang condition "bị đuổi qua Eviction API" (đó là drain, \`k delete pod\` thì không), Pod shop trên cka-w1 về 0 sau khoảng 11 giây, rồi uncordon và ba Pod trở lại cka-w1 sau khoảng nửa phút. Lần làm tay trên máy soạn bài: 1286 request trong ~10 phút (gồm cả lần drain treo, lần upgrade lỗi và lần drain thật), không request nào khác 200. Lúc drain, cka-w2 còn 370 MB available (\`free -m\`).`,
     exam: {
       patterns: [
         "\"Đưa node X vào bảo trì, chuyển hết Pod đi, rồi đưa trở lại\" — `k drain X --ignore-daemonsets --delete-emptydir-data` (thêm `--force` nếu đề có Pod trần), làm việc, `k uncordon X`; kiểm `k get node` không còn `SchedulingDisabled`.",
@@ -329,14 +317,9 @@ Lời giải tự động: \`labs/cka/sessions/s41/apply.sh\` (chép các tệp 
       "Sau `uncordon`, `k get pod -o wide`: Pod không tự quay về. Cần trải lại thì `rollout restart`.",
     ],
     outcome: {
-      md: `shop sống qua một lần bảo trì node: mỗi service hai Pod trên hai worker, PDB buộc drain đuổi từng Pod một, Spring Boot tắt êm, và vòng 2 request/giây không thấy lỗi nào. Trên Mac:
+      md: `shop sống qua một lần bảo trì node: mỗi service hai Pod trên hai worker, PDB buộc drain đuổi từng Pod một, Spring Boot tắt êm, và vòng 2 request/giây không thấy lỗi nào. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s41
-\`\`\`
-
-Verify đọc ba PDB \`gateway-pdb\`, \`catalog-pdb\`, \`order-pdb\`: \`minAvailable: 1\` (không \`maxUnavailable\`), selector \`app=<service>\`, nằm trong manifest của release shop (tạo bằng \`kubectl\` ngoài chart: đỏ), healthy ≥ 2 và ALLOWED DISRUPTIONS ≥ 1 (\`minAvailable: 2\`: đỏ, đo), values \`<service>.pdb.minAvailable\` là 1, và không PDB nào khác chọn Pod của ba service (một PDB \`shop-all\` \`--min-available=2\` thêm vào: đỏ, đo). Release shop \`deployed\`, chart \`shop-0.2.0\`, \`javaOpts\` và \`order.image.tag\` như cuối s37; Deployment gateway, catalog, order ≥ 2 replica (catalog: HPA \`minReplicas\` ≥ 2), pod template trải theo \`kubernetes.io/hostname\` (\`topologySpreadConstraints\` \`maxSkew: 1\` hay \`podAntiAffinity\`) và cách trải đó có trong manifest của release; Pod Ready của mỗi service có trên cả cka-w1 lẫn cka-w2; catalog, order (trong chart) và StatefulSet postgres (cả trong \`~/shop/\`) có priority không thấp hơn PriorityClass của gateway (thiếu: đỏ). \`~/drills/s41/loop.log\`: có một đoạn cka-w1 bị cordon, trong đoạn đó số Pod gateway/catalog/order trên cka-w1 về 0 rồi node được uncordon (cordon/uncordon không drain: đỏ, đo), ≥ 20 request trong đoạn, không khoảng hở nào quá 8 giây (mỗi request chờ tối đa 5 giây), và cả log không có request nào khác 200. Bằng chứng drain là thật: trong đoạn đó \`loop.sh\` thấy ít nhất một Pod trên cka-w1 bị đuổi qua Eviction API (\`ev:cka-w1\`, condition \`DisruptionTarget=EvictionByEvictionAPI\`; cordon rồi \`k delete pod\`: đỏ, đo), mọi Pod gateway/catalog/order đang ở cka-w1 được tạo sau lúc cordon trong log (log viết tay mang giờ hiện tại: đỏ, đo), và \`~/drills/s41/loop.sh\` đúng bản cho sẵn (sửa tệp: đỏ). Ba node Ready, cka-w1 và cka-w2 schedulable.`,
-      verifyOutput: "lab: kiểm s41\n  (chờ apiserver và Deployment của shop, nếu đang khởi động: tối đa ~15 phút)\n  ✓ PDB gateway-pdb, catalog-pdb, order-pdb trong chart: minAvailable 1, selector app=<service>, ALLOWED DISRUPTIONS ≥ 1; không PDB thừa\n  ✓ Release shop deployed (shop-0.2.0, javaOpts và order 2.0 như cũ); gateway, catalog, order ≥ 2 replica, trải theo hostname trong chart, Pod Ready trên cka-w1 và cka-w2; catalog, order, postgres có priority không thấp hơn gateway\n  ✓ ~/drills/s41/loop.log: drain cka-w1 (cordon → Pod bị evict, về 0 → uncordon) với request đều, 0 lỗi; Pod trên cka-w1 tạo sau lúc cordon; ba node Ready, hai worker schedulable\n  → 3/3 đạt",
+Tự kiểm bằng cách đọc ba PDB \`gateway-pdb\`, \`catalog-pdb\`, \`order-pdb\`: \`minAvailable: 1\` (không \`maxUnavailable\`), selector \`app=<service>\`, nằm trong manifest của release shop (tạo bằng \`kubectl\` ngoài chart: sai), healthy ≥ 2 và ALLOWED DISRUPTIONS ≥ 1 (\`minAvailable: 2\`: sai, đo), values \`<service>.pdb.minAvailable\` là 1, và không PDB nào khác chọn Pod của ba service (một PDB \`shop-all\` \`--min-available=2\` thêm vào: sai, đo). Release shop \`deployed\`, chart \`shop-0.2.0\`, \`javaOpts\` và \`order.image.tag\` như cuối s37; Deployment gateway, catalog, order ≥ 2 replica (catalog: HPA \`minReplicas\` ≥ 2), pod template trải theo \`kubernetes.io/hostname\` (\`topologySpreadConstraints\` \`maxSkew: 1\` hay \`podAntiAffinity\`) và cách trải đó có trong manifest của release; Pod Ready của mỗi service có trên cả cka-w1 lẫn cka-w2; catalog, order (trong chart) và StatefulSet postgres (cả trong \`~/shop/\`) có priority không thấp hơn PriorityClass của gateway (thiếu: sai). \`~/drills/s41/loop.log\` (vòng request của bạn): ≥ 20 request trong lúc drain, không khoảng hở nào quá 8 giây (mỗi request chờ tối đa 5 giây), và cả log không có request nào khác 200. Bằng chứng drain là thật: ít nhất một Pod trên cka-w1 bị đuổi qua Eviction API (condition \`DisruptionTarget=EvictionByEvictionAPI\`; cordon rồi \`k delete pod\` không để lại dấu đó) và Pod của shop trên cka-w1 về 0 rồi node được uncordon. Ba node Ready, cka-w1 và cka-w2 schedulable.`,
       projectDelta: "Chart shop lên 0.2.0: order 2 replica, ba service trải đều hai worker bằng topologySpreadConstraints, có PDB minAvailable 1 và cùng PriorityClass với gateway (postgres cũng vậy). Từ đây bảo trì một worker không làm shop mất request; đó là điều kiện để nâng cấp cluster ở s42.",
     },
     review: [
@@ -390,7 +373,7 @@ Repo pkgs.k8s.io **tách theo minor**: không đổi URL ở bước 0 thì \`ap
 
 **Version skew policy: vì sao thứ tự là control plane rồi worker, và chỉ một minor.** Chính sách của Kubernetes (từ 1.28): kube-apiserver là mốc; \`kubelet\` và \`kube-proxy\` **không được mới hơn** apiserver và được **cũ hơn tối đa ba minor**; kube-controller-manager, kube-scheduler cũ hơn tối đa **một** minor; \`kubectl\` lệch ±1. Nên lúc cka-cp đã 1.37 mà hai worker còn 1.36 là hợp lệ (đo: \`k get node\` có ba node Ready với hai bản khác nhau suốt mười phút), còn worker 1.37 dưới apiserver 1.36 thì không. \`kubeadm upgrade apply\` từ chối nhảy hai minor (1.36 → 1.38): mỗi lần nâng một minor vì mỗi minor có thể đổi API, cờ, định dạng lưu trong etcd, và bản trung gian là nơi chuyển đổi đó được kiểm thử.
 
-**Vì sao drain từng node mà shop không mất request, và vì sao cka-w2 thì có.** s41 đã cho mỗi service hai Pod trên hai worker với PDB. Drain cka-cp chỉ đuổi các controller ghim control plane (ingress-nginx, NGINX Gateway Fabric và data plane \`shop-gw\`, cert-manager, demo, local-path-provisioner: 8 Pod \`Pending\` trong ~1 phút, đo), nên Ingress (:30080) và Gateway (:30280) tạm mất, còn đường \`gateway-nodeport\` :30180 thì không: vòng request của buổi đi qua 30180. **Nhưng DNS thì có.** \`kubeadm upgrade apply\` trả về khi Deployment CoreDNS và DaemonSet kube-proxy **còn đang rollout**; kubeadm cũng không tạo PDB cho CoreDNS. Lần chạy tự động đầu tiên drain cka-cp 7 giây sau \`upgrade apply\`: Pod CoreDNS cũ trên cka-cp bị đuổi khi Pod mới còn \`Readiness probe failed\`, khoảng 25 giây không có CoreDNS Ready, gateway hết cache DNS của JVM (30 giây) và không phân giải được \`catalog\`: 3 request hết 5 giây rồi 9 request \`503\` \`{"error":"không kết nối được catalog"}\`, 12/1105 lỗi (đo; verify đỏ đúng như vậy). Hai việc trước khi drain cka-cp: \`k -n kube-system rollout status deploy/coredns\` (và \`ds/kube-proxy\`), và PDB \`coredns-pdb\` (\`minAvailable: 1\`, selector \`k8s-app: kube-dns\`) để mọi lần drain sau đuổi CoreDNS từng Pod một. Lần chạy thứ hai (đã có PDB và chờ rollout) vẫn 16 lỗi, lần này **trong** \`upgrade apply\`: DaemonSet kube-proxy thay Pod trên cka-w2 cùng lúc CoreDNS đổi Pod, Pod kube-proxy mới phải kéo image 22 giây, suốt lúc đó rule iptables cũ của cka-w2 còn gửi truy vấn DNS tới Pod CoreDNS đã xoá (đo: Pod kube-proxy cũ của cka-w2 bị xoá, Pod mới kéo image xong sau 22 giây; 16 request lỗi trong 19 giây nằm trong khoảng đó). Vì vậy kéo trước image addon trên mọi worker (\`sudo crictl pull registry.k8s.io/kube-proxy:v1.37.2\`, \`coredns/coredns:v1.14.6\`, \`pause:3.10.2\`) trước \`upgrade apply\`; lần đo tay đã kéo trước và có 0 lỗi. Trang của kubernetes.io không nhắc bước này; nó chỉ quan trọng khi bạn đòi không mất request nào. Drain cka-w1: như s41.
+**Vì sao drain từng node mà shop không mất request, và vì sao cka-w2 thì có.** s41 đã cho mỗi service hai Pod trên hai worker với PDB. Drain cka-cp chỉ đuổi các controller ghim control plane (ingress-nginx, NGINX Gateway Fabric và data plane \`shop-gw\`, cert-manager, demo, local-path-provisioner: 8 Pod \`Pending\` trong ~1 phút, đo), nên Ingress (:30080) và Gateway (:30280) tạm mất, còn đường \`gateway-nodeport\` :30180 thì không: vòng request của buổi đi qua 30180. **Nhưng DNS thì có.** \`kubeadm upgrade apply\` trả về khi Deployment CoreDNS và DaemonSet kube-proxy **còn đang rollout**; kubeadm cũng không tạo PDB cho CoreDNS. Lần chạy đầu tiên drain cka-cp 7 giây sau \`upgrade apply\`: Pod CoreDNS cũ trên cka-cp bị đuổi khi Pod mới còn \`Readiness probe failed\`, khoảng 25 giây không có CoreDNS Ready, gateway hết cache DNS của JVM (30 giây) và không phân giải được \`catalog\`: 3 request hết 5 giây rồi 9 request \`503\` \`{"error":"không kết nối được catalog"}\`, 12/1105 lỗi (đo). Hai việc trước khi drain cka-cp: \`k -n kube-system rollout status deploy/coredns\` (và \`ds/kube-proxy\`), và PDB \`coredns-pdb\` (\`minAvailable: 1\`, selector \`k8s-app: kube-dns\`) để mọi lần drain sau đuổi CoreDNS từng Pod một. Lần chạy thứ hai (đã có PDB và chờ rollout) vẫn 16 lỗi, lần này **trong** \`upgrade apply\`: DaemonSet kube-proxy thay Pod trên cka-w2 cùng lúc CoreDNS đổi Pod, Pod kube-proxy mới phải kéo image 22 giây, suốt lúc đó rule iptables cũ của cka-w2 còn gửi truy vấn DNS tới Pod CoreDNS đã xoá (đo: Pod kube-proxy cũ của cka-w2 bị xoá, Pod mới kéo image xong sau 22 giây; 16 request lỗi trong 19 giây nằm trong khoảng đó). Vì vậy kéo trước image addon trên mọi worker (\`sudo crictl pull registry.k8s.io/kube-proxy:v1.37.2\`, \`coredns/coredns:v1.14.6\`, \`pause:3.10.2\`) trước \`upgrade apply\`; lần đo tay đã kéo trước và có 0 lỗi. Trang của kubernetes.io không nhắc bước này; nó chỉ quan trọng khi bạn đòi không mất request nào. Drain cka-w1: như s41.
 
 cka-w2 khác: \`postgres-0\` là StatefulSet 1 replica, PV \`local-path\` ghim cka-w2 bằng \`nodeAffinity\` (s24). Drain cka-w2 đuổi \`postgres-0\`; Pod mới chỉ chạy được ở cka-w2 mà cka-w2 đang cordon, nên \`Pending\` (\`didn't match PersistentVolume's node affinity\`, \`were unschedulable\`) tới khi uncordon. Suốt lúc đó catalog và order không có database: \`/api/products\` chờ kết nối rồi hết giờ. Đo (lần chạy cuối, \`loop.sh\` chờ tối đa 5 giây mỗi request): 13/267 request lỗi, cả 13 là hết giờ, trong **60 giây** từ lúc drain tới khi postgres-0 Ready và Hikari nối lại; lần đo tay trước đó (curl chờ 2 giây) 50/192 lỗi trong 103 giây. Cửa sổ dài ngắn tuỳ lúc postgres-0 được đuổi và lúc kubelet cka-w2 lên lại. PDB không cứu được: \`minAvailable: 1\` cho StatefulSet 1 replica chỉ làm drain treo. Gỡ thật sự cần bỏ ràng buộc vào một node: storage mạng (CSI: NFS, Ceph, EBS) để Pod lên node khác cùng dữ liệu, hay PostgreSQL có bản sao (operator như CloudNativePG, Patroni) để failover. Lab ghi nhận cái giá đó bằng \`W2_OUTAGE_SECONDS\`, đúng việc của một kỹ sư vận hành: biết node nào nâng là có gián đoạn, đo nó, báo trước.
 
@@ -407,16 +390,14 @@ cka-w2 khác: \`postgres-0\` là StatefulSet 1 replica, PV \`local-path\` ghim c
       { label: "kubernetes.io: Volumes — local (ràng buộc node của PV cục bộ)", href: "https://kubernetes.io/docs/concepts/storage/volumes/#local" },
       { label: "cert-manager: Supported Releases (bảng Kubernetes được hỗ trợ)", href: "https://cert-manager.io/docs/releases/" },
     ],
-    stateIn: "Đầu ra s41 (mốc trước nâng cấp là st7-done): cluster 1.36.6, gói 1.36.6-1.1 hold, repo apt v1.36; shop chart 0.2.0 có PDB, hai Pod mỗi service trên hai worker. `./labs/lab begin cka s42` kiểm đầu vào bằng check.sh riêng (PDB, release shop, log drain của s41; không đòi Pod trên cả hai worker vì chính buổi này drain từng node), đặt ~/drills/s42/loop.sh và xoá answers.env cũ.",
-    stateOut: "Ba node v1.37.2 Ready, schedulable; control plane, etcd 3.7.0-0, CoreDNS v1.14.6 (có PDB coredns-pdb), kube-proxy theo kubeadm 1.37.2; gói kubeadm/kubelet/kubectl 1.37.2-1.1 hold, repo apt v1.37 trên cả ba node; ~/drills/s42/loop-cp-w1.log 0 request lỗi khi nâng cka-cp và cka-w1; loop-w2.log ghi khoảng gián đoạn khi nâng cka-w2 (postgres-0, PV local-path), W2_OUTAGE_SECONDS và SKEW_RULE trong answers.env; shop, Ingress, Gateway, cert-manager chạy như trước. Mốc st8-upgraded chụp ở đây.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s42`. Mở trang \"Upgrading kubeadm clusters\" (kubernetes.io, ô tìm kiếm: `kubeadm upgrade`): tìm được trong 30 giây không? `k get node -o wide`, `kubeadm version -o short`, `apt-mark showhold`, `cat /etc/apt/sources.list.d/kubernetes.list`. Trên trang Version Skew Policy: kubelet được cũ hơn kube-apiserver tối đa mấy minor? Ghi `SKEW_RULE=<số>` vào `~/drills/s42/answers.env`.",
+        text: "Trên cka-cp, `mkdir -p ~/drills/s42`. Mở trang \"Upgrading kubeadm clusters\" (kubernetes.io, ô tìm kiếm: `kubeadm upgrade`): tìm được trong 30 giây không? `k get node -o wide`, `kubeadm version -o short`, `apt-mark showhold`, `cat /etc/apt/sources.list.d/kubernetes.list`. Trên trang Version Skew Policy: kubelet được cũ hơn kube-apiserver tối đa mấy minor? Ghi `SKEW_RULE=<số>` vào `~/drills/s42/answers.env`.",
       },
       {
         id: "t2",
-        text: "Vòng request cho phần không được gián đoạn: `~/drills/s42/loop.sh start ~/drills/s42/loop-cp-w1.log`. **Một log phải chứa cả lúc cka-cp lẫn cka-w1 lên 1.37**: đừng `stop`/`start` lại vòng này cho tới hết t5 (`start` ghi đè log). Lỡ khởi động lại sau khi cka-cp đã nâng thì log mất đoạn cka-cp và verify dòng đó đỏ mãi; gỡ bằng `./labs/lab restore cka s41` (khoảng 11 phút) rồi làm lại từ t2. cka-cp: đổi repo sang `v1.37` (`sudo sed -i 's#/v1.36/#/v1.37/#' …`), `sudo apt-get update`, `apt-cache madison kubeadm`, unhold/cài `kubeadm=1.37.2-1.1`/hold, `kubeadm version -o short`. `sudo kubeadm config images pull --kubernetes-version v1.37.2` (kéo trước image, máy soạn bài mất 6 phút); trên cka-w1 và cka-w2 `sudo crictl pull` ba image `kube-proxy`, `coredns`, `pause` mà `kubeadm config images list --kubernetes-version v1.37.2` in ra. `sudo kubeadm upgrade plan`: những thành phần nào đổi bản, cái nào phải nâng tay?",
+        text: "Vòng request cho phần không được gián đoạn: một vòng `curl` mỗi 0,5 giây tới `http://<IP cka-w1>:30180/api/products` như ở s41, nhưng mỗi dòng ghi giờ dạng epoch, mã HTTP và mã thoát vào `~/drills/s42/loop-cp-w1.log` (lệnh ở Cách xử lý mục 1). **Một log phải chứa cả lúc cka-cp lẫn cka-w1 lên 1.37**: đừng dừng rồi bật lại vòng này cho tới hết t5. Lỡ khởi động lại sau khi cka-cp đã nâng thì log mất đoạn cka-cp, và bạn phải làm lại từ t2 trên một cluster còn 1.36. cka-cp: đổi repo sang `v1.37` (`sudo sed -i 's#/v1.36/#/v1.37/#' …`), `sudo apt-get update`, `apt-cache madison kubeadm`, unhold/cài `kubeadm=1.37.2-1.1`/hold, `kubeadm version -o short`. `sudo kubeadm config images pull --kubernetes-version v1.37.2` (kéo trước image, máy soạn bài mất 6 phút); trên cka-w1 và cka-w2 `sudo crictl pull` ba image `kube-proxy`, `coredns`, `pause` mà `kubeadm config images list --kubernetes-version v1.37.2` in ra. `sudo kubeadm upgrade plan`: những thành phần nào đổi bản, cái nào phải nâng tay?",
       },
       {
         id: "t3",
@@ -428,15 +409,19 @@ cka-w2 khác: \`postgres-0\` là StatefulSet 1 replica, PV \`local-path\` ghim c
       },
       {
         id: "t5",
-        text: "cka-w1 (`ssh cka-w1`): repo, kubeadm như t2, `sudo kubeadm upgrade node`. Trên cka-cp: `k drain cka-w1 --ignore-daemonsets --delete-emptydir-data`. Tình huống hỏng (cố ý): trên cka-w1 cài kubelet/kubectl bằng `sudo NEEDRESTART_MODE=l apt-get install -y kubelet=1.37.2-1.1 kubectl=1.37.2-1.1` và **chưa** restart. `kubelet --version` nói gì, `k get node cka-w1` nói gì? `systemctl show kubelet -p ActiveEnterTimestamp`. Sửa: `sudo systemctl daemon-reload && sudo systemctl restart kubelet`, `k get node`, `k uncordon cka-w1`, `rollout restart` service nào dồn về một worker. `loop.sh stop ~/drills/s42/loop-cp-w1.log`: bao nhiêu lỗi?",
+        text: "cka-w1 (`ssh cka-w1`): repo, kubeadm như t2, `sudo kubeadm upgrade node`. Trên cka-cp: `k drain cka-w1 --ignore-daemonsets --delete-emptydir-data`. Tình huống hỏng (cố ý): trên cka-w1 cài kubelet/kubectl bằng `sudo NEEDRESTART_MODE=l apt-get install -y kubelet=1.37.2-1.1 kubectl=1.37.2-1.1` và **chưa** restart. `kubelet --version` nói gì, `k get node cka-w1` nói gì? `systemctl show kubelet -p ActiveEnterTimestamp`. Sửa: `sudo systemctl daemon-reload && sudo systemctl restart kubelet`, `k get node`, `k uncordon cka-w1`, `rollout restart` service nào dồn về một worker. Dừng vòng request (Ctrl-c): `awk '$2!=200' ~/drills/s42/loop-cp-w1.log | wc -l` cho bao nhiêu lỗi?",
       },
       {
         id: "t6",
-        text: "cka-w2, node giữ `postgres-0`: `loop.sh start ~/drills/s42/loop-w2.log`, rồi làm như t5 (lần này restart kubelet ngay). Trong lúc drain: `k get pod postgres-0 -o wide`, `k describe pod postgres-0 | tail -3`. Sau uncordon, chờ `curl http://<IP cka-w1>:30180/api/products` trả 200, đợi thêm 15 giây, `loop.sh stop ~/drills/s42/loop-w2.log`. Tính khoảng gián đoạn: `grep -v '^#' ~/drills/s42/loop-w2.log | awk '$3!=200 {if(!f) f=$1; l=$1} END {print l-f}'`; ghi `W2_OUTAGE_SECONDS=<số giây, làm tròn>` vào answers.env.",
+        text: "cka-w2, node giữ `postgres-0`: bật một vòng request mới ghi vào `~/drills/s42/loop-w2.log`, rồi làm như t5 (lần này restart kubelet ngay). Trong lúc drain: `k get pod postgres-0 -o wide`, `k describe pod postgres-0 | tail -3`. Sau uncordon, chờ `curl http://<IP cka-w1>:30180/api/products` trả 200, đợi thêm 15 giây, dừng vòng request. Tính khoảng gián đoạn: `awk '$2!=200 {if(!f) f=$1; l=$1} END {print l-f}' ~/drills/s42/loop-w2.log`; ghi `W2_OUTAGE_SECONDS=<số giây, làm tròn>` vào answers.env.",
       },
       {
         id: "t7",
-        text: "Kiểm toàn cảnh: `k get node -o wide`; `k -n kube-system get pod -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image | grep -E 'apiserver|etcd|coredns|proxy'`; trên từng node `apt-mark showhold` và `dpkg -l kubeadm kubelet kubectl | tail -3`; `k -n shop get certificate`, `k -n cert-manager get pod`. Trên Mac: `./labs/lab verify cka s42` phải 5/5. Rồi `./labs/lab snapshot cka st8-upgraded` nếu bạn muốn có mốc của chính mình (lab đã có sẵn).",
+        text: "Kiểm toàn cảnh: `k get node -o wide`; `k -n kube-system get pod -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image | grep -E 'apiserver|etcd|coredns|proxy'`; trên từng node `apt-mark showhold` và `dpkg -l kubeadm kubelet kubectl | tail -3`; `k -n shop get certificate`, `k -n cert-manager get pod`.",
+      },
+      {
+        id: "t8",
+        text: "Tự kiểm: `k get node -o wide` ba node Ready, cùng `v1.37.x`, không cordon; Pod `kube-apiserver`, `kube-controller-manager`, `kube-scheduler` mang image `v1.37.x`, `etcd`, CoreDNS, kube-proxy đúng image `kubeadm config images list --kubernetes-version v1.37.2` in ra; `k -n kube-system get cm kubeadm-config -o yaml | grep kubernetesVersion` ra `v1.37.x`; `k -n kube-system get pdb coredns-pdb` (`minAvailable: 1`).",
       },
     ],
     hints: [
@@ -448,10 +433,10 @@ cka-w2 khác: \`postgres-0\` là StatefulSet 1 replica, PV \`local-path\` ghim c
       "`loop-cp-w1.log` có `000` rồi `503` trong lúc `kubeadm upgrade apply` (đo: 16 lỗi trong 19 giây): Pod kube-proxy mới trên một worker đang kéo image, node đó còn rule cũ trỏ Pod CoreDNS đã xoá. Kéo trước `kube-proxy`, `coredns`, `pause` trên mọi worker bằng `crictl pull` trước `upgrade apply`.",
       "Gõ `kubeadm upgrade apply` trên worker: sai lệnh. Worker (và control plane thứ hai trở đi) dùng `kubeadm upgrade node`.",
       "`postgres-0` `Pending` suốt lúc cka-w2 cordon: đúng như dự kiến (PV local-path ghim cka-w2, s24). Đừng xoá PVC; uncordon là Pod lên lại với dữ liệu cũ.",
-      "Verify báo `W2_OUTAGE_SECONDS=…, log đo …`: đọc lại khoảng từ request lỗi đầu tới request lỗi cuối trong `loop-w2.log`, không phải từ lúc drain tới lúc uncordon.",
+      "Nếu `W2_OUTAGE_SECONDS` lệch số đo từ log: đọc lại khoảng từ request lỗi đầu tới request lỗi cuối trong `loop-w2.log`, không phải từ lúc drain tới lúc uncordon.",
       "`dpkg frontend lock was locked by another process with pid …` (đo trên cka-cp khoảng 14 phút sau khi VM bật lại: `apt-mark` lỗi mã 100), hay dạng của apt-get `E: Could not get lock /var/lib/dpkg/lock-frontend`: `apt-daily-upgrade.timer` của Ubuntu đang chạy unattended-upgrade. Chờ vài phút rồi chạy lại lệnh (`ps aux | grep unattended` để xem nó còn chạy không; `apt-get -o DPkg::Lock::Timeout=600 …` tự chờ). **Đừng xoá tệp khoá** trong `/var/lib/dpkg/`: làm thế khi dpkg đang ghi có thể hỏng cơ sở dữ liệu gói.",
     ],
-    solution: `Output là của máy soạn bài (2026-11-20, nâng 1.36.6 → 1.37.2); thời điểm, tên Pod sẽ khác. **Hai lần đo, ghi rõ từng chỗ:** bước 1–5 là **lần làm tay** (vòng request với curl chờ 2 giây; lần đó chưa có \`coredns-pdb\` và giữa \`upgrade apply\` với drain cka-cp có vài phút); bước 6 và các con số tiêu đề của buổi (gián đoạn cka-w2 ~60 giây) là **lần chạy tự động cuối** của \`apply.sh\` (curl chờ 5 giây, đủ ba bước sửa ở phần Tư duy). Con số của lần làm tay luôn ghi kèm chữ "lần làm tay". Lệnh có \`sudo\` chạy trên node được ghi ở đầu khối; \`k\` luôn chạy trên cka-cp.
+    solution: `Output là của máy soạn bài (2026-11-20, nâng 1.36.6 → 1.37.2); thời điểm, tên Pod sẽ khác. **Hai lần đo, ghi rõ từng chỗ:** bước 1–5 là **lần làm tay** (vòng request với curl chờ 2 giây; lần đó chưa có \`coredns-pdb\` và giữa \`upgrade apply\` với drain cka-cp có vài phút); bước 6 và các con số tiêu đề của buổi (gián đoạn cka-w2 ~60 giây) là **lần chạy thứ hai** (curl chờ 5 giây, đủ ba bước sửa ở phần Tư duy). Con số của lần làm tay luôn ghi kèm chữ "lần làm tay". Lệnh có \`sudo\` chạy trên node được ghi ở đầu khối; \`k\` luôn chạy trên cka-cp.
 
 **1. Đầu buổi**
 
@@ -468,7 +453,8 @@ apt-mark showhold
 # kubectl
 # kubelet
 echo SKEW_RULE=3 >> ~/drills/s42/answers.env
-~/drills/s42/loop.sh start ~/drills/s42/loop-cp-w1.log
+IP=$(k get node cka-w1 -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
+while :; do echo "$(date +%s) $(curl -s -o /dev/null -m 5 -w '%{http_code} %{exitcode}' http://$IP:30180/api/products)" >> ~/drills/s42/loop-cp-w1.log; sleep 0.5; done      # một cửa sổ tmux riêng; Ctrl-c để dừng, đừng dừng trước t5
 \`\`\`
 
 **2. cka-cp: repo, kubeadm, plan**
@@ -536,7 +522,7 @@ k -n kube-system get pod -o wide | grep -E 'coredns|proxy' | awk '{print $1, $3,
 # kube-proxy-fhzdf Running cka-w2
 k get node cka-cp
 # cka-cp   Ready   control-plane   6d1h   v1.36.6     ← VERSION là bản kubelet, chưa nâng
-# Hai lệnh sau thêm vào lời giải SAU lần làm tay (lần làm tay không có chúng, xem Tư duy); output là của lần chạy tự động thứ hai:
+# Hai lệnh sau thêm vào lời giải SAU lần làm tay (lần làm tay không có chúng, xem Tư duy); output là của lần chạy thứ hai:
 k -n kube-system rollout status deploy/coredns && k -n kube-system rollout status ds/kube-proxy
 k -n kube-system create pdb coredns-pdb --selector=k8s-app=kube-dns --min-available=1
 k -n kube-system get pdb
@@ -616,16 +602,17 @@ k get node
 # cka-w2   Ready                      <none>          6d1h   v1.36.6
 k uncordon cka-w1
 k -n shop rollout restart deploy/gateway        # hai Pod gateway đã dồn về cka-w2
-~/drills/s42/loop.sh stop ~/drills/s42/loop-cp-w1.log
-# đã dừng; 2353 request, 0 lỗi
+# Ctrl-c ở cửa sổ vòng request
+wc -l ~/drills/s42/loop-cp-w1.log; awk '$2!=200' ~/drills/s42/loop-cp-w1.log | wc -l      # 2353 request, 0 lỗi (lần làm tay)
 \`\`\`
 
-Lần làm tay: khoảng 19 phút (gồm 6 phút kéo image), control plane khởi động lại, hai lần drain, 2353 request, không lỗi nào. Lần chạy tự động cuối: \`loop-cp-w1.log\` 1234 request, không lỗi nào.
+Lần làm tay: khoảng 19 phút (gồm 6 phút kéo image), control plane khởi động lại, hai lần drain, 2353 request, không lỗi nào. Lần chạy thứ hai: \`loop-cp-w1.log\` 1234 request, không lỗi nào.
 
 **6. cka-w2: node giữ PostgreSQL**
 
 \`\`\`bash
-~/drills/s42/loop.sh start ~/drills/s42/loop-w2.log
+# cửa sổ tmux riêng (IP như trên):
+while :; do echo "$(date +%s) $(curl -s -o /dev/null -m 5 -w '%{http_code} %{exitcode}' http://$IP:30180/api/products)" >> ~/drills/s42/loop-w2.log; sleep 0.5; done
 # trên cka-w2: repo, kubeadm, sudo kubeadm upgrade node như cka-w1
 time k drain cka-w2 --ignore-daemonsets --delete-emptydir-data
 # pod/report-once evicted                     ← Pod trần đã Completed: drain xoá không cần --force
@@ -640,17 +627,16 @@ k get node cka-w2
 # cka-w2   Ready,SchedulingDisabled   <none>   6d1h   v1.37.2
 k uncordon cka-w2
 # chờ 30180 trả 200 (23 giây sau uncordon), đợi thêm 15 giây
-~/drills/s42/loop.sh stop ~/drills/s42/loop-w2.log
-# đã dừng; 267 request, 13 lỗi
-grep -v '^#' ~/drills/s42/loop-w2.log | awk '{print $3}' | sort | uniq -c      # cột 5 là mã thoát của curl: 28 = hết giờ
+# Ctrl-c ở cửa sổ vòng request: 267 request, 13 lỗi
+awk '{print $2}' ~/drills/s42/loop-w2.log | sort | uniq -c      # 000 = curl không nối được hay hết giờ
 #      13 000
 #     254 200
-grep -v '^#' ~/drills/s42/loop-w2.log | awk '$3!=200 {if(!f) f=$1; l=$1} END {print l-f}'
+awk '$2!=200 {if(!f) f=$1; l=$1} END {print l-f}' ~/drills/s42/loop-w2.log
 # 60.3
 echo W2_OUTAGE_SECONDS=60 >> ~/drills/s42/answers.env
 \`\`\`
 
-\`000\` là curl hết 5 giây (mã thoát 28): catalog chờ kết nối database (Hikari) chứ không trả lỗi ngay, nên mỗi request lỗi chiếm 5 giây và vòng chỉ ghi ~1 request/5 giây trong cửa sổ đó. Output của bước này là của lần chạy tự động cuối (cùng lời giải); lần làm tay với curl chờ 2 giây ghi 50/192 lỗi, 103 giây. Lúc cka-w2 drain, cka-w1 còn 443 MB available (\`free -m\`, lần làm tay).
+\`000\` là curl hết 5 giây (mã thoát 28): catalog chờ kết nối database (Hikari) chứ không trả lỗi ngay, nên mỗi request lỗi chiếm 5 giây và vòng chỉ ghi ~1 request/5 giây trong cửa sổ đó. Output của bước này là của lần chạy thứ hai (cùng lời giải); lần làm tay với curl chờ 2 giây ghi 50/192 lỗi, 103 giây. Lúc cka-w2 drain, cka-w1 còn 443 MB available (\`free -m\`, lần làm tay).
 
 **7. Kiểm**
 
@@ -668,9 +654,7 @@ k -n shop get certificate
 # shop-local   True    shop-local-cm-tls   139m
 \`\`\`
 
-Thời gian trên máy soạn bài (không gồm 6 phút kéo image): cka-cp \`upgrade apply\` 3 phút 07 giây, drain + kubelet + uncordon thêm 1 phút 30 giây; cka-w1 từ đổi repo tới uncordon 1 phút 43 giây (gồm cả tình huống hỏng); cka-w2 2 phút 07 giây tới uncordon.
-
-Lời giải tự động: \`labs/cka/sessions/s42/apply.sh\` (đúng các bước trên, từng node qua \`files/node.sh\`: \`repo\`, \`kubeadm\`, \`kubelet\`; node đã ở 1.37.2 với gói hold thì bỏ qua, nên chạy lần hai chỉ ghi lại answers.env).`,
+Thời gian trên máy soạn bài (không gồm 6 phút kéo image): cka-cp \`upgrade apply\` 3 phút 07 giây, drain + kubelet + uncordon thêm 1 phút 30 giây; cka-w1 từ đổi repo tới uncordon 1 phút 43 giây (gồm cả tình huống hỏng); cka-w2 2 phút 07 giây tới uncordon.`,
     exam: {
       patterns: [
         "\"Nâng control plane (và chỉ control plane) lên 1.xx.y\" — `ssh` vào node, đổi repo nếu khác minor, unhold/cài kubeadm, `kubeadm upgrade plan`, `kubeadm upgrade apply v1.xx.y`, drain, kubelet + kubectl, `daemon-reload`, `restart kubelet`, uncordon. Đề thường cho sẵn repo minor đích; đọc kỹ có cần nâng worker không.",
@@ -699,14 +683,9 @@ Lời giải tự động: \`labs/cka/sessions/s42/apply.sh\` (đúng các bư�
       "Ghi `kubectl` cùng lúc với `kubelet`: quên nó thì `kubectl version` báo client cũ, vô hại với cluster nhưng đề có thể chấm.",
     ],
     outcome: {
-      md: `Cluster lên đúng minor của đề thi, từng node một, mà shop không mất request nào ngoài cửa sổ của node giữ PostgreSQL, và cửa sổ đó được đo. Trên Mac:
+      md: `Cluster lên đúng minor của đề thi, từng node một, mà shop không mất request nào ngoài cửa sổ của node giữ PostgreSQL, và cửa sổ đó được đo. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s42
-\`\`\`
-
-Bảy dòng, mỗi dòng gom ít tiêu chí và lý do đỏ viết ngắn (lab chỉ in 80 ký tự đầu của lý do). Verify đọc ba node: kubelet \`v1.37.x\` cùng một bản, Ready, không cordon; Pod \`kube-apiserver\`, \`kube-controller-manager\`, \`kube-scheduler\` của cka-cp mang image \`v1.37.x\`, \`etcd\`, CoreDNS, kube-proxy đúng image \`kubeadm config images list --kubernetes-version <bản>\` in ra, \`kubeadm-config\` ghi \`kubernetesVersion: v1.37.x\`. Dòng ứng dụng: CoreDNS có PDB thật sự giữ Pod (\`minAvailable\` ≥ 1 hay ≥ 1%, hoặc \`maxUnavailable\` là số hay phần trăm dưới 100%, và ALLOWED DISRUPTIONS nhỏ hơn số Pod khoẻ; \`minAvailable: 50%\` xanh; \`maxUnavailable: 100%\`: đỏ, đo), release shop \`deployed\`, gateway/catalog/order ≥ 2 replica Available, \`postgres-0\` Ready, ba Deployment cert-manager Available, Certificate \`shop-local\` Ready, webhook nhận một Certificate tạo thử bằng \`--dry-run=server\`, và từ Mac \`:30180\`, Ingress \`shop.local:30080\`, Gateway \`shop.local:30280\` trả 200 với 3 sản phẩm. Trên từng node (\`files/node-facts.sh\` qua \`multipass exec\`): \`kubeadm\`, \`kubelet\`, \`kubectl\` 1.37.x, cả ba \`hold\` (\`apt-mark unhold kubelet\` trên cka-w2: đỏ, đo), repo \`core:/stable:/v1.37\`, \`kubelet --version\` 1.37, dịch vụ \`active\`. \`loop-cp-w1.log\`: có đoạn cka-cp và đoạn cka-w1 bị cordon, kubelet của node đổi \`v1.36\` → \`v1.37\` **trong** đoạn đó (bỏ đoạn cordon của cka-w1 khỏi log: đỏ, đo); với cka-w1 số Pod shop trên node phải về 0 (drain), với cka-cp chỉ chấm được cordon vì \`loop.sh\` không đếm Pod của control plane (giới hạn đã biết); cka-cp lên trước cka-w1, cka-w2 còn \`v1.36\` từ đầu tới cuối log này (sửa log cho cka-w2 thành 1.37: đỏ, đo), request không hở quá 8 giây, 0 lỗi (log của lần drain cka-cp khi CoreDNS còn rollout: 12/1105 request lỗi, đỏ, đo). \`loop-w2.log\`: bắt đầu sau khi \`loop-cp-w1.log\` kết thúc và lúc đó cka-cp, cka-w1 đã 1.37 (sửa dòng đầu cho cka-cp còn 1.36: đỏ, đo); đoạn drain cka-w2 với kubelet đổi bản bên trong, request cuối trả 200, và \`W2_OUTAGE_SECONDS\` cách khoảng từ request lỗi đầu tới request lỗi cuối không quá 10 giây (\`60\` khi log đo 103: đỏ, đo). \`SKEW_RULE=3\` (\`2\`: đỏ, đo).`,
-      verifyOutput: "lab: kiểm s42\n  (chờ apiserver và Deployment của shop, nếu đang khởi động: tối đa ~22 phút)\n  ✓ Ba node kubelet v1.37.x cùng bản, Ready, schedulable; kubeadm-config 1.37\n  ✓ Static pod control plane v1.37.x; etcd, CoreDNS, kube-proxy đúng image của kubeadm 1.37\n  ✓ CoreDNS có PDB; shop, postgres, cert-manager (Certificate, webhook) chạy; từ Mac :30180, Ingress :30080, Gateway :30280 trả 200\n  ✓ Ba node: kubeadm, kubelet, kubectl 1.37.x và hold; repo pkgs.k8s.io trỏ v1.37; kubelet active bản 1.37\n  ✓ ~/drills/s42/loop-cp-w1.log: cka-cp (cordon) rồi cka-w1 (drain) lên 1.37 trong đoạn đó, uncordon; cka-w2 còn 1.36; request đều, 0 lỗi\n  ✓ ~/drills/s42/loop-w2.log (sau loop-cp-w1, cp/w1 đã 1.37): cka-w2 được drain, lên 1.37, uncordon; W2_OUTAGE_SECONDS khớp khoảng lỗi (±10 giây)\n  ✓ answers.env: SKEW_RULE là số minor kubelet được cũ hơn kube-apiserver\n  → 7/7 đạt",
+Tự kiểm bằng cách đọc ba node: kubelet \`v1.37.x\` cùng một bản, Ready, không cordon; Pod \`kube-apiserver\`, \`kube-controller-manager\`, \`kube-scheduler\` của cka-cp mang image \`v1.37.x\`; \`etcd\`, CoreDNS, kube-proxy đúng image \`kubeadm config images list --kubernetes-version <bản>\` in ra; \`kubeadm-config\` ghi \`kubernetesVersion: v1.37.x\`. Phần ứng dụng: CoreDNS có PDB thật sự giữ Pod (\`minAvailable\` ≥ 1 hay ≥ 1%, hoặc \`maxUnavailable\` là số hay phần trăm dưới 100%, và ALLOWED DISRUPTIONS nhỏ hơn số Pod khoẻ; \`minAvailable: 50%\` đạt, \`maxUnavailable: 100%\` không giữ gì), release shop \`deployed\`, gateway/catalog/order ≥ 2 replica Available, \`postgres-0\` Ready, ba Deployment cert-manager Available, Certificate \`shop-local\` Ready, webhook nhận một Certificate tạo thử bằng \`--dry-run=server\`, và từ Mac \`:30180\`, Ingress \`shop.local:30080\`, Gateway \`shop.local:30280\` trả 200 với 3 sản phẩm. Trên từng node: \`kubeadm\`, \`kubelet\`, \`kubectl\` 1.37.x, cả ba \`hold\`, repo \`core:/stable:/v1.37\`, \`kubelet --version\` 1.37, dịch vụ \`active\`. \`loop-cp-w1.log\` (vòng request của bạn): xuyên suốt lúc cka-cp rồi cka-w1 lên 1.37 (cka-cp trước cka-w1; cka-w2 còn \`v1.36\` tới hết đoạn này), không khoảng hở quá 8 giây, 0 lỗi (lần drain cka-cp khi CoreDNS còn rollout đã đo 12/1105 request lỗi). \`loop-w2.log\`: bắt đầu sau khi \`loop-cp-w1.log\` kết thúc, lúc cka-cp và cka-w1 đã 1.37; có đoạn drain cka-w2 với kubelet đổi bản bên trong, request cuối trả 200, và \`W2_OUTAGE_SECONDS\` đúng khoảng từ request lỗi đầu tới request lỗi cuối (không phải \`60\` khi log đo 103). \`SKEW_RULE=3\` (không phải \`2\`).`,
       projectDelta: "Cluster chạy Kubernetes 1.37.2, minor của đề thi, nâng từng node một. shop không gián đoạn khi nâng control plane và cka-w1; nâng cka-w2 làm shop mất ~60 giây (lần chạy cuối; 103 giây ở lần làm tay với curl chờ 2 giây) vì PostgreSQL nằm trên PV cục bộ của node đó, một giới hạn đã đo và ghi lại. Mốc st8-upgraded.",
     },
     review: [
@@ -758,7 +737,20 @@ Bảy dòng, mỗi dòng gom ít tiêu chí và lý do đỏ viết ngắn (lab 
 | \`--cert\` | \`--cert-file\` | \`/etc/kubernetes/pki/etcd/server.crt\` |
 | \`--key\` | \`--key-file\` | \`/etc/kubernetes/pki/etcd/server.key\` |
 
-(Đề thi đôi khi dùng \`healthcheck-client.crt/.key\` hay \`apiserver-etcd-client.crt/.key\`; cặp nào do CA của etcd ký đều được.) Từ etcd 3.6, **\`etcdctl\` chỉ còn \`snapshot save\`**: \`status\` và \`restore\` chuyển sang \`etcdutl\`, công cụ làm việc thẳng với tệp, không cần endpoint hay cert (đo trên 3.7.0: \`etcdctl snapshot --help\` chỉ liệt kê \`save\`). Lab cài \`etcdctl\` và \`etcdutl\` **v3.7.0** (đúng bản server của image \`registry.k8s.io/etcd:3.7.0-0\` mà kubeadm 1.37.2 chạy) từ release chính thức trên GitHub, kiểm sha256 trong \`SHA256SUMS\`, vào \`/usr/local/bin\` như máy thi có sẵn. Không có binary trên host thì vẫn chụp được bằng \`sudo crictl exec <id etcd> etcdctl …\` (image có \`etcdctl\`), nhưng tệp snapshot khi đó nằm trong container: học lệnh host, đề thi chấm tệp trên node.
+(Đề thi đôi khi dùng \`healthcheck-client.crt/.key\` hay \`apiserver-etcd-client.crt/.key\`; cặp nào do CA của etcd ký đều được.) Từ etcd 3.6, **\`etcdctl\` chỉ còn \`snapshot save\`**: \`status\` và \`restore\` chuyển sang \`etcdutl\`, công cụ làm việc thẳng với tệp, không cần endpoint hay cert (đo trên 3.7.0: \`etcdctl snapshot --help\` chỉ liệt kê \`save\`). Bạn cài \`etcdctl\` và \`etcdutl\` **v3.7.0** (đúng bản server của image \`registry.k8s.io/etcd:3.7.0-0\` mà kubeadm 1.37.2 chạy) từ release chính thức trên GitHub, kiểm sha256 theo \`SHA256SUMS\` của release, vào \`/usr/local/bin\` như máy thi có sẵn (trên cka-cp, user \`ubuntu\`):
+
+\`\`\`bash
+V=3.7.0
+SHA=e61a0954fe6a3003ee20f45e773e12e15c58323ea485deb8a55d065170cdafe8   # etcd-v3.7.0-linux-arm64.tar.gz
+d=$(mktemp -d)
+curl -fsSL -o $d/etcd.tgz https://github.com/etcd-io/etcd/releases/download/v$V/etcd-v$V-linux-arm64.tar.gz
+echo "$SHA  $d/etcd.tgz" | sha256sum -c
+tar -xzf $d/etcd.tgz -C $d --strip-components=1 etcd-v$V-linux-arm64/etcdctl etcd-v$V-linux-arm64/etcdutl
+sudo install -m 0755 $d/etcdctl $d/etcdutl /usr/local/bin/
+etcdctl version | head -1; etcdutl version | head -1
+\`\`\`
+
+ Không có binary trên host thì vẫn chụp được bằng \`sudo crictl exec <id etcd> etcdctl …\` (image có \`etcdctl\`), nhưng tệp snapshot khi đó nằm trong container: học lệnh host, đề thi chấm tệp trên node.
 
 **Restore là chép ra một cuốn sổ mới, không ghi đè cuốn đang dùng.** \`etcdutl snapshot restore /opt/backup/etcd.db --data-dir /var/lib/etcd-restore\` tạo một data-dir mới (99 MB, so với 221 MB của \`/var/lib/etcd\` đang chạy, đo; chủ yếu vì \`/var/lib/etcd\` có nhiều tệp WAL, mỗi tệp cấp sẵn 64 MB, và tệp \`.snap\`, còn thư mục restore chỉ có db 39 MB cộng một WAL). Rồi bảo kubelet chạy etcd trên thư mục đó bằng manifest static pod. Có **ba** chỗ trỏ tới data-dir, và chúng phải khớp nhau:
 
@@ -784,12 +776,10 @@ Trang kubernetes.io cho cách ngắn nhất: chỉ đổi \`hostPath\` (containe
       { label: "etcd.io: Disaster recovery (snapshot save, etcdutl snapshot restore, --bump-revision)", href: "https://etcd.io/docs/v3.7/op-guide/recovery/" },
       { label: "etcd release v3.7.0 (etcdctl, etcdutl linux-arm64, SHA256SUMS)", href: "https://github.com/etcd-io/etcd/releases/tag/v3.7.0" },
     ],
-    stateIn: "Đầu ra s42 (mốc st8-upgraded): cluster 1.37.2, etcd 3.7.0-0 chạy từ /var/lib/etcd, shop chart 0.2.0 (order 2 replica), cert-manager, Ingress, Gateway. `./labs/lab begin cka s43` kiểm đầu vào bằng verify s42, cài etcdctl/etcdutl v3.7.0 (bản ghim, có sha256) vào /usr/local/bin trên cka-cp, tạo ~/drills/s43 và /opt/backup.",
-    stateOut: "/opt/backup/etcd.db là snapshot chụp sau ConfigMap before-snapshot, trước after-snapshot và trước khi xoá order; etcd chạy từ /var/lib/etcd-restore (--data-dir, volumeMount, hostPath trong /etc/kubernetes/manifests/etcd.yaml); /var/lib/etcd cũ còn trên đĩa, không dùng; bản gốc manifest ở ~/drills/s43/etcd.yaml.orig; shop như lúc chụp: Deployment order có lại (2 Pod), before-snapshot có, after-snapshot không, release shop deployed; ~/drills/s43/answers.env có LOST_OBJECT.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s43`, rồi `ssh cka-cp`. Mở trang \"Operating etcd clusters for Kubernetes\" (kubernetes.io, ô tìm: `etcd backup`): tìm được trong 30 giây không? `etcdctl version`, `etcdutl version`. Đọc `sudo grep -E 'listen-client|cert-file|key-file|trusted-ca|data-dir' /etc/kubernetes/manifests/etcd.yaml` và ghi ra bốn giá trị `--endpoints`, `--cacert`, `--cert`, `--key` cho etcdctl (cờ etcd nào ứng với cờ etcdctl nào?). `sudo etcdctl … member list -w table`, `endpoint status -w table`.",
+        text: "`ssh cka-cp`, `sudo mkdir -p /opt/backup`, `mkdir -p ~/drills/s43`; cài `etcdctl` và `etcdutl` v3.7.0 (bản ghim, kiểm sha256) vào `/usr/local/bin` nếu chưa có, bằng khối lệnh ở phần Cách xử lý. Mở trang \"Operating etcd clusters for Kubernetes\" (kubernetes.io, ô tìm: `etcd backup`): tìm được trong 30 giây không? `etcdctl version`, `etcdutl version`. Đọc `sudo grep -E 'listen-client|cert-file|key-file|trusted-ca|data-dir' /etc/kubernetes/manifests/etcd.yaml` và ghi ra bốn giá trị `--endpoints`, `--cacert`, `--cert`, `--key` cho etcdctl (cờ etcd nào ứng với cờ etcdctl nào?). `sudo etcdctl … member list -w table`, `endpoint status -w table`.",
       },
       {
         id: "t2",
@@ -813,7 +803,7 @@ Trang kubernetes.io cho cách ngắn nhất: chỉ đổi \`hostPath\` (containe
       },
       {
         id: "t7",
-        text: "Trên Mac: `./labs/lab verify cka s43` phải 4/4. Ghi lại: thư mục etcd nào đang chạy, thư mục nào còn trên đĩa mà không dùng (`sudo ls /var/lib | grep etcd`). Nghĩ: database của PostgreSQL có được snapshot này bảo vệ không?",
+        text: "Tự kiểm: `sudo etcdutl snapshot status /opt/backup/etcd.db -w json` đọc được và có key; `/etc/kubernetes/manifests` chỉ có một manifest etcd và `--data-dir` của nó là `/var/lib/etcd-restore` (có volumeMount và hostPath cùng đường dẫn đó, `ls /var/lib/etcd-restore/member/snap/db` có); `sudo etcdctl … endpoint health` và `k get --raw /readyz` đều ok; `k -n shop get cm before-snapshot` có, `k -n shop get cm after-snapshot` báo `NotFound`; `k -n shop get pod -l app=order` đủ Pod Ready mang tên mới và từ Mac `curl http://<IP cka-w1>:30180/api/orders` ra mảng JSON; `helm list -n shop` `deployed`, ba node Ready; `LOST_OBJECT=after-snapshot` trong `answers.env`. Ghi lại: thư mục etcd nào đang chạy, thư mục nào còn trên đĩa mà không dùng (`sudo ls /var/lib | grep etcd`). Nghĩ: database của PostgreSQL có được snapshot này bảo vệ không?",
       },
     ],
     hints: [
@@ -822,11 +812,11 @@ Trang kubernetes.io cho cách ngắn nhất: chỉ đổi \`hostPath\` (containe
       "`etcdctl snapshot status …` chỉ in lại trợ giúp `Manages etcd node snapshots` với một lệnh con `save` (đo trên 3.7.0): etcd 3.6+ chuyển `status` và `restore` sang `etcdutl`. `sudo etcdutl snapshot status /opt/backup/etcd.db -w table`.",
       "`Error: data-dir \"/var/lib/etcd-restore\" not empty or could not be read` (đo): `etcdutl` không ghi đè thư mục có sẵn. Thư mục đó không phải data-dir đang chạy thì đổi tên (`sudo mv /var/lib/etcd-restore /var/lib/etcd-restore.old`), **không** `rm -rf` khi chưa chắc etcd không chạy trên nó.",
       "etcd healthy, `member list` đúng tên, mà `k get node` trả `Forbidden` cho `kubernetes-admin` và `get / --prefix --keys-only` gần như rỗng: etcd đang chạy trên thư mục rỗng. Ba chỗ `--data-dir`, `mountPath`, `hostPath` chưa khớp nhau (thường là quên hostPath). `sudo crictl inspect <id etcd>` xem mount thật.",
-      "Đừng để bản sao manifest (`etcd.yaml.bak`, `etcd.yaml.orig`) trong `/etc/kubernetes/manifests`: kubelet chạy mọi tệp ở đó như một static pod (lab không thử để lại bản sao; verify đỏ nếu thư mục có hơn một manifest etcd).",
+      "Đừng để bản sao manifest (`etcd.yaml.bak`, `etcd.yaml.orig`) trong `/etc/kubernetes/manifests`: kubelet chạy mọi tệp ở đó như một static pod (thư mục có hơn một manifest etcd là lỗi).",
       "`k get --raw /readyz` mãi không `ok` sau khi đưa manifest về: chờ thêm (apiserver cần ~30–60 giây), xem `sudo crictl ps -a --name kube-apiserver` và `sudo crictl logs <id>`; lỗi `connection refused … 2379` là etcd chưa lên.",
-      "Verify đỏ `Mac /api/orders trả mã 000` mà `k -n shop get deploy order` vẫn `2/2` ngay sau restore: Pod `order` của lúc chụp có lại trong API với status Ready cũ trong khi container đã bị xoá, và ReplicaSet không tạo Pod mới chừng nào chúng còn (đo: vài phút). `k -n shop get pod -l app=order` (AGE cũ hơn lúc restore), `k -n shop delete pod <tên>` từng Pod đó (hay chờ chúng thành Error/biến mất), chờ Pod mới Ready rồi verify lại.",
+      "Từ Mac `curl http://<IP cka-w1>:30180/api/orders` trả mã `000` mà `k -n shop get deploy order` vẫn `2/2` ngay sau restore: Pod `order` của lúc chụp có lại trong API với status Ready cũ trong khi container đã bị xoá, và ReplicaSet không tạo Pod mới chừng nào chúng còn (đo: vài phút). `k -n shop get pod -l app=order` (AGE cũ hơn lúc restore), `k -n shop delete pod <tên>` từng Pod đó (hay chờ chúng thành Error/biến mất), chờ Pod mới Ready rồi thử lại.",
     ],
-    solution: `Output là của máy soạn bài (2026-11-20, Kubernetes 1.37.2, etcd 3.7.0); revision, thời điểm, tên Pod sẽ khác. Bước 1–6 là **lần làm tay**; số đo của lời giải tự động ghi ở cuối. Mọi lệnh chạy trên cka-cp; \`E\` là viết tắt cho bốn cờ:
+    solution: `Output là của máy soạn bài (2026-11-20, Kubernetes 1.37.2, etcd 3.7.0); revision, thời điểm, tên Pod sẽ khác. Bước 1–6 là **lần làm tay**; số đo của lần chạy thứ hai ghi ở cuối. Mọi lệnh chạy trên cka-cp; \`E\` là viết tắt cho bốn cờ:
 
 \`\`\`bash
 E="--endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key"
@@ -951,9 +941,9 @@ sudo ls /var/lib | grep etcd
 # etcd-restore
 \`\`\`
 
-Lần làm tay: từ lúc sửa nốt hostPath tới khi \`order\` 2/2 và release \`deployed\` là 77 giây. Sau lần làm tay, Pod \`nginx-gateway\` (control plane của NGINX Gateway Fabric) vào \`CrashLoopBackOff\` vì nó khởi động lại đúng lúc apiserver tắt (\`dial tcp 10.96.0.1:443: connect: connection refused\`) và kubelet lùi thời gian thử lại tới 5 phút: Gateway \`:30280\` không trả lời cho tới lần thử sau. Ở lần chạy tự động (dưới), nơi apiserver chỉ tắt một lần, mọi Pod của NGINX Gateway Fabric Running và Gateway \`:30280\` trả 200 ngay sau đó.
+Lần làm tay: từ lúc sửa nốt hostPath tới khi \`order\` 2/2 và release \`deployed\` là 77 giây. Sau lần làm tay, Pod \`nginx-gateway\` (control plane của NGINX Gateway Fabric) vào \`CrashLoopBackOff\` vì nó khởi động lại đúng lúc apiserver tắt (\`dial tcp 10.96.0.1:443: connect: connection refused\`) và kubelet lùi thời gian thử lại tới 5 phút: Gateway \`:30280\` không trả lời cho tới lần thử sau. Ở lần chạy thứ hai (dưới), nơi apiserver chỉ tắt một lần, mọi Pod của NGINX Gateway Fabric Running và Gateway \`:30280\` trả 200 ngay sau đó.
 
-**Lời giải tự động** (\`labs/cka/sessions/s43/apply.sh\` → \`files/solve.sh\`, trên trạng thái cuối s42 sau \`restore cka s42\`): cùng luồng, nhưng sửa đủ ba chỗ ngay (không đi qua tình huống hỏng) và chỉ bật control plane lại sau khi container etcd mới đã mount \`/var/lib/etcd-restore\` vào đúng \`--data-dir\`. Lần chạy cuối: 1 phút 55 giây gồm vòng chờ; snapshot revision 51784, 4470 key; ba container control plane dừng sau ~30 giây. **Status cũ sau restore:** hai Pod \`order\` của lúc chụp có lại trong API với status \`Running\`/Ready của lúc chụp, mà container của chúng đã bị xoá; Deployment \`order\` cũng mang status \`2/2 available\` của lúc chụp. Ở một lần chạy, \`k -n shop get deploy order\` báo \`2/2\` trong khi không có Pod \`order\` nào chạy và \`/api/orders\` không trả lời (đo): kubelet không dọn được sandbox của Pod cũ lúc apiserver tắt (\`KillPodSandboxError: … plugin type="calico" failed (delete): … dial tcp 10.96.0.1:443: connect: connection refused\`), Pod cũ nằm ở \`Terminating\`/\`Error\` vài phút, ReplicaSet chỉ tạo Pod mới khi chúng biến mất, và kubelet nhận Pod mới chậm thêm ~1 phút (Pod \`Pending\` 65 giây trên node đã gán). Vì thế \`solve.sh\` ghi tên Pod \`order\` ngay trước khi xoá Deployment, xoá đúng các Pod đó **ngay sau \`/readyz\`, trước mọi vòng chờ** (nếu không, ReplicaSet không bao giờ tạo Pod mới chừng nào chúng còn), rồi chờ tới khi có đủ Pod Ready **mang tên mới** và \`/api/orders\` qua NodePort trả 200; verify cũng đếm Pod Ready và gọi \`/api/orders\` từ Mac thay vì tin status của Deployment. Chạy lần hai: manifest đã trỏ \`/var/lib/etcd-restore\` ở cả ba chỗ, \`before-snapshot\` có, \`after-snapshot\` không, \`order\` chạy → bỏ qua (1,4 giây). Gặp manifest trỏ \`/var/lib/etcd-restore\` một phần (tình huống hỏng, hay kiểu chỉ đổi hostPath) và thư mục đó có \`member/snap/db\` thì nó sửa nốt cho đủ ba chỗ rồi khởi động lại kube-apiserver, controller-manager, scheduler ("có dữ liệu" nghĩa là db có key \`/registry/namespaces/shop\`, không chỉ là một db rỗng mà etcd tự tạo khi hostPath \`DirectoryOrCreate\` trỏ vào thư mục chưa restore) (đo với bản solve.sh trước đó: từ trạng thái hỏng ở bước 5, 77 giây tới 4/4; từ kiểu chỉ đổi hostPath, verify đỏ \`--data-dir=/var/lib/etcd\` rồi apply sửa xong). Script không bao giờ xoá \`/var/lib/etcd\` và không trỏ etcd sang thư mục chưa có dữ liệu.`,
+**Lần chạy thứ hai (đo):** cùng luồng, nhưng sửa đủ ba chỗ ngay (không đi qua tình huống hỏng) và chỉ bật control plane lại sau khi container etcd mới đã mount \`/var/lib/etcd-restore\` vào đúng \`--data-dir\`: 1 phút 55 giây gồm vòng chờ; snapshot revision 51784, 4470 key; ba container control plane dừng sau ~30 giây. **Status cũ sau restore:** hai Pod \`order\` của lúc chụp có lại trong API với status \`Running\`/Ready của lúc chụp, mà container của chúng đã bị xoá; Deployment \`order\` cũng mang status \`2/2 available\` của lúc chụp. Ở một lần chạy, \`k -n shop get deploy order\` báo \`2/2\` trong khi không có Pod \`order\` nào chạy và \`/api/orders\` không trả lời (đo): kubelet không dọn được sandbox của Pod cũ lúc apiserver tắt (\`KillPodSandboxError: … plugin type="calico" failed (delete): … dial tcp 10.96.0.1:443: connect: connection refused\`), Pod cũ nằm ở \`Terminating\`/\`Error\` vài phút, ReplicaSet chỉ tạo Pod mới khi chúng biến mất, và kubelet nhận Pod mới chậm thêm ~1 phút (Pod \`Pending\` 65 giây trên node đã gán). Vì thế, ngay sau \`/readyz\` và trước mọi vòng chờ, hãy ghi tên các Pod \`order\` rồi xoá đúng chúng (nếu không, ReplicaSet không bao giờ tạo Pod mới chừng nào chúng còn), rồi chờ tới khi có đủ Pod Ready **mang tên mới** và \`/api/orders\` qua NodePort trả 200: đừng tin status của Deployment. Nếu manifest trỏ \`/var/lib/etcd-restore\` một phần (kiểu chỉ đổi hostPath) và thư mục đó có \`member/snap/db\` ("có dữ liệu" nghĩa là db có key \`/registry/namespaces/shop\`, không chỉ là một db rỗng mà etcd tự tạo khi hostPath \`DirectoryOrCreate\` trỏ vào thư mục chưa restore) thì sửa nốt cho đủ ba chỗ rồi khởi động lại kube-apiserver, controller-manager, scheduler. Không bao giờ xoá \`/var/lib/etcd\` và không trỏ etcd sang thư mục chưa có dữ liệu.`,
     exam: {
       patterns: [
         "\"Chụp snapshot etcd tại https://127.0.0.1:2379 vào /opt/xxx/etcd-snapshot.db, cert ở …\" — đọc lại cert trong manifest nếu đề không cho; `sudo etcdctl --endpoints … --cacert … --cert … --key … snapshot save <tệp>`; kiểm bằng `etcdutl snapshot status <tệp>`.",
@@ -981,14 +971,9 @@ Lần làm tay: từ lúc sửa nốt hostPath tới khi \`order\` 2/2 và relea
       "Đề có thể không có `etcdutl` mà có `etcdctl` cũ (3.5) vẫn còn `snapshot status`/`restore` (đã deprecated). Gõ `etcdctl version`, `which etcdutl` trước.",
     ],
     outcome: {
-      md: `Cluster đã đi một vòng mất dữ liệu và lấy lại: Deployment \`order\` bị xoá có lại đúng đối tượng cũ, ConfigMap tạo sau snapshot mất, release shop vẫn \`deployed\`. Trên Mac:
+      md: `Cluster đã đi một vòng mất dữ liệu và lấy lại: Deployment \`order\` bị xoá có lại đúng đối tượng cũ, ConfigMap tạo sau snapshot mất, release shop vẫn \`deployed\`. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s43
-\`\`\`
-
-Bốn dòng. **Snapshot:** \`sudo etcdutl snapshot status /opt/backup/etcd.db -w json\` đọc được và có key; verify restore snapshot vào một thư mục tạm (rồi xoá), đọc bucket \`key\` của db và lấy các key còn sống ở revision cuối: phải có \`/registry/configmaps/shop/before-snapshot\` và \`/registry/deployments/shop/order\`, không có \`/registry/configmaps/shop/after-snapshot\` (snapshot chụp sau khi tạo \`after-snapshot\`: đỏ \`snapshot có after-snapshot\`; chụp sau khi xoá \`order\`: đỏ \`snapshot thiếu Deployment order\`; tạo nhầm \`after-snapshot\`, xoá nó rồi chụp lại: xanh; đo). Chỉ tìm chuỗi byte trong tệp thì không đủ: lịch sử MVCC và tombstone vẫn giữ tên key đã xoá. **etcd:** đúng một manifest có \`component: etcd\` trong \`/etc/kubernetes/manifests\`; \`--data-dir\` là \`/var/lib/etcd-restore\`, có volumeMount ở đúng đường dẫn đó và volume của nó là hostPath \`/var/lib/etcd-restore\` (chỉ đổi hostPath như trang kubernetes.io: đỏ \`--data-dir=/var/lib/etcd\`, đo); container etcd đang chạy (\`crictl inspect\`) mount \`/var/lib/etcd-restore\` của node vào chính \`--data-dir\` của nó (đổi \`--data-dir\` mà quên hostPath: đỏ, etcd đang chạy trên thư mục trong container); \`/var/lib/etcd-restore/member/snap/db\` có; \`etcdctl endpoint health\` và apiserver \`/readyz\` ok. **shop:** \`before-snapshot\` có, \`after-snapshot\` trả \`NotFound\` (lệnh lỗi khác: đỏ), \`order\` chạy thật: số Pod Ready (không đang xoá) đủ replica và từ chính máy Mac \`:30180/api/orders\` trả 200 với một mảng JSON (không tin status của Deployment: ngay sau restore nó là status lúc chụp, đo \`2/2 available\` khi chưa có Pod \`order\` nào chạy; scale \`order\` về 0: đỏ, đo), release \`shop\` \`deployed\`, ba node Ready, và \`:30180/api/products\` trả 200 với 3 sản phẩm. **answers.env:** \`LOST_OBJECT\` là \`after-snapshot\` (chấp nhận \`configmap/\`, \`cm/\` ở trước). Trên đầu vào (cuối s42) cả bốn dòng đỏ (**0/4**, đo).`,
-      verifyOutput: "lab: kiểm s43\n  (chờ apiserver và Deployment của shop, nếu đang khởi động: tối đa ~15 phút)\n  ✓ /opt/backup/etcd.db: etcdutl snapshot status đọc được; có before-snapshot và order, không có after-snapshot\n  ✓ etcd chạy từ /var/lib/etcd-restore (--data-dir, volumeMount, hostPath, container đang chạy); etcd healthy, apiserver /readyz\n  ✓ shop như lúc chụp: before-snapshot có, after-snapshot không, order chạy (Pod Ready, Mac /api/orders 200), release deployed; ba node Ready; Mac /api/products 200\n  ✓ answers.env: LOST_OBJECT là đối tượng mất khi restore\n  → 4/4 đạt",
+Tự kiểm bốn nhóm. **Snapshot:** \`sudo etcdutl snapshot status /opt/backup/etcd.db -w json\` đọc được và có key; restore snapshot vào một thư mục tạm (rồi xoá), đọc bucket \`key\` của db và lấy các key còn sống ở revision cuối: phải có \`/registry/configmaps/shop/before-snapshot\` và \`/registry/deployments/shop/order\`, không có \`/registry/configmaps/shop/after-snapshot\` (chụp sau khi tạo \`after-snapshot\` hay sau khi xoá \`order\` là sai; tạo nhầm \`after-snapshot\`, xoá nó rồi chụp lại thì đúng; đo). Chỉ tìm chuỗi byte trong tệp thì không đủ: lịch sử MVCC và tombstone vẫn giữ tên key đã xoá. **etcd:** đúng một manifest có \`component: etcd\` trong \`/etc/kubernetes/manifests\`; \`--data-dir\` là \`/var/lib/etcd-restore\`, có volumeMount ở đúng đường dẫn đó và volume của nó là hostPath \`/var/lib/etcd-restore\` (chỉ đổi hostPath như trang kubernetes.io: sai \`--data-dir=/var/lib/etcd\`, đo); container etcd đang chạy (\`crictl inspect\`) mount \`/var/lib/etcd-restore\` của node vào chính \`--data-dir\` của nó (đổi \`--data-dir\` mà quên hostPath: sai, etcd đang chạy trên thư mục trong container); \`/var/lib/etcd-restore/member/snap/db\` có; \`etcdctl endpoint health\` và apiserver \`/readyz\` ok. **shop:** \`before-snapshot\` có, \`after-snapshot\` trả \`NotFound\` (lệnh lỗi khác: sai), \`order\` chạy thật: số Pod Ready (không đang xoá) đủ replica và từ chính máy Mac \`:30180/api/orders\` trả 200 với một mảng JSON (không tin status của Deployment: ngay sau restore nó là status lúc chụp, đo \`2/2 available\` khi chưa có Pod \`order\` nào chạy; scale \`order\` về 0: sai, đo), release \`shop\` \`deployed\`, ba node Ready, và \`:30180/api/products\` trả 200 với 3 sản phẩm. **answers.env:** \`LOST_OBJECT\` là \`after-snapshot\` (chấp nhận \`configmap/\`, \`cm/\` ở trước). Trên đầu vào (cuối s42) cả bốn nhóm đều sai (đo).`,
       projectDelta: "etcd của cluster đã được chụp và khôi phục thật: Deployment order bị xoá có lại cùng tên Pod, cùng tuổi; ConfigMap tạo sau snapshot mất đúng như dự kiến; release shop vẫn deployed. etcd chạy từ /var/lib/etcd-restore (dữ liệu cũ /var/lib/etcd giữ trên đĩa). Mốc etcd-restore.",
     },
     review: [
@@ -1026,11 +1011,11 @@ Bốn dòng. **Snapshot:** \`sudo etcdutl snapshot status /opt/backup/etcd.db -w
     ],
     uses: ["k-certs-check-expiration", "lx-openssl-x509", "k-static-pod-dir", "k-etcd-certs", "k-kubeconfig-admin"],
     foundation: null,
-    mindset: `**Một năm, trừ năm phút.** kubeadm ký mọi cert lá của control plane với hạn một năm (\`certificateValidityPeriod: 8760h0m0s\` trong ConfigMap \`kubeadm-config\`) và CA mười năm (\`caCertificateValidityPeriod: 87600h0m0s\`; ba CA của lab hết hạn 2036-11-10, đo). Đo trên 1.37.2: \`notBefore\` lùi 5 phút so với lúc ký (\`renew apiserver\` lúc 22:56:17 UTC cho \`notBefore=Nov 19 22:51:17 2026 GMT\`, \`notAfter=Nov 19 22:56:17 2027 GMT\`), để node lệch đồng hồ vài phút vẫn tin cert. \`kubeadm upgrade apply\` tự gia hạn mọi cert (s42 làm điều đó: đầu buổi mọi cert hết hạn \`Nov 19, 2027 21:08 UTC\`, cùng một phút), nên cluster nâng cấp đều đặn mỗi năm thì không bao giờ hết hạn. Cluster bị bỏ quên một năm thì hết: \`k\` báo \`x509: certificate has expired\`, kubelet không nói chuyện được với apiserver. Vì thế verify của buổi so với mốc \`~/drills/s44/started\` mà \`begin\` ghi, không so với hạn.
+    mindset: `**Một năm, trừ năm phút.** kubeadm ký mọi cert lá của control plane với hạn một năm (\`certificateValidityPeriod: 8760h0m0s\` trong ConfigMap \`kubeadm-config\`) và CA mười năm (\`caCertificateValidityPeriod: 87600h0m0s\`; ba CA của lab hết hạn 2036-11-10, đo). Đo trên 1.37.2: \`notBefore\` lùi 5 phút so với lúc ký (\`renew apiserver\` lúc 22:56:17 UTC cho \`notBefore=Nov 19 22:51:17 2026 GMT\`, \`notAfter=Nov 19 22:56:17 2027 GMT\`), để node lệch đồng hồ vài phút vẫn tin cert. \`kubeadm upgrade apply\` tự gia hạn mọi cert (s42 làm điều đó: đầu buổi mọi cert hết hạn \`Nov 19, 2027 21:08 UTC\`, cùng một phút), nên cluster nâng cấp đều đặn mỗi năm thì không bao giờ hết hạn. Cluster bị bỏ quên một năm thì hết: \`k\` báo \`x509: certificate has expired\`, kubelet không nói chuyện được với apiserver. Vì thế mốc để so là lúc bạn bắt đầu buổi (\`date +%s > ~/drills/s44/started\`), không phải ngày hết hạn.
 
 **Mười một cert, một lệnh, bốn lần khởi động lại.** \`kubeadm certs check-expiration\` liệt kê đúng những gì \`renew all\` ký lại: bảy tệp trong \`/etc/kubernetes/pki\` (\`apiserver\`, \`apiserver-kubelet-client\`, \`apiserver-etcd-client\`, \`front-proxy-client\`, \`etcd/server\`, \`etcd/peer\`, \`etcd/healthcheck-client\`) và cert nhúng trong bốn kubeconfig (\`admin.conf\`, \`super-admin.conf\`, \`controller-manager.conf\`, \`scheduler.conf\`). CA không đổi, khoá riêng không đổi, chỉ cert được ký lại (đo: 0,97 giây cho cả mười một). Dòng cuối của output nói việc tiếp theo: \`You must restart the kube-apiserver, kube-controller-manager, kube-scheduler and etcd, so that they can use the new certificates.\` Với static pod, "restart" là dời manifest ra khỏi \`/etc/kubernetes/manifests\`, chờ kubelet dừng container (đo: 30–31 giây cho cả bốn), rồi đưa lại (apiserver \`/readyz\` ok sau 5 giây). Trong khoảng đó \`k\` báo \`connection refused\`; Pod của ứng dụng vẫn chạy, chỉ không ai thay đổi được gì.
 
-**Đo: apiserver và etcd tự nạp lại cert phục vụ; controller-manager và scheduler thì không.** Sau \`kubeadm certs renew apiserver\` (chưa khởi động lại gì), fingerprint mà \`openssl s_client -connect 127.0.0.1:6443\` thấy đã là cert mới ngay lập tức; sau \`renew all\`, cổng etcd 2379 cũng vậy (đo trên 1.37.2 / etcd 3.7.0). kube-apiserver nạp lại cert phục vụ khi tệp \`--tls-cert-file\` đổi, và etcd 3.7 cũng phục vụ cert mới mà không cần khởi động lại. Nhưng đó chỉ là cert **phục vụ**: kube-controller-manager và kube-scheduler dùng cert nhúng trong kubeconfig của chúng, còn apiserver dùng \`apiserver-etcd-client\`, \`apiserver-kubelet-client\` làm client; kubeadm không hứa những cert đó được nạp lại, và chính nó bảo khởi động lại cả bốn. "Fingerprint khớp" vì vậy chưa chứng minh bạn đã khởi động lại: verify so thêm giờ khởi động của bốn container (\`crictl inspect\`, \`startedAt\`) với giờ ghi tệp cert/kubeconfig của chính nó (renew mà không khởi động lại: đỏ \`apiserver chưa khởi động lại; controller-manager chưa khởi động lại; …\`, đo). Làm theo kubeadm: khởi động lại cả bốn.
+**Đo: apiserver và etcd tự nạp lại cert phục vụ; controller-manager và scheduler thì không.** Sau \`kubeadm certs renew apiserver\` (chưa khởi động lại gì), fingerprint mà \`openssl s_client -connect 127.0.0.1:6443\` thấy đã là cert mới ngay lập tức; sau \`renew all\`, cổng etcd 2379 cũng vậy (đo trên 1.37.2 / etcd 3.7.0). kube-apiserver nạp lại cert phục vụ khi tệp \`--tls-cert-file\` đổi, và etcd 3.7 cũng phục vụ cert mới mà không cần khởi động lại. Nhưng đó chỉ là cert **phục vụ**: kube-controller-manager và kube-scheduler dùng cert nhúng trong kubeconfig của chúng, còn apiserver dùng \`apiserver-etcd-client\`, \`apiserver-kubelet-client\` làm client; kubeadm không hứa những cert đó được nạp lại, và chính nó bảo khởi động lại cả bốn. "Fingerprint khớp" vì vậy chưa chứng minh bạn đã khởi động lại: bạn phải so thêm giờ khởi động của bốn container (\`crictl inspect\`, \`startedAt\`) với giờ ghi tệp cert/kubeconfig của chính nó (renew mà không khởi động lại thì giờ khởi động nằm trước giờ ghi tệp, đo). Làm theo kubeadm: khởi động lại cả bốn.
 
 **kubeconfig của bạn không tự đổi.** \`renew\` ghi \`/etc/kubernetes/admin.conf\` mới, \`~/.kube/config\` vẫn là bản chép cũ (của s06). Nó vẫn chạy (đo: \`k auth whoami\` ra \`kubernetes-admin\` trước khi chép) vì cert cũ do cùng CA ký và chưa hết hạn; nhưng hạn của nó là hạn cũ. Chép lại: \`sudo cp /etc/kubernetes/admin.conf ~/.kube/config && sudo chown $(id -u):$(id -g) ~/.kube/config\`. Cert của \`dev\` và \`ops\` (s34) do controller-manager ký qua CSR bằng chính CA đó, nên không cần làm gì (đo: \`whoami\` ra \`dev\` nhóm \`shop-dev\`, \`ops\` nhóm \`shop-ops\` sau khi gia hạn). Đổi CA mới là việc khác hẳn (\`kubeadm certs renew\` không làm): mọi kubeconfig, mọi kubelet phải nhận CA mới. Với người viết Java: giống thay keystore của server bằng cert mới cùng CA; truststore của client không đổi nên client không biết gì; thay CA thì phải phát lại truststore cho mọi client.
 
@@ -1049,16 +1034,14 @@ Bốn dòng. **Snapshot:** \`sudo etcdutl snapshot status /opt/backup/etcd.db -w
       { label: "kubernetes.io: Configure Certificate Rotation for the Kubelet", href: "https://kubernetes.io/docs/tasks/tls/certificate-rotation/" },
       { label: "etcd.io: FAQ — Why an odd number of cluster members?", href: "https://etcd.io/docs/v3.7/faq/" },
     ],
-    stateIn: "Đầu ra s43: etcd chạy từ /var/lib/etcd-restore, shop như lúc chụp; cert kubeadm do `kubeadm upgrade apply` ở s42 ký lại (hạn khoảng một năm sau lần bạn nâng ở s42; nếu bạn khôi phục mốc `st8-upgraded` thì khoảng một năm sau lúc mốc đó được chụp; đọc hạn thật bằng `sudo kubeadm certs check-expiration`). `./labs/lab begin cka s44` kiểm đầu vào bằng verify s43, ghi mốc giờ vào ~/drills/s44/started và xoá answers.env cũ.",
-    stateOut: "Mười một chứng chỉ kubeadm (apiserver, apiserver-kubelet-client, apiserver-etcd-client, front-proxy-client, etcd server/peer/healthcheck-client, admin.conf, super-admin.conf, controller-manager.conf, scheduler.conf) ký lại sau mốc started, CA không đổi; bốn static pod control plane đã khởi động lại và phục vụ cert mới; ~/.kube/config là bản chép của admin.conf mới; dev/ops.kubeconfig của s34 vẫn dùng được; ~/drills/s44/ha.txt có lệnh init/join HA; answers.env QUORUM_5=3; shop, Ingress, Gateway, cert-manager chạy như trước.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s44` (ghi mốc `~/drills/s44/started`), rồi `ssh cka-cp`. Mở trang \"Certificate Management with kubeadm\" (kubernetes.io, ô tìm: `kubeadm certs`): tìm được trong 30 giây không? `sudo kubeadm certs check-expiration`: cert nào hết hạn khi nào, CA nào, cột `EXTERNALLY MANAGED`? Vì sao các cert đều hết hạn vào cùng một ngày, gần một năm sau s42? `sudo openssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -subject -startdate -enddate -fingerprint -sha256`.",
+        text: "`ssh cka-cp`, rồi `mkdir -p ~/drills/s44 && date +%s > ~/drills/s44/started` (mốc bắt đầu buổi). Mở trang \"Certificate Management with kubeadm\" (kubernetes.io, ô tìm: `kubeadm certs`): tìm được trong 30 giây không? `sudo kubeadm certs check-expiration`: cert nào hết hạn khi nào, CA nào, cột `EXTERNALLY MANAGED`? Vì sao các cert đều hết hạn vào cùng một ngày, gần một năm sau s42? `sudo openssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -subject -startdate -enddate -fingerprint -sha256`.",
       },
       {
         id: "t2",
-        text: "So cert trên đĩa với cert apiserver đang phục vụ: `echo | openssl s_client -connect 127.0.0.1:6443 2>/dev/null | openssl x509 -noout -fingerprint -sha256`. Tình huống hỏng (cố ý): `sudo kubeadm certs renew apiserver` (chỉ một cert), rồi so lại hai fingerprint: apiserver đã phục vụ cert mới chưa, dù chưa khởi động lại gì? `./labs/lab verify cka s44` trên Mac: dòng nào đỏ, vì sao fingerprint khớp mà vẫn đỏ?",
+        text: "So cert trên đĩa với cert apiserver đang phục vụ: `echo | openssl s_client -connect 127.0.0.1:6443 2>/dev/null | openssl x509 -noout -fingerprint -sha256`. Tình huống hỏng (cố ý): `sudo kubeadm certs renew apiserver` (chỉ một cert), rồi so lại hai fingerprint: apiserver đã phục vụ cert mới chưa, dù chưa khởi động lại gì? Rồi đọc giờ khởi động container (`sudo crictl inspect <id kube-apiserver> | grep startedAt`) và so với giờ ghi tệp `apiserver.crt` (`sudo stat -c %y /etc/kubernetes/pki/apiserver.crt`): vì sao fingerprint khớp mà vẫn chưa đủ?",
       },
       {
         id: "t3",
@@ -1074,24 +1057,28 @@ Bốn dòng. **Snapshot:** \`sudo etcdutl snapshot status /opt/backup/etcd.db -w
       },
       {
         id: "t6",
-        text: "Viết vào `~/drills/s44/ha.txt` (mỗi lệnh một dòng, được dùng `\\` xuống dòng): lệnh `kubeadm init` cho control plane đầu tiên của một cluster HA sau load balancer `lb.cka.local:6443` (với `--control-plane-endpoint` và `--upload-certs`), lệnh `kubeadm join` cho control plane thứ hai (với `--control-plane` và `--certificate-key`) và lệnh join của worker. `k -n kube-system get cm kubeadm-config -o yaml | grep controlPlaneEndpoint`: cluster lab có thêm control plane được không? Trên Mac: `./labs/lab verify cka s44` phải 5/5.",
+        text: "Viết vào `~/drills/s44/ha.txt` (mỗi lệnh một dòng, được dùng `\\` xuống dòng): lệnh `kubeadm init` cho control plane đầu tiên của một cluster HA sau load balancer `lb.cka.local:6443` (với `--control-plane-endpoint` và `--upload-certs`), lệnh `kubeadm join` cho control plane thứ hai (với `--control-plane` và `--certificate-key`) và lệnh join của worker. `k -n kube-system get cm kubeadm-config -o yaml | grep controlPlaneEndpoint`: cluster lab có thêm control plane được không?",
+      },
+      {
+        id: "t7",
+        text: "Tự kiểm: `sudo kubeadm certs check-expiration` cho cả mười một cert `notBefore` sau mốc `~/drills/s44/started` (đã `renew all`, không chỉ một cert); `startedAt` của bốn container `kube-apiserver`, `kube-controller-manager`, `kube-scheduler`, `etcd` sau giờ ghi tệp cert/kubeconfig của chính nó; fingerprint của `openssl s_client -connect 127.0.0.1:6443` (và `:2379`) bằng tệp trên đĩa; `k get --raw /readyz` và ba node Ready.",
       },
     ],
     hints: [
-      "`kubeadm certs check-expiration` báo cert còn gần một năm ngay từ đầu buổi: `kubeadm upgrade apply` ở s42 đã tự gia hạn mọi cert (mặc định của `upgrade apply`; tắt bằng `--certificate-renewal=false`). Verify vì vậy so với mốc `~/drills/s44/started`, không so với hạn.",
-      "Fingerprint ở 6443 đã khớp tệp mà verify vẫn đỏ `apiserver chưa khởi động lại`: apiserver (và etcd) tự phục vụ cert mới (đo), nhưng controller-manager, scheduler và các cert client thì kubeadm bảo phải khởi động lại. Dời bốn manifest ra, chờ container dừng, đưa lại.",
-      "Verify đỏ `controller-manager không chạy` ngay sau khi đưa manifest lại: kubelet tạo lại bốn Pod không cùng lúc (đo). Chờ `sudo crictl ps` có đủ bốn container rồi chạy lại verify.",
-      "Dòng cert đỏ `10/11 chưa gia hạn` (hay số khác): bạn gia hạn từng cert (`renew apiserver`) thay vì `renew all`, hoặc gia hạn **trước** lúc `begin` (mốc mới hơn lần ký). Gia hạn lại sau mốc.",
-      "Verify dòng kubeconfig báo `~/.kube/config khác admin.conf`: chưa chép, renew lần nữa sau khi chép, hay chép `super-admin.conf`. Chép lại `admin.conf` sau lần renew cuối.",
+      "`kubeadm certs check-expiration` báo cert còn gần một năm ngay từ đầu buổi: `kubeadm upgrade apply` ở s42 đã tự gia hạn mọi cert (mặc định của `upgrade apply`; tắt bằng `--certificate-renewal=false`). Vì vậy so với mốc `~/drills/s44/started`, không so với hạn.",
+      "Fingerprint ở 6443 đã khớp tệp mà `startedAt` của container apiserver vẫn trước giờ ghi cert: apiserver (và etcd) tự phục vụ cert mới (đo), nhưng controller-manager, scheduler và các cert client thì kubeadm bảo phải khởi động lại. Dời bốn manifest ra, chờ container dừng, đưa lại.",
+      "Ngay sau khi đưa manifest lại, `controller-manager` có thể chưa chạy: kubelet tạo lại bốn Pod không cùng lúc (đo). Chờ `sudo crictl ps` có đủ bốn container rồi mới kiểm.",
+      "Nếu còn `10/11` cert chưa gia hạn (hay số khác): bạn gia hạn từng cert (`renew apiserver`) thay vì `renew all`, hoặc gia hạn **trước** mốc `started` (mốc mới hơn lần ký). Gia hạn lại sau mốc.",
+      "`~/.kube/config` khác `admin.conf` (so bằng `diff`): chưa chép, renew lần nữa sau khi chép, hay chép `super-admin.conf`. Chép lại `admin.conf` sau lần renew cuối.",
       "`kubeadm join … --control-plane` trên cluster lab sẽ không có tác dụng như mong đợi: `kubeadm-config` không có `controlPlaneEndpoint` (cluster init bằng IP của cka-cp, đo). HA phải quyết từ lúc `kubeadm init`.",
     ],
-    solution: `Output là của máy soạn bài (2026-11-20, Kubernetes 1.37.2, sau s43); giờ, fingerprint, hạn sẽ khác. Bước 1–5 là **lần làm tay** (gồm hai lần cố ý làm thiếu); số đo của lời giải tự động ở cuối. Mọi lệnh chạy trên cka-cp.
+    solution: `Output là của máy soạn bài (2026-11-20, Kubernetes 1.37.2, sau s43); giờ, fingerprint, hạn sẽ khác. Bước 1–5 là **lần làm tay** (gồm hai lần cố ý làm thiếu); số đo của lần chạy thứ hai ở cuối. Mọi lệnh chạy trên cka-cp.
 
 **1. Đầu buổi**
 
 \`\`\`bash
 cat ~/drills/s44/started
-# 1795128944                     ← 2026-11-20 05:55:44 +07 (22:55:44 UTC), begin ghi
+# 1795128944                     ← 2026-11-20 05:55:44 +07 (22:55:44 UTC), mốc bắt đầu buổi
 sudo kubeadm certs check-expiration
 # CERTIFICATE                EXPIRES                  RESIDUAL TIME   CERTIFICATE AUTHORITY   EXTERNALLY MANAGED
 # admin.conf                 Nov 19, 2027 21:08 UTC   364d            ca                      no
@@ -1132,12 +1119,7 @@ echo | openssl s_client -connect 127.0.0.1:6443 2>/dev/null | openssl x509 -noou
 # sha256 Fingerprint=C8:63:80:48:…:54:8C     ← apiserver đã phục vụ cert mới, chưa khởi động lại gì
 \`\`\`
 
-Verify lúc này (trên Mac):
-
-\`\`\`
-  ✗ Mười một cert kubeadm (pki, etcd, bốn kubeconfig) ký lại sau mốc ~/drills/s44/started (thực tế: 10/11 chưa gia hạn: as-kubelet-client,as-etcd-client,front-proxy-client,etcd-ser)
-  ✗ apiserver :6443 và etcd :2379 phục vụ cert trên đĩa; … (thực tế: apiserver chưa khởi động lại; controller-manager chưa khởi động lại; scheduler c)
-\`\`\`
+Kiểm lúc này: \`sudo kubeadm certs check-expiration\` cho thấy 10/11 cert chưa ký lại sau mốc \`~/drills/s44/started\` (\`as-kubelet-client\`, \`as-etcd-client\`, \`front-proxy-client\`, \`etcd-ser…\`), và container \`kube-apiserver\`, \`kube-controller-manager\`, \`kube-scheduler\` chưa khởi động lại (\`startedAt\` trước giờ ghi tệp cert).
 
 **3. Làm thiếu lần hai: renew all mà không khởi động lại**
 
@@ -1161,7 +1143,7 @@ sudo kubeadm certs check-expiration | grep -E '^(admin|apiserver |scheduler)'
 # scheduler.conf             Nov 19, 2027 22:56 UTC   364d            ca                      no
 \`\`\`
 
-Verify: dòng cert xanh, dòng thứ hai vẫn đỏ \`apiserver chưa khởi động lại; controller-manager chưa khởi động lại; scheduler c…\` (giờ khởi động container trước giờ ghi tệp), dòng kubeconfig đỏ \`~/.kube/config khác admin.conf\`. Fingerprint khớp không đủ: kubeadm bảo khởi động lại cả bốn.
+Kiểm: mười một cert đã ký lại, nhưng \`startedAt\` của apiserver, controller-manager, scheduler vẫn trước giờ ghi tệp (container chưa khởi động lại) và \`~/.kube/config\` khác \`admin.conf\`. Fingerprint khớp không đủ: kubeadm bảo khởi động lại cả bốn.
 
 **4. Khởi động lại bốn static pod, kubeconfig**
 
@@ -1221,9 +1203,9 @@ HA
 echo QUORUM_5=3 > ~/drills/s44/answers.env
 \`\`\`
 
-Lần làm tay đầu tiên viết \`join\` thiếu \`--certificate-key\` và \`QUORUM_5=2\`: verify đỏ \`join thiếu --control-plane/--certificate-key\` và \`QUORUM_5=2 chưa đúng\` (3/5); sửa thì 5/5. Lệnh trải nhiều dòng bằng \`\\\` vẫn được chấm (verify nối dòng trước khi đọc).
+Lần làm tay đầu tiên viết \`join\` thiếu \`--certificate-key\` và \`QUORUM_5=2\`: hai chỗ sai (\`join\` thiếu \`--control-plane\`/\`--certificate-key\`, và \`QUORUM_5=2\` chưa đúng); sửa là xong. Lệnh trải nhiều dòng bằng \`\\\` vẫn đúng.
 
-**Lời giải tự động** (\`labs/cka/sessions/s44/apply.sh\` → \`setup.sh\` đặt mốc mới, rồi \`files/solve.sh\`): \`check-expiration\`, \`renew all\`, dời bốn manifest ra \`/etc/kubernetes/s44-off\`, chờ container dừng (30–31 giây), đưa lại, chờ \`/readyz\` **và** đủ bốn container chạy (lần đầu chưa chờ bước này: verify chạy ngay sau đó thấy \`controller-manager không chạy\`, 4/5, đo), chép \`admin.conf\`, \`member list\`, \`ha.txt\`, \`answers.env\`. 39 giây tới 1 phút 28 giây (tuỳ lúc kubelet tạo lại container); chạy lại được (mỗi lần là một mốc mới và một lần gia hạn mới), lần hai 5/5.`,
+**Lần chạy thứ hai (đo):** \`check-expiration\`, \`renew all\`, dời bốn manifest ra \`/etc/kubernetes/s44-off\`, chờ container dừng (30–31 giây), đưa lại, chờ \`/readyz\` **và** đủ bốn container chạy (kiểm ngay sau khi đưa lại thì thấy \`controller-manager\` chưa chạy), chép \`admin.conf\`, \`member list\`, \`ha.txt\`, \`answers.env\`. 39 giây tới 1 phút 28 giây (tuỳ lúc kubelet tạo lại container).`,
     exam: {
       patterns: [
         "\"Cert của apiserver sắp hết hạn, gia hạn mọi cert của control plane bằng kubeadm\" — `kubeadm certs check-expiration`, `kubeadm certs renew all`, khởi động lại bốn static pod (dời manifest ra rồi vào), chép `admin.conf` vào `~/.kube/config`, `check-expiration` lại.",
@@ -1251,18 +1233,13 @@ Lần làm tay đầu tiên viết \`join\` thiếu \`--certificate-key\` và \`
       "Câu HA trên đề thường là lý thuyết: nhớ ba thứ — load balancer trước apiserver (`--control-plane-endpoint`), `--upload-certs` để control plane mới tải cert về, `--control-plane --certificate-key` khi join.",
     ],
     outcome: {
-      md: `Control plane đã có cert mới và đang dùng chúng, kubeconfig admin đã cập nhật, kubeconfig của dev/ops vẫn chạy. Trên Mac:
+      md: `Control plane đã có cert mới và đang dùng chúng, kubeconfig admin đã cập nhật, kubeconfig của dev/ops vẫn chạy. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s44
-\`\`\`
-
-Năm dòng. **Cert:** mười một cert của \`kubeadm certs check-expiration\` (bảy tệp trong \`/etc/kubernetes/pki\`, cert nhúng trong \`admin.conf\`, \`super-admin.conf\`, \`controller-manager.conf\`, \`scheduler.conf\`) có \`notBefore\` + 300 giây (kubeadm lùi 5 phút, đo) không sớm hơn mốc \`~/drills/s44/started\` của \`begin\` (chỉ \`renew apiserver\`: đỏ \`10/11 chưa gia hạn\`, đo). **Control plane:** fingerprint SHA-256 mà \`openssl s_client\` thấy ở \`127.0.0.1:6443\` và \`127.0.0.1:2379\` bằng tệp \`apiserver.crt\`, \`etcd/server.crt\`; container \`kube-apiserver\`, \`kube-controller-manager\`, \`kube-scheduler\`, \`etcd\` (\`crictl inspect\`, \`startedAt\`) khởi động sau mốc và sau lần ghi tệp cert/kubeconfig của chính nó (\`renew all\` không khởi động lại: đỏ \`apiserver chưa khởi động lại; …\`, đo, dù fingerprint đã khớp); \`/readyz\`; ba node Ready; ba Deployment cert-manager Available, Certificate \`shop-local\` Ready, webhook nhận một Certificate tạo thử \`--dry-run=server\`; gateway, catalog, order Available; và từ chính máy Mac \`:30180\`, Ingress \`shop.local:30080\`, Gateway \`shop.local:30280\` trả 200 với 3 sản phẩm, \`:30180/api/orders\` trả 200 (order chạy thật, không tin status của Deployment). \`ha.txt\` nhận cả \`--control-plane=true\`. **kubeconfig:** client cert trong \`~/.kube/config\` trùng cert của \`admin.conf\` (đã gia hạn sau mốc), \`k auth whoami\` ra \`kubernetes-admin\`; \`~/dev.kubeconfig\`, \`~/ops.kubeconfig\` của s34 \`whoami\` ra \`dev\`, \`ops\`. **ha.txt:** có dòng \`kubeadm init\` mang \`--control-plane-endpoint\` và \`--upload-certs\`, và dòng \`kubeadm join\` mang \`--control-plane\` và \`--certificate-key\` (dòng nối bằng \`\\\` được ghép lại; thiếu \`--certificate-key\`: đỏ, đo). **answers.env:** \`QUORUM_5=3\` (\`2\`: đỏ, đo). Trên đầu vào (cuối s43) cả năm dòng đỏ, trước \`begin\` (\`chưa có mốc started\`) và ngay sau \`begin\` (**0/5**, đo); chạy lại \`begin\` là đặt mốc mới, phải gia hạn lại.`,
-      verifyOutput: "lab: kiểm s44\n  (chờ apiserver, Deployment của shop và cert-manager, nếu đang khởi động: tối đa ~30 phút)\n  ✓ Mười một cert kubeadm (pki, etcd, bốn kubeconfig) ký lại sau mốc ~/drills/s44/started\n  ✓ apiserver :6443 và etcd :2379 phục vụ cert trên đĩa; control plane khởi động lại sau gia hạn; node, cert-manager, shop chạy; Mac :30180, :30080, :30280, /api/orders trả 200\n  ✓ ~/.kube/config dùng client cert của admin.conf mới; dev/ops.kubeconfig (s34) vẫn gọi được API\n  ✓ ~/drills/s44/ha.txt: kubeadm init --control-plane-endpoint --upload-certs; kubeadm join --control-plane --certificate-key\n  ✓ answers.env: QUORUM_5 là số member etcd phải sống trong cụm 5\n  → 5/5 đạt",
+Tự kiểm năm nhóm. **Cert:** mười một cert của \`kubeadm certs check-expiration\` (bảy tệp trong \`/etc/kubernetes/pki\`, cert nhúng trong \`admin.conf\`, \`super-admin.conf\`, \`controller-manager.conf\`, \`scheduler.conf\`) có \`notBefore\` + 300 giây (kubeadm lùi 5 phút, đo) không sớm hơn mốc \`~/drills/s44/started\` của buổi (chỉ \`renew apiserver\` thì \`10/11\` cert chưa gia hạn, đo). **Control plane:** fingerprint SHA-256 mà \`openssl s_client\` thấy ở \`127.0.0.1:6443\` và \`127.0.0.1:2379\` bằng tệp \`apiserver.crt\`, \`etcd/server.crt\`; container \`kube-apiserver\`, \`kube-controller-manager\`, \`kube-scheduler\`, \`etcd\` (\`crictl inspect\`, \`startedAt\`) khởi động sau mốc và sau lần ghi tệp cert/kubeconfig của chính nó (\`renew all\` mà không khởi động lại thì \`startedAt\` nằm trước giờ ghi tệp, đo, dù fingerprint đã khớp); \`/readyz\`; ba node Ready; ba Deployment cert-manager Available, Certificate \`shop-local\` Ready, webhook nhận một Certificate tạo thử \`--dry-run=server\`; gateway, catalog, order Available; và từ chính máy Mac \`:30180\`, Ingress \`shop.local:30080\`, Gateway \`shop.local:30280\` trả 200 với 3 sản phẩm, \`:30180/api/orders\` trả 200 (order chạy thật, không tin status của Deployment). \`ha.txt\` nhận cả \`--control-plane=true\`. **kubeconfig:** client cert trong \`~/.kube/config\` trùng cert của \`admin.conf\` (đã gia hạn sau mốc), \`k auth whoami\` ra \`kubernetes-admin\`; \`~/dev.kubeconfig\`, \`~/ops.kubeconfig\` của s34 \`whoami\` ra \`dev\`, \`ops\`. **ha.txt:** có dòng \`kubeadm init\` mang \`--control-plane-endpoint\` và \`--upload-certs\`, và dòng \`kubeadm join\` mang \`--control-plane\` và \`--certificate-key\` (dòng nối bằng \`\\\` được ghép lại; thiếu \`--certificate-key\` là sai). **answers.env:** \`QUORUM_5=3\` (\`2\` là sai). Ngay đầu buổi (cuối s43) cả năm nhóm đều chưa đạt; đặt lại mốc \`started\` thì phải gia hạn lại.`,
       projectDelta: "Chứng chỉ của control plane có hạn mới (một năm từ hôm nay), apiserver và etcd đang dùng chúng, kubeconfig admin đã cập nhật mà kubeconfig dev/ops cấp ở s34 vẫn chạy vì CA không đổi. Bản kế hoạch HA (lệnh init/join, quorum) nằm trong ~/drills/s44/ha.txt.",
     },
     review: [
-      { q: "Vì sao sau `kubeadm certs renew all` vẫn phải khởi động lại control plane, và làm sao chứng minh đã khởi động lại đúng?", a: "controller-manager, scheduler và các cert client của apiserver được nạp lúc khởi động; cert phục vụ của apiserver và etcd thì được nạp lại (đo), nhưng kubeadm vẫn yêu cầu khởi động lại cả bốn; renew chỉ ghi tệp mới. Dời bốn manifest ra khỏi /etc/kubernetes/manifests, chờ container dừng, đưa lại. Chứng minh: fingerprint của `openssl s_client -connect 127.0.0.1:6443` (và :2379) bằng tệp trên đĩa, **và** `crictl inspect` cho giờ khởi động mỗi container sau giờ ghi tệp của nó. Fingerprint một mình không đủ: đo trên 1.37.2, apiserver và etcd đã phục vụ cert mới ngay sau `renew` mà chưa khởi động lại gì; verify vẫn đỏ `apiserver chưa khởi động lại; controller-manager chưa khởi động lại; …`." },
+      { q: "Vì sao sau `kubeadm certs renew all` vẫn phải khởi động lại control plane, và làm sao chứng minh đã khởi động lại đúng?", a: "controller-manager, scheduler và các cert client của apiserver được nạp lúc khởi động; cert phục vụ của apiserver và etcd thì được nạp lại (đo), nhưng kubeadm vẫn yêu cầu khởi động lại cả bốn; renew chỉ ghi tệp mới. Dời bốn manifest ra khỏi /etc/kubernetes/manifests, chờ container dừng, đưa lại. Chứng minh: fingerprint của `openssl s_client -connect 127.0.0.1:6443` (và :2379) bằng tệp trên đĩa, **và** `crictl inspect` cho giờ khởi động mỗi container sau giờ ghi tệp của nó. Fingerprint một mình không đủ: đo trên 1.37.2, apiserver và etcd đã phục vụ cert mới ngay sau `renew` mà chưa khởi động lại gì; nhưng `startedAt` của container vẫn nằm trước giờ ghi tệp." },
       { q: "Renew xong, `~/dev.kubeconfig` của s34 có cần cấp lại không? Còn `~/.kube/config`?", a: "dev.kubeconfig không: cert của dev do CA của cluster ký qua CSR, `kubeadm certs renew` ký lại cert của control plane bằng chính CA đó, CA (10 năm) không đổi, nên mọi cert client do CA ký vẫn được tin (đo: whoami ra dev, ops). ~/.kube/config cũ cũng vẫn chạy tới hạn của nó, nhưng đó là cert admin cũ: chép admin.conf mới để có hạn mới." },
       { q: "kubelet có được `kubeadm certs renew` gia hạn không?", a: "Không. kubelet.conf trỏ tới /var/lib/kubelet/pki/kubelet-client-current.pem, và kubelet tự xoay cert client đó (`rotateCertificates: true` trong /var/lib/kubelet/config.yaml): gần hết hạn thì nó gửi CSR mới, controller-manager tự duyệt và ký. Vì thế `check-expiration` không liệt kê kubelet." },
       { q: "Stacked etcd và external etcd khác nhau thế nào? Cụm 5 member cần mấy member sống?", a: "Stacked: mỗi control plane chạy cả apiserver lẫn một member etcd (mặc định của kubeadm, ít máy, nhưng mất một node là mất cả hai). External: cụm etcd riêng trên máy riêng, control plane chỉ trỏ vào (nhiều máy hơn, cô lập lỗi). Quorum ⌊n/2⌋+1: 5 member cần 3 sống (QUORUM_5=3), chịu 2 member chết; 3 member cần 2, chịu 1." },
@@ -1296,7 +1273,7 @@ Năm dòng. **Cert:** mười một cert của \`kubeadm certs check-expiration\
 
 **Nạn nhân và thủ phạm.** Trong buổi này \`sudo crictl ps -a\` cho thấy kube-apiserver cũng \`Exited\`, đang \`CrashLoopBackOff\` (đo: \`ATTEMPT\` tăng dần, log cuối \`"command failed" err="error creating storage factory: etcd grpc connection not ready: context deadline exceeded"\`). Sửa apiserver là sửa nhầm: nó chết vì không có etcd để nói chuyện. Log của etcd thì nói thẳng lý do của chính nó: \`"msg":"failed to list data directory","dir":"/var/lib/etcd-restore","error":"readdirent /var/lib/etcd-restore: not a directory"\` (đo). Đọc log từ dưới lên theo chuỗi phụ thuộc (etcd ← apiserver ← controller-manager, scheduler ← \`kubectl\`), và dừng ở thành phần đầu tiên tự nó hỏng: đó là điều \`BROKEN_COMPONENTS\` hỏi.
 
-**etcd không lên còn tốt hơn etcd lên với dữ liệu sai.** Manifest của sự cố trỏ volume \`etcd-data\` vào **tệp** snapshot \`/opt/backup/etcd.db\` với \`type: File\` ("một đồng nghiệp tưởng etcd đọc thẳng snapshot"). kubelet mount tệp đó vào \`/var/lib/etcd-restore\` trong container, etcd thấy thư mục dữ liệu là một tệp và dừng ngay, không ghi một byte (đo: sha256 của snapshot và \`db\` của \`/var/lib/etcd-restore\` giống hệt trước và sau). Hai kiểu "sửa" sau đây làm etcd **lên** nhưng là thảm hoạ, vì etcd không có cách nào biết dữ liệu của mình cũ: trỏ lại \`/var/lib/etcd\` (dữ liệu của lúc ngay trước restore ở s43: có \`after-snapshot\`, không có \`order\`, thiếu mọi thứ ghi sau đó), hay gõ sai một đường dẫn với \`type: DirectoryOrCreate\` của kubeadm (kubelet tạo thư mục rỗng, etcd lên với cluster rỗng: s43 đã đo, cùng member ID, 0 key, \`kubernetes-admin\` bị \`Forbidden\` mọi thứ). Restore lại snapshot \`/opt/backup/etcd.db\` cũng sai: nó lùi cluster về lúc chụp ở s43, mất mọi thứ ghi sau đó (verify so revision etcd với revision lúc gây sự cố: lùi là đỏ). Dữ liệu đúng đang nằm nguyên ở \`/var/lib/etcd-restore\`; việc của bạn chỉ là trỏ volume về đó.
+**etcd không lên còn tốt hơn etcd lên với dữ liệu sai.** Manifest của sự cố trỏ volume \`etcd-data\` vào **tệp** snapshot \`/opt/backup/etcd.db\` với \`type: File\` ("một đồng nghiệp tưởng etcd đọc thẳng snapshot"). kubelet mount tệp đó vào \`/var/lib/etcd-restore\` trong container, etcd thấy thư mục dữ liệu là một tệp và dừng ngay, không ghi một byte (đo: sha256 của snapshot và \`db\` của \`/var/lib/etcd-restore\` giống hệt trước và sau). Hai kiểu "sửa" sau đây làm etcd **lên** nhưng là thảm hoạ, vì etcd không có cách nào biết dữ liệu của mình cũ: trỏ lại \`/var/lib/etcd\` (dữ liệu của lúc ngay trước restore ở s43: có \`after-snapshot\`, không có \`order\`, thiếu mọi thứ ghi sau đó), hay gõ sai một đường dẫn với \`type: DirectoryOrCreate\` của kubeadm (kubelet tạo thư mục rỗng, etcd lên với cluster rỗng: s43 đã đo, cùng member ID, 0 key, \`kubernetes-admin\` bị \`Forbidden\` mọi thứ). Restore lại snapshot \`/opt/backup/etcd.db\` cũng sai: nó lùi cluster về lúc chụp ở s43, mất mọi thứ ghi sau đó (revision etcd lùi so với lúc xảy ra sự cố là dấu hiệu dữ liệu đã bị lùi). Dữ liệu đúng đang nằm nguyên ở \`/var/lib/etcd-restore\`; việc của bạn chỉ là trỏ volume về đó.
 
 **Trạng thái của Pod không cần apiserver.** Suốt lúc etcd chết, shop vẫn trả lời: từ Mac \`:30180/api/products\` và \`/api/orders\` đều 200 (đo). Container đang chạy được kubelet giữ, rule iptables của kube-proxy vẫn còn, order nói chuyện với PostgreSQL không qua apiserver. Thứ mất là khả năng **thay đổi**: không deploy, không scale, không reschedule khi node chết, không \`k logs\`. Control plane chết là "cluster đóng băng", không phải "app chết"; vì thế đừng hoảng mà restore vội.
 
@@ -1316,12 +1293,10 @@ Năm dòng. **Cert:** mười một cert của \`kubeadm certs check-expiration\
       { label: "kubernetes.io: Volumes — hostPath (type: File, DirectoryOrCreate)", href: "https://kubernetes.io/docs/concepts/storage/volumes/#hostpath" },
       { label: "etcd.io: Disaster recovery", href: "https://etcd.io/docs/v3.7/op-guide/recovery/" },
     ],
-    stateIn: "Đầu ra s44 (cluster 1.37.2, etcd chạy từ /var/lib/etcd-restore, cert vừa gia hạn). Trên Mac chạy `./labs/lab begin cka s45`: kiểm đầu vào bằng check.sh riêng (cert và đáp án của s44, công cụ etcd, snapshot, dữ liệu trong /var/lib/etcd-restore: những gì sự cố không đụng), xoá answers.env cũ rồi **gây sự cố** (thường dưới 1 phút, đo 15–32 giây; sau một sự cố dài có thể tới ~8 phút vì apiserver back-off; chạy lại `begin` giữa buổi thì trước hết đưa etcd về bản manifest tốt, rồi gây lại): \"sau nâng cấp và sau restore, một đồng nghiệp sửa thêm hai chỗ\". Bấm giờ 20 phút.",
-    stateOut: "Ba node v1.37.2 Ready, schedulable; gói kubeadm/kubelet/kubectl 1.37.2-1.1 hold trên cả ba node, repo apt v1.37; etcd chạy từ /var/lib/etcd-restore (manifest như trước sự cố), healthy, revision không lùi; dữ liệu như cuối s44 (before-snapshot có, after-snapshot không, order 2 Pod, release shop deployed); shop, Ingress, Gateway, cert-manager chạy; ~/drills/s45/answers.env (BROKEN_COMPONENTS). Mốc st8-done chụp ở đây.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s45`. Bấm giờ 20 phút. Trên cka-cp: `k get node`, `k version`. Lỗi gì, lỗi đó nói gì về thành phần nào? Trên Mac: `curl -s -o /dev/null -w '%{http_code}\\n' http://<IP cka-w1>:30180/api/products`: shop còn trả lời không, vì sao?",
+        text: "Kịch bản (giả sử): sau nâng cấp (s42) và restore (s43), một đồng nghiệp sửa thêm hai chỗ: trên cka-cp manifest của etcd bị sửa (etcd không còn lên), và trên cka-w2 gói kubelet bị đưa về 1.36.6 rồi hold ở đó. Bấm giờ 20 phút. Trên cka-cp, `mkdir -p ~/drills/s45`: `k get node`, `k version`. Lỗi gì, lỗi đó nói gì về thành phần nào? Trên Mac: `curl -s -o /dev/null -w '%{http_code}\\n' http://<IP cka-w1>:30180/api/products`: shop còn trả lời không, vì sao?\n\n**Dựng sự cố (làm trước, đừng đọc kỹ nếu muốn tự tìm):**\n```bash\n# cka-w2: đưa gói kubelet về 1.36.6 và hold\ncurl -fsSLO https://pkgs.k8s.io/core:/stable:/v1.36/deb/arm64/kubelet_1.36.6-1.1_arm64.deb\nsudo apt-mark unhold kubelet && sudo dpkg -i kubelet_1.36.6-1.1_arm64.deb && sudo apt-mark hold kubelet\nsudo systemctl daemon-reload && sudo systemctl restart kubelet\n# cka-cp: sao lưu rồi sửa volume etcd-data của manifest etcd (hai dòng, giữ nguyên volumeMount)\nsudo cp /etc/kubernetes/manifests/etcd.yaml /root/etcd.good.yaml\nsudo sed -i '/name: etcd-data/,/^status/ { s#path: /var/lib/etcd-restore#path: /opt/backup/etcd.db#; s#type: DirectoryOrCreate#type: File# }' /etc/kubernetes/manifests/etcd.yaml   # etcd dừng ngay\n```",
       },
       {
         id: "t2",
@@ -1345,7 +1320,11 @@ Năm dòng. **Cert:** mười một cert của \`kubeadm certs check-expiration\
       },
       {
         id: "t7",
-        text: "Ghi `BROKEN_COMPONENTS=<các thành phần tự nó hỏng, cách nhau dấu phẩy>` vào `~/drills/s45/answers.env` (chỉ thủ phạm, không ghi nạn nhân). Kiểm lại toàn cảnh: `k get node` (ba node v1.37.2, không cordon), `sudo crictl ps | grep -E 'etcd|kube-'`, `k -n shop get pod`. Trên Mac: `./labs/lab verify cka s45` phải 5/5. Ghi thời gian bạn đã dùng.",
+        text: "Ghi `BROKEN_COMPONENTS=<các thành phần tự nó hỏng, cách nhau dấu phẩy>` vào `~/drills/s45/answers.env` (chỉ thủ phạm, không ghi nạn nhân). Kiểm lại toàn cảnh: `k get node` (ba node v1.37.2, không cordon), `sudo crictl ps | grep -E 'etcd|kube-'`, `k -n shop get pod`. Ghi thời gian bạn đã dùng.",
+      },
+      {
+        id: "t8",
+        text: "Tự kiểm: trên từng node `apt-mark showhold` có `kubeadm kubelet kubectl` và `kubelet --version` ra 1.37; `k get node` ba node `v1.37.x` Ready, không cordon; `sudo grep -- --data-dir /etc/kubernetes/manifests/etcd.yaml` là `/var/lib/etcd-restore`, `ls /var/lib/etcd-restore/member/snap/db` có, chỉ một manifest etcd; `k get --raw /readyz` ok.",
       },
     ],
     hints: [
@@ -1356,11 +1335,11 @@ Năm dòng. **Cert:** mười một cert của \`kubeadm certs check-expiration\
       "`is unhealthy: failed to commit proposal: context deadline exceeded` sau 5 giây (đo, `etcdctl endpoint health` lúc không có gì nghe ở 2379): với etcdctl, \"không ai trả lời\" trông giống \"cụm không có quorum\". `sudo ss -ltnp | grep 2379` để chắc.",
       "Sửa xong mà etcd chưa có container mới sau nửa phút: kubelet đang cố xoá mirror pod cũ qua apiserver đã chết (`Failed deleting a mirror pod … TLS handshake timeout`, đo) và chờ hết timeout. Chờ thêm; đừng sửa tệp lần nữa.",
       "etcd đã healthy mà `k` vẫn `connection refused` một lúc: kube-apiserver đang trong back-off của CrashLoopBackOff (kubelet chờ dài dần tới 5 phút giữa hai lần thử). Chờ (back-off tối đa 5 phút; xấp xỉ, một lần đo trên lab này khi máy chủ tải cao: 310 giây sau khi sửa etcd), hoặc `sudo systemctl restart kubelet` trên cka-cp: bộ đếm back-off chỉ nằm trong bộ nhớ của kubelet, kubelet mới thử lại apiserver ngay (cùng lần đo đó: `/readyz` khoảng 51 giây sau khi sửa etcd) và không khởi động lại container nào đang chạy (đo trên 1.37.2).",
-      "Verify dòng gói đỏ `w2: hold [kubeadm kubectl ]` (đo): đã nâng kubelet mà quên `apt-mark hold kubelet`. Dòng node đỏ `w2 kubelet v1.36.6` mà `kubelet --version` đã 1.37: tiến trình cũ chưa khởi động lại (`sudo systemctl restart kubelet`).",
-      "Verify dòng etcd đỏ `revision etcd … < … lúc gây sự cố: dữ liệu đã lùi` hay `raft index … data-dir đã restore lại`: bạn đã restore lại snapshot thay vì sửa manifest. Cluster đã mất những gì ghi sau lần chụp ở s43; làm lại từ `./labs/lab restore cka s44`.",
+      "Trên cka-w2 `apt-mark showhold` chỉ có `kubeadm kubectl` (đo): đã nâng kubelet mà quên `apt-mark hold kubelet`. Nếu `k get node` vẫn ra `v1.36.6` mà `kubelet --version` đã 1.37: tiến trình cũ chưa khởi động lại (`sudo systemctl restart kubelet`).",
+      "Nếu revision etcd nhỏ hơn lúc xảy ra sự cố (dữ liệu đã lùi), hay raft index của data-dir bắt đầu lại từ 1: bạn đã restore lại snapshot thay vì sửa manifest. Cluster đã mất những gì ghi sau lần chụp ở s43; phải quay về trạng thái cuối s44 rồi làm lại.",
       "Trên cka-w2, `apt-mark unhold kubelet` hay `apt-get install` báo `Could not get lock /var/lib/dpkg/lock-frontend`: unattended-upgrade của Ubuntu đang giữ khoá (hay gặp ngay sau khi VM bật lại, như ở s42). Chờ nó xong (`ps aux | grep unattended`) hoặc dùng `apt-get -o DPkg::Lock::Timeout=600`; không xoá tệp khoá.",
     ],
-    solution: `Quy trình dưới đây là cách tìm ra lỗi, không chỉ lệnh sửa. Output là của máy soạn bài (2026-11-20, Kubernetes 1.37.2, etcd 3.7.0, sau \`restore cka s44\` rồi \`begin cka s45\`); id container, giờ, revision của bạn sẽ khác. Mọi lệnh chạy trên cka-cp trừ khi ghi khác.
+    solution: `Quy trình dưới đây là cách tìm ra lỗi, không chỉ lệnh sửa. Output là của máy soạn bài (2026-11-20, Kubernetes 1.37.2, etcd 3.7.0, sau s44); id container, giờ, revision của bạn sẽ khác. Mọi lệnh chạy trên cka-cp trừ khi ghi khác.
 
 **1. kubectl không dùng được, shop vẫn chạy**
 
@@ -1511,7 +1490,7 @@ k get node cka-w2
 # cka-w2   Ready    <none>   6d9h   v1.37.2
 \`\`\`
 
-Không drain (đo): RESTARTS của mười Pod trên cka-w2 (calico-node, kube-proxy, catalog, gateway, order, log-agent, postgres-0, …) giống hệt trước lần hạ và sau lần nâng; chỉ Pod của CronJob \`order-report\` đổi tên theo lịch. Lần làm tay đầu tiên quên \`apt-mark hold kubelet\`: verify đỏ \`w2: hold [kubeadm kubectl ]\` (4/5 tới khi hold).
+Không drain (đo): RESTARTS của mười Pod trên cka-w2 (calico-node, kube-proxy, catalog, gateway, order, log-agent, postgres-0, …) giống hệt trước lần hạ và sau lần nâng; chỉ Pod của CronJob \`order-report\` đổi tên theo lịch. Lần làm tay đầu tiên quên \`apt-mark hold kubelet\`: \`apt-mark showhold\` trên cka-w2 chỉ có \`kubeadm kubectl\` cho tới khi hold nốt.
 
 **7. Đáp án**
 
@@ -1519,9 +1498,9 @@ Không drain (đo): RESTARTS của mười Pod trên cka-w2 (calico-node, kube-p
 echo "BROKEN_COMPONENTS=etcd,kubelet" > ~/drills/s45/answers.env
 \`\`\`
 
-Ghi thêm \`kube-apiserver\` (nạn nhân): đỏ \`BROKEN_COMPONENTS=etcd,kubelet,kube-apiserver chưa đúng\` (đo). Thứ tự và tên node đi kèm không quan trọng (\`kubelet@cka-w2, etcd\`: xanh, đo).
+Ghi thêm \`kube-apiserver\` (nạn nhân) là sai: thủ phạm chỉ có etcd và kubelet (đo). Thứ tự và tên node đi kèm không quan trọng (\`kubelet@cka-w2, etcd\` vẫn đúng, đo).
 
-**Lời giải tự động** (\`labs/cka/sessions/s45/apply.sh\`): gây sự cố như \`begin\` (\`setup.sh\` → \`lab_break st8-ops\`), rồi \`files/solve-cp.sh\` trên cka-cp đi đúng bước 1–4 (in \`crictl ps -a\`, log, manifest), sửa hai dòng như trên, so với bản manifest tốt mà sự cố lưu trước khi gây lỗi và cài đúng bản đó nếu khác (theo nội dung), chờ etcd chạy từ \`/var/lib/etcd-restore\` (17 giây) và \`/readyz\` (36 giây; quá 60 giây thì \`systemctl restart kubelet\` như bảng ở bước 4); rồi \`s42/files/node.sh\` \`STEP=kubelet\` trên cka-w2 (unhold, \`apt-get install kubelet=1.37.2-1.1 kubectl=1.37.2-1.1\`, hold, restart) và \`answers.env\`. Đo: 76 giây lần đầu, 84 giây lần hai, cả hai rồi verify 5/5 (lần hai etcd healthy 3 giây và \`/readyz\` 13 giây sau khi sửa). Sự cố ở \`labs/cka/breaks/st8-ops/\`: nó không bao giờ cho etcd lên trên thư mục rỗng hay cũ, và \`begin\` lại giữa buổi thì đưa etcd về bản tốt trước rồi mới gây lại.`,
+**Lần chạy thứ hai (đo):** đi đúng bước 1–4 (in \`crictl ps -a\`, log, manifest), sửa hai dòng như trên, so với bản manifest tốt rồi cài đúng bản đó nếu khác, chờ etcd chạy từ \`/var/lib/etcd-restore\` (17 giây) và \`/readyz\` (36 giây; quá 60 giây thì \`systemctl restart kubelet\` như bảng ở bước 4); rồi trên cka-w2 unhold, \`apt-get install kubelet=1.37.2-1.1 kubectl=1.37.2-1.1\`, hold, restart, và ghi \`answers.env\`. Đo: 76 giây lần đầu, 84 giây lần hai. Không bao giờ cho etcd lên trên thư mục rỗng hay cũ.`,
     exam: {
       patterns: [
         "\"kubectl trên control plane không kết nối được, sửa cluster\" — `systemctl status kubelet`, `sudo crictl ps -a`, `sudo crictl logs <id>` của etcd và kube-apiserver, `/etc/kubernetes/manifests/*.yaml`; sửa đúng chỗ manifest, chờ kubelet tạo lại container.",
@@ -1550,14 +1529,9 @@ Ghi thêm \`kube-apiserver\` (nạn nhân): đỏ \`BROKEN_COMPONENTS=etcd,kubel
       "Sau khi nâng hay sửa kubelet, `apt-mark showhold` và `k get node`: gói nâng mà không hold, hay binary nâng mà tiến trình chưa khởi động lại, đều là việc dở.",
     ],
     outcome: {
-      md: `Hai thành phần hỏng đều về đúng chỗ, dữ liệu của cluster như lúc trước sự cố, và shop phục vụ suốt buổi. Trên Mac:
+      md: `Hai thành phần hỏng đều về đúng chỗ, dữ liệu của cluster như lúc trước sự cố, và shop phục vụ suốt buổi. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s45
-\`\`\`
-
-Năm dòng. **Gói:** trên từng node (\`s42/files/node-facts.sh\`) kubeadm, kubelet, kubectl \`1.37.x\` và đều \`hold\`, repo \`pkgs.k8s.io\` trỏ v1.37, \`kubelet --version\` 1.37, kubelet \`active\` (nâng mà quên hold: đỏ \`w2: hold [kubeadm kubectl ]\`, đo). **Node:** ba node Ready, không cordon, \`kubeletVersion\` \`v1.37.x\` (binary đã nâng mà tiến trình cũ còn chạy: đỏ). **etcd:** dòng etcd của verify s43 (manifest trỏ \`/var/lib/etcd-restore\` ở \`--data-dir\`, volumeMount và hostPath, đúng một manifest etcd, container đang chạy mount đúng thư mục đó, db có dữ liệu, \`endpoint health\`, apiserver \`/readyz\`), cộng revision **và raft index** của etcd không nhỏ hơn số \`begin\` ghi lúc gây sự cố. Restore lại snapshot với \`--bump-revision\` như s43 thì revision lùi (đỏ \`dữ liệu đã lùi\`); với \`--bump-revision 2000000000\` revision lại cao hơn (đo: snapshot restore ra revision 2000052191) nhưng raft index của data-dir mới bắt đầu lại từ 1 (đo: \`consistent_index 1\` trong db vừa restore, so với 9163 của data-dir đang dùng), nên vẫn đỏ \`data-dir đã restore lại\`. **Dữ liệu:** dòng trạng thái của verify s43 (\`before-snapshot\` có, \`after-snapshot\` NotFound, Pod \`order\` Ready đủ replica, release \`shop\` \`deployed\`, ba node Ready) và từ chính máy Mac \`:30180/api/products\` (3 sản phẩm) và \`/api/orders\` trả 200. **answers.env:** \`BROKEN_COMPONENTS\` đúng hai thành phần \`etcd\`, \`kubelet\` (thứ tự bất kỳ, có thể kèm tên node nhưng phải đúng chỗ: \`etcd@cka-cp\`, \`kubelet@cka-w2\`; \`etcd@cka-w2, kubelet@cka-cp\`: đỏ \`sai node\`; thêm \`kube-apiserver\`: đỏ, đo). Verify không treo khi etcd hỏng: nó hỏi etcd trước (tối đa 45 giây, hay tới phút thứ 5 sau khi cka-cp bật), etcd không phục vụ thì ba dòng cần apiserver đỏ ngay với lý do đọc từ \`crictl\`. Ngay sau \`begin\`: **0/5** trong 53–59 giây (đo, ba lần).`,
-      verifyOutput: "lab: kiểm s45\n  (chờ etcd tối đa 45 giây; nếu etcd phục vụ: chờ apiserver và Deployment của shop, nếu đang khởi động: tối đa ~18 phút)\n  ✓ Ba node: kubeadm, kubelet, kubectl 1.37.x và hold; repo pkgs.k8s.io v1.37; kubelet đang chạy bản 1.37\n  ✓ Ba node Ready, schedulable, kubelet báo v1.37.x (k get node)\n  ✓ etcd chạy từ /var/lib/etcd-restore (--data-dir, volumeMount, hostPath, container đang chạy), healthy; revision không lùi; apiserver /readyz\n  ✓ Dữ liệu như cuối s44: before-snapshot có, after-snapshot không, order chạy, release shop deployed; Mac :30180 /api/products, /api/orders 200\n  ✓ answers.env: BROKEN_COMPONENTS là hai thành phần bị phá\n  → 5/5 đạt",
+Tự kiểm năm nhóm. **Gói:** trên từng node kubeadm, kubelet, kubectl \`1.37.x\` và đều \`hold\`, repo \`pkgs.k8s.io\` trỏ v1.37, \`kubelet --version\` 1.37, kubelet \`active\` (nâng mà quên hold thì \`apt-mark showhold\` thiếu \`kubelet\`, đo). **Node:** ba node Ready, không cordon, \`kubeletVersion\` \`v1.37.x\` (binary đã nâng mà tiến trình cũ còn chạy thì \`kubeletVersion\` vẫn \`v1.36\`). **etcd:** nhóm etcd của s43 (manifest trỏ \`/var/lib/etcd-restore\` ở \`--data-dir\`, volumeMount và hostPath, đúng một manifest etcd, container đang chạy mount đúng thư mục đó, db có dữ liệu, \`endpoint health\`, apiserver \`/readyz\`), cộng revision **và raft index** của etcd không nhỏ hơn số ghi lúc xảy ra sự cố. Restore lại snapshot với \`--bump-revision\` như s43 thì revision lùi (dữ liệu đã lùi); với \`--bump-revision 2000000000\` revision lại cao hơn (đo: snapshot restore ra revision 2000052191) nhưng raft index của data-dir mới bắt đầu lại từ 1 (đo: \`consistent_index 1\` trong db vừa restore, so với 9163 của data-dir đang dùng), nên vẫn là data-dir đã restore lại, sai. **Dữ liệu:** nhóm trạng thái của s43 (\`before-snapshot\` có, \`after-snapshot\` NotFound, Pod \`order\` Ready đủ replica, release \`shop\` \`deployed\`, ba node Ready) và từ chính máy Mac \`:30180/api/products\` (3 sản phẩm) và \`/api/orders\` trả 200. **answers.env:** \`BROKEN_COMPONENTS\` đúng hai thành phần \`etcd\`, \`kubelet\` (thứ tự bất kỳ, có thể kèm tên node nhưng phải đúng chỗ: \`etcd@cka-cp\`, \`kubelet@cka-w2\`; \`etcd@cka-w2, kubelet@cka-cp\`: sai node; thêm \`kube-apiserver\` là sai). Khi etcd hỏng, mọi lệnh cần apiserver đều không trả lời: đọc lý do từ \`crictl\`, không phải từ \`kubectl\`.`,
       projectDelta: "Cluster như cuối s44, không thiếu một đối tượng nào: ba node cùng 1.37.2, etcd chạy từ dữ liệu đã khôi phục ở s43, shop chạy suốt sự cố. Thứ mới là quy trình khi kubectl không dùng được (kubelet → crictl → manifest → log) và thói quen đọc phiên bản ở bốn chỗ. Mốc st8-done (cuối chặng 8) chụp ở đây.",
     },
     review: [
