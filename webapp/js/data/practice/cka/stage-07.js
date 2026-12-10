@@ -66,12 +66,10 @@ Khác biệt quan trọng: Spring đọc lại cấu hình mỗi lần khởi đ
       { label: "helm.sh: Chart Template Guide — values, named template, .Files", href: "https://helm.sh/docs/chart_template_guide/" },
       { label: "kubernetes.io: Server-Side Apply (field manager, conflict, --force-conflicts)", href: "https://kubernetes.io/docs/reference/using-api/server-side-apply/" },
     ],
-    stateIn: "Đầu ra s36: shop cài bằng manifest rời trong ~/shop/ (kubectl apply); chưa có helm. `./labs/lab begin cka s37` kiểm đầu vào bằng check.sh riêng (mọi dòng của s36 trừ dòng \"~/shop/rbac.yaml đủ 7 object\", vì buổi này tách tệp đó) và tạo ~/drills/s37, ~/charts.",
-    stateOut: "helm v4.3.2 trên cka-cp; release demo (podinfo 6.16.0, namespace demo, Pod trên cka-cp, ui.message và resources ghi đè); release shop (chart ~/charts/shop version 0.1.0, namespace shop, revision ≥ 2, order 2.0) nhận lại 15 object đang chạy: Deployment + Service của gateway, gateway-v1, catalog, order, ConfigMap shop-config, gateway-files, order-config, HPA catalog, SA/Role/RoleBinding của order; tệp của chúng ở ~/shop/pre-helm/; ~/shop/rbac.yaml còn RBAC của dev/ops.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s37`. Cài helm ghim bản: `curl -fsSLO https://get.helm.sh/helm-v4.3.2-linux-arm64.tar.gz`, kiểm `echo \"df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0  helm-v4.3.2-linux-arm64.tar.gz\" | sha256sum -c`, giải nén, `sudo install -m 0755 linux-arm64/helm /usr/local/bin/helm`, `helm version`. (Trên đề, helm đã có sẵn.)",
+        text: "Trên cka-cp, `mkdir -p ~/drills/s37 ~/charts`. Cài helm ghim bản: `curl -fsSLO https://get.helm.sh/helm-v4.3.2-linux-arm64.tar.gz`, kiểm `echo \"df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0  helm-v4.3.2-linux-arm64.tar.gz\" | sha256sum -c`, giải nén, `sudo install -m 0755 linux-arm64/helm /usr/local/bin/helm`, `helm version`. (Trên đề, helm đã có sẵn.)",
       },
       {
         id: "t2",
@@ -99,7 +97,7 @@ Khác biệt quan trọng: Spring đọc lại cấu hình mỗi lần khởi đ
       },
       {
         id: "t8",
-        text: "Dọn `~/shop/`: `mkdir ~/shop/pre-helm`, chuyển `gateway.yaml`, `gateway-v1.yaml`, `catalog.yaml`, `order.yaml`, `services.yaml`, `catalog-hpa.yaml`, `order-config.yaml` và `config/` vào đó; tách `~/shop/rbac.yaml`: SA `order`, Role và RoleBinding `order-config-reader` sang `~/shop/pre-helm/rbac-chart.yaml`, bốn object RBAC của dev/ops ở lại. `k apply -f ~/shop/ --dry-run=server` vẫn chạy (không còn tệp nào giành object với Helm). Trên Mac: `./labs/lab verify cka s37` phải 4/4.",
+        text: "Tự kiểm: làm nốt bước cuối — Dọn `~/shop/`: `mkdir ~/shop/pre-helm`, chuyển `gateway.yaml`, `gateway-v1.yaml`, `catalog.yaml`, `order.yaml`, `services.yaml`, `catalog-hpa.yaml`, `order-config.yaml` và `config/` vào đó; tách `~/shop/rbac.yaml`: SA `order`, Role và RoleBinding `order-config-reader` sang `~/shop/pre-helm/rbac-chart.yaml`, bốn object RBAC của dev/ops ở lại. `k apply -f ~/shop/ --dry-run=server` vẫn chạy (không còn tệp nào giành object với Helm). Rồi kiểm: `helm version --short` ra `v4.3.2`; `helm list -A` có `demo` (namespace `demo`, `podinfo-6.16.0`, `deployed`) và `shop` (namespace `shop`, chart `shop-0.1.0`, `deployed`, revision ≥ 2); `helm get manifest shop -n shop | grep -c '^kind:'` ra `15` và `helm get values shop -n shop --all` cho `order.image.tag` là `2.0`; `k -n shop get deploy` bốn Deployment Available, selector vẫn `app: <tên>` và `order` chạy bằng ServiceAccount `order`; từ máy Mac `curl http://<IP cka-w1>:30180/api/products` ra 200 với 3 sản phẩm; `ls ~/shop/pre-helm` giữ bốn Deployment cũ và `grep -c '^kind:' ~/shop/rbac.yaml` ra `4` (RBAC của dev/ops).",
       },
     ],
     hints: [
@@ -311,7 +309,7 @@ k get secret -l owner=helm
 # …                             (v3 … v9, mỗi revision một Secret, cả revision failed)
 \`\`\`
 
-Kết luận đo được: với release nhận lại, chỉ \`helm upgrade\` (và \`helm rollback\`, cũng có cờ \`--force-conflicts\`) **kèm \`--force-conflicts\`** là đi chắc; lời giải tự động luôn ghi cờ này. Cài từ \`values.yaml\` rồi upgrade không \`--set\` thì không vướng chuyện values được nhớ (hint thứ ba). Rollout của order lúc đổi image mất 12 giây (\`--wait\` chờ Pod mới Ready).
+Kết luận đo được: với release nhận lại, chỉ \`helm upgrade\` (và \`helm rollback\`, cũng có cờ \`--force-conflicts\`) **kèm \`--force-conflicts\`** là đi chắc; nên luôn ghi cờ này. Cài từ \`values.yaml\` rồi upgrade không \`--set\` thì không vướng chuyện values được nhớ (hint thứ ba). Rollout của order lúc đổi image mất 12 giây (\`--wait\` chờ Pod mới Ready).
 
 **5. ~/shop/ sau buổi**
 
@@ -322,9 +320,7 @@ ls ~/shop ~/shop/pre-helm
 # /home/ubuntu/shop/pre-helm: catalog-hpa.yaml catalog.yaml config gateway-v1.yaml gateway.yaml order-config.yaml order.yaml rbac-chart.yaml services.yaml
 k apply -f ~/shop/ --dry-run=server >/dev/null && echo được
 # được
-\`\`\`
-
-Lời giải tự động: \`labs/cka/sessions/s37/apply.sh\` (chart chuẩn ở \`files/chart/\`; \`files/solve.sh\` cài helm, demo, nhận lại, upgrade, dọn \`~/shop/\`; chạy lại được).`,
+\`\`\``,
     exam: {
       patterns: [
         "\"Cài chart X bản Y từ repo Z vào namespace N, đặt value V\" — `helm repo add`, `helm search repo X --versions`, `helm install <release> <repo>/X --version Y -n N --create-namespace --set V` (hay `-f`), kiểm bằng `helm list -n N` và `helm get values`.",
@@ -353,14 +349,9 @@ Lời giải tự động: \`labs/cka/sessions/s37/apply.sh\` (chart chuẩn ở
       "`helm get values R -n N` (phần bạn ghi đè) và `--all` (đã gộp mặc định) trả lời ngay câu \"release đang chạy với cấu hình gì\".",
     ],
     outcome: {
-      md: `shop chạy từ release Helm \`shop\` mà không một Pod nào phải khởi động lại, và một component công khai chạy trên control plane đúng phiên bản. Trên Mac:
+      md: `shop chạy từ release Helm \`shop\` mà không một Pod nào phải khởi động lại, và một component công khai chạy trên control plane đúng phiên bản. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s37
-\`\`\`
-
-Verify đọc bằng \`helm … -o json\` và kubectl: helm đúng v4.3.2; release \`demo\` ở namespace \`demo\` là \`podinfo-6.16.0\`, \`deployed\`, Pod mang \`PODINFO_UI_MESSAGE=Xin chào từ Helm\` (của \`--set\`), limit 64Mi và chạy trên cka-cp (của \`-f\`). Release \`shop\` ở namespace \`shop\` (release khác tên hay ở namespace khác đều đỏ), chart \`shop-0.1.0\`, \`deployed\`, revision ≥ 2 với \`order.image.tag\` 2.0; image, resources, replicas của bốn Deployment bằng \`helm get values --all\`; \`~/charts/shop\` có \`Chart.yaml\` đúng tên/bản và \`values.yaml\` đủ \`image.tag\`, \`replicas\`, \`resources\` cho từng service. Manifest của release đúng 15 object (thiếu hay thừa, ví dụ đưa \`postgres\` vào chart: đỏ), mỗi object mang nhãn và annotation của release \`shop\`, không object nào khác trong shop mang annotation release, Deployment và Service có \`creationTimestamp\` trước revision 1 (xoá rồi cài: đỏ). Mỗi object có field manager \`helm\` (Helm thật sự đã apply nó, không chỉ gắn nhãn tay) và manifest không ghi namespace nào khác \`shop\`. Selector của bốn Deployment vẫn \`app: <tên>\`, cả bốn Available, order chạy bằng SA \`order\`; Role \`order-config-reader\` (nay do chart tạo) chỉ \`get\`/\`list\`/\`watch\` configmaps theo \`resourceNames: [order-config]\`, và token thật của SA order đọc được \`order-config\`, không đọc \`shop-config\`, không \`list\` ConfigMap, không đọc Secret (dòng SA của s35; Role trong chart bỏ \`resourceNames\`: đỏ, đo); và \`curl\` từ máy Mac tới \`<IP cka-w1>:30180/api/products\` trả 200 với 3 sản phẩm. \`~/shop/*.yaml\` không còn object nào của chart, \`~/shop/pre-helm/\` giữ bốn Deployment cũ, \`~/shop/rbac.yaml\` giữ bốn object RBAC của dev/ops.`,
-      verifyOutput: "lab: kiểm s37\n  (chờ apiserver và Deployment của shop, nếu đang khởi động: tối đa ~24 phút)\n  ✓ helm v4.3.2 trên cka-cp; release demo (namespace demo) deployed, chart podinfo-6.16.0, ui.message và limits/nodeSelector ghi đè có hiệu lực, Pod trên cka-cp\n  ✓ Release shop ở namespace shop: deployed, chart shop-0.1.0, đã upgrade (order.image.tag 2.0); Deployment khớp values; ~/charts/shop đủ khoá\n  ✓ Đúng 15 object trong release, mang nhãn/annotation của release shop, nhận lại chứ không tạo lại, ngoài chart không object nào mang annotation release; selector không đổi, bốn Deployment Available, order chạy bằng SA order chỉ đọc được ConfigMap order-config; từ Mac curl <IP cka-w1>:30180/api/products trả 200 với 3 sản phẩm\n  ✓ ~/shop/ không còn tệp của object đã vào chart (bản cũ ở ~/shop/pre-helm/); ~/shop/rbac.yaml giữ RBAC của dev/ops\n  → 4/4 đạt",
+Tự kiểm bằng \`helm … -o json\` và kubectl: helm đúng v4.3.2; release \`demo\` ở namespace \`demo\` là \`podinfo-6.16.0\`, \`deployed\`, Pod mang \`PODINFO_UI_MESSAGE=Xin chào từ Helm\` (của \`--set\`), limit 64Mi và chạy trên cka-cp (của \`-f\`). Release \`shop\` ở namespace \`shop\` (release khác tên hay ở namespace khác đều sai), chart \`shop-0.1.0\`, \`deployed\`, revision ≥ 2 với \`order.image.tag\` 2.0; image, resources, replicas của bốn Deployment bằng \`helm get values --all\`; \`~/charts/shop\` có \`Chart.yaml\` đúng tên/bản và \`values.yaml\` đủ \`image.tag\`, \`replicas\`, \`resources\` cho từng service. Manifest của release đúng 15 object (thiếu hay thừa, ví dụ đưa \`postgres\` vào chart: sai), mỗi object mang nhãn và annotation của release \`shop\`, không object nào khác trong shop mang annotation release, Deployment và Service có \`creationTimestamp\` trước revision 1 (xoá rồi cài: sai). Mỗi object có field manager \`helm\` (Helm thật sự đã apply nó, không chỉ gắn nhãn tay) và manifest không ghi namespace nào khác \`shop\`. Selector của bốn Deployment vẫn \`app: <tên>\`, cả bốn Available, order chạy bằng SA \`order\`; Role \`order-config-reader\` (nay do chart tạo) chỉ \`get\`/\`list\`/\`watch\` configmaps theo \`resourceNames: [order-config]\`, và token thật của SA order đọc được \`order-config\`, không đọc \`shop-config\`, không \`list\` ConfigMap, không đọc Secret (như phép thử SA của s35; Role trong chart bỏ \`resourceNames\`: sai, đo); và \`curl\` từ máy Mac tới \`<IP cka-w1>:30180/api/products\` trả 200 với 3 sản phẩm. \`~/shop/*.yaml\` không còn object nào của chart, \`~/shop/pre-helm/\` giữ bốn Deployment cũ, \`~/shop/rbac.yaml\` giữ bốn object RBAC của dev/ops.`,
       projectDelta: "shop có chart Helm riêng (~/charts/shop, 0.1.0) quản lý bốn workload, ConfigMap, HPA và danh tính của order; đổi image hay replicas từ nay là sửa values.yaml rồi helm upgrade, có history để quay lại (s40). PostgreSQL, Secret, NetworkPolicy và cửa vào vẫn là manifest trong ~/shop/.",
     },
     review: [
@@ -435,12 +426,10 @@ Hai thứ có thể đi cùng nhau: overlay dev của lab đặt \`LOGGING_LEVEL
       { label: "kubectl.docs.kubernetes.io: configMapGenerator, images, replicas, patches", href: "https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/" },
       { label: "Spring Boot: Externalized Configuration và Profiles", href: "https://docs.spring.io/spring-boot/reference/features/profiles.html" },
     ],
-    stateIn: "Đầu ra s37: shop chạy từ release Helm shop; ~/shop/pre-helm/catalog.yaml là manifest catalog cũ. `./labs/lab begin cka s38` kiểm đầu vào bằng verify của s37, tạo ~/drills/s38 và ~/kustomize/shop, xoá answers.env cũ.",
-    stateOut: "~/kustomize/shop/{base,overlays/dev,overlays/prod}; namespace shop-dev chạy catalog (H2) 1 replica tag 1.0, limit 224Mi, từ overlay dev, bằng ConfigMap catalog-config-<hash> sau một lần đổi literal (hai ReplicaSet, hai ConfigMap); overlay prod (shop-prod, 2 replica, tag 2.0) chỉ build; ~/drills/s38/answers.env (HASHED_CM_NAME); shop không đổi.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s38`. `k version --client` (dòng Kustomize Version). Base: `cd ~/kustomize/shop && mkdir -p base overlays/dev overlays/prod`. `base/deployment.yaml` từ `~/shop/pre-helm/catalog.yaml`: bỏ `namespace`, `DB_URL`, `DB_USER`, `DB_PASSWORD`, affinity, preStop (macro vim xoá các khối env lặp lại), thêm `envFrom: [{configMapRef: {name: catalog-config}}]`, `replicas: 1`. `base/service.yaml`: Service catalog cổng http 8080. `base/kustomization.yaml`: `resources` hai tệp, `configMapGenerator` tên `catalog-config` với `JAVA_OPTS=-XX:MaxRAMPercentage=50`, `LOGGING_LEVEL_SHOP=INFO`. `k kustomize base`: ConfigMap tên gì, `envFrom` của Deployment trỏ tên gì?",
+        text: "Trên cka-cp, `mkdir -p ~/drills/s38 ~/kustomize/shop`. `k version --client` (dòng Kustomize Version). Base: `cd ~/kustomize/shop && mkdir -p base overlays/dev overlays/prod`. `base/deployment.yaml` từ `~/shop/pre-helm/catalog.yaml`: bỏ `namespace`, `DB_URL`, `DB_USER`, `DB_PASSWORD`, affinity, preStop (macro vim xoá các khối env lặp lại), thêm `envFrom: [{configMapRef: {name: catalog-config}}]`, `replicas: 1`. `base/service.yaml`: Service catalog cổng http 8080. `base/kustomization.yaml`: `resources` hai tệp, `configMapGenerator` tên `catalog-config` với `JAVA_OPTS=-XX:MaxRAMPercentage=50`, `LOGGING_LEVEL_SHOP=INFO`. `k kustomize base`: ConfigMap tên gì, `envFrom` của Deployment trỏ tên gì?",
       },
       {
         id: "t2",
@@ -460,7 +449,7 @@ Hai thứ có thể đi cùng nhau: overlay dev của lab đặt \`LOGGING_LEVEL
       },
       {
         id: "t6",
-        text: "Kiểm Pod dùng đúng ConfigMap và chạy H2: `k -n shop-dev get pod -o jsonpath='{.items[*].spec.containers[0].envFrom}'`, `k -n shop-dev exec deploy/catalog -- printenv LOGGING_LEVEL_SHOP DB_URL` (DB_URL không có), `k -n shop-dev top pod`. `k -n shop get cm | grep catalog-config` phải rỗng (overlay không chạm shop). Trên Mac: `./labs/lab verify cka s38` phải 4/4.",
+        text: "Tự kiểm: làm nốt bước cuối — Kiểm Pod dùng đúng ConfigMap và chạy H2: `k -n shop-dev get pod -o jsonpath='{.items[*].spec.containers[0].envFrom}'`, `k -n shop-dev exec deploy/catalog -- printenv LOGGING_LEVEL_SHOP DB_URL` (DB_URL không có), `k -n shop-dev top pod`. `k -n shop get cm | grep catalog-config` phải rỗng (overlay không chạm shop). Rồi kiểm: `k kustomize ~/kustomize/shop/overlays/dev | grep -E '^kind:|namespace:|replicas:|image:'` ra đúng một Deployment catalog, ConfigMap `catalog-config-<hash>`, Service, mọi object ở `shop-dev`, 1 replica, `shop/catalog:1.0`; `k -n shop-dev get rs -o wide` có ít nhất hai ReplicaSet trỏ hai ConfigMap khác nhau (sau khi đổi literal rồi apply lại); `k kustomize ~/kustomize/shop/overlays/prod` cho 2 replica, `shop/catalog:2.0`, namespace không phải `shop-dev`, `shop`, `default` (chưa apply); `HASHED_CM_NAME` trong `answers.env` bằng ConfigMap mà Pod đang dùng; `k -n shop get deploy catalog -o yaml | grep DB_URL` vẫn có (overlay dev không đụng shop).",
       },
     ],
     hints: [
@@ -621,9 +610,7 @@ k -n shop-dev exec deploy/catalog -- printenv LOGGING_LEVEL_SHOP DB_URL
 # command terminated with exit code 1        (DB_URL không có: H2)
 k -n shop-dev logs deploy/catalog | grep DEBUG | head -1
 # 2026-11-19T07:00:42.158Z DEBUG 1 --- [catalog] [           main] shop.catalog.CatalogApplication          : Running with Spring Boot v4.1.2, Spring v7.0.10
-\`\`\`
-
-Lời giải tự động: \`labs/cka/sessions/s38/apply.sh\` (cây chuẩn ở \`files/kustomize/\`, \`files/solve.sh\`; chạy lại được).`,
+\`\`\``,
     exam: {
       patterns: [
         "\"Áp các manifest trong thư mục /opt/X có kustomization.yaml\" — `k apply -k /opt/X` (không phải `-f`); xem trước bằng `k kustomize /opt/X`.",
@@ -652,14 +639,9 @@ Lời giải tự động: \`labs/cka/sessions/s38/apply.sh\` (cây chuẩn ở 
       "Muốn Pod nhận cấu hình mới mà không cần `rollout restart`: để `configMapGenerator` sinh hậu tố hash (mặc định), đừng bật `disableNameSuffixHash`.",
     ],
     outcome: {
-      md: `Có một base catalog và hai overlay; dev chạy thật ở namespace shop-dev, prod chỉ build, và bạn đã thấy một lần đổi literal biến thành rollout. Trên Mac:
+      md: `Có một base catalog và hai overlay; dev chạy thật ở namespace shop-dev, prod chỉ build, và bạn đã thấy một lần đổi literal biến thành rollout. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s38
-\`\`\`
-
-Verify **tự build** hai overlay bằng \`kubectl kustomize\` trên cka-cp (không apply). Overlay dev phải ra đúng một Deployment catalog, ConfigMap \`catalog-config-<hash>\` mà Deployment trỏ tới, Service, mọi object ở \`shop-dev\`, 1 replica, \`shop/catalog:1.0\`; Deployment trong shop-dev phải trùng kết quả build (ConfigMap, image, resources, replicas: sửa tệp mà chưa apply lại thì đỏ). Trong shop-dev: catalog Available, không \`DB_URL\`, limit memory ≤ 256Mi (patch đã áp), mọi Pod dùng đúng ConfigMap có hash đang tồn tại, và có ít nhất hai ReplicaSet trỏ hai ConfigMap khác nhau (đã đổi literal rồi apply lại). Overlay prod: 2 replica, \`shop/catalog:2.0\`, namespace không phải \`shop-dev\`, \`shop\`, \`default\`, và chưa có Deployment nào ở đó. \`HASHED_CM_NAME\` bằng ConfigMap Pod đang dùng. Cùng dòng shop-dev, verify chạy lại phần của s37 cho shop (release, 15 object, bốn Deployment Available) và đòi shop không có \`catalog-config-*\`, catalog của shop vẫn có \`DB_URL\` (overlay dev apply nhầm vào shop: đỏ).`,
-      verifyOutput: "lab: kiểm s38\n  (chờ apiserver, shop và shop-dev, nếu đang khởi động: tối đa ~33 phút)\n  ✓ ~/kustomize/shop/{base,overlays/dev,overlays/prod}; build overlays/dev (namespace shop-dev, ConfigMap có hash) khớp shop-dev\n  ✓ shop-dev: catalog H2 Available, 1 replica, tag 1.0, limit hạ, Pod dùng đúng ConfigMap catalog-config-<hash>, đã rollout do đổi literal; shop như cuối s37, không bị overlay chạm\n  ✓ Build overlays/prod (verify tự build): 2 replica, tag 2.0, namespace riêng khác shop-dev và shop, chưa apply\n  ✓ answers.env: HASHED_CM_NAME là ConfigMap Pod catalog ở shop-dev đang dùng\n  → 4/4 đạt",
+Tự kiểm bằng cách **tự build** hai overlay bằng \`kubectl kustomize\` trên cka-cp (không apply). Overlay dev phải ra đúng một Deployment catalog, ConfigMap \`catalog-config-<hash>\` mà Deployment trỏ tới, Service, mọi object ở \`shop-dev\`, 1 replica, \`shop/catalog:1.0\`; Deployment trong shop-dev phải trùng kết quả build (ConfigMap, image, resources, replicas: sửa tệp mà chưa apply lại thì sai). Trong shop-dev: catalog Available, không \`DB_URL\`, limit memory ≤ 256Mi (patch đã áp), mọi Pod dùng đúng ConfigMap có hash đang tồn tại, và có ít nhất hai ReplicaSet trỏ hai ConfigMap khác nhau (đã đổi literal rồi apply lại). Overlay prod: 2 replica, \`shop/catalog:2.0\`, namespace không phải \`shop-dev\`, \`shop\`, \`default\`, và chưa có Deployment nào ở đó. \`HASHED_CM_NAME\` bằng ConfigMap Pod đang dùng. Cuối cùng kiểm lại phần của s37 cho shop (release, 15 object, bốn Deployment Available) và shop không có \`catalog-config-*\`, catalog của shop vẫn có \`DB_URL\` (overlay dev apply nhầm vào shop: sai).`,
       projectDelta: "shop có thêm một môi trường dev (namespace shop-dev, catalog H2 nhỏ, cấu hình riêng) dựng bằng Kustomize từ cùng base với prod; shop chính vẫn do release Helm quản.",
     },
     review: [
@@ -705,7 +687,7 @@ Verify **tự build** hai overlay bằng \`kubectl kustomize\` trên cka-cp (kh�
 | \`spec.scope\` | \`Namespaced\` (như Deployment) hay \`Cluster\` (như Node, ClusterIssuer) | \`Namespaced\` |
 | \`spec.versions[]\` | mỗi bản \`served\`, đúng một bản \`storage: true\`, kèm \`schema.openAPIV3Schema\` | \`v1\` |
 
-**Schema là hợp đồng, apiserver giữ nó.** \`apiextensions.k8s.io/v1\` bắt buộc schema có cấu trúc. Nó làm ba việc: **kiểm** (\`type: boolean\`, \`minimum: 0\`/\`maximum: 100\`, \`required: [enabled]\`; đo: \`enabled: "yes"\` và \`rolloutPercent: 150\` bị từ chối cùng lúc với hai dòng lý do, thiếu \`enabled\` báo \`spec.enabled: Required value\`), **điền mặc định** (\`default: 0\`; đo: tạo không ghi \`rolloutPercent\` thì đọc lại ra \`{"enabled":true,"rolloutPercent":0}\`), và **gọt** trường lạ (trường không khai trong schema bị bỏ khi lưu; \`kubectl apply\` mặc định \`--validate=strict\` nên báo lỗi luôn: \`strict decoding error: unknown field "spec.colour"\`, đo). \`description\` trong schema chính là thứ \`k explain shopfeature.spec\` in ra. CRD không schema (hay \`x-kubernetes-preserve-unknown-fields: true\` ở \`spec\`) nhận mọi thứ: verify của buổi tạo thử resource sai bằng \`--dry-run=server\` để bắt đúng trường hợp đó (đo: thay schema như vậy thì dòng CRD đỏ).
+**Schema là hợp đồng, apiserver giữ nó.** \`apiextensions.k8s.io/v1\` bắt buộc schema có cấu trúc. Nó làm ba việc: **kiểm** (\`type: boolean\`, \`minimum: 0\`/\`maximum: 100\`, \`required: [enabled]\`; đo: \`enabled: "yes"\` và \`rolloutPercent: 150\` bị từ chối cùng lúc với hai dòng lý do, thiếu \`enabled\` báo \`spec.enabled: Required value\`), **điền mặc định** (\`default: 0\`; đo: tạo không ghi \`rolloutPercent\` thì đọc lại ra \`{"enabled":true,"rolloutPercent":0}\`), và **gọt** trường lạ (trường không khai trong schema bị bỏ khi lưu; \`kubectl apply\` mặc định \`--validate=strict\` nên báo lỗi luôn: \`strict decoding error: unknown field "spec.colour"\`, đo). \`description\` trong schema chính là thứ \`k explain shopfeature.spec\` in ra. CRD không schema (hay \`x-kubernetes-preserve-unknown-fields: true\` ở \`spec\`) nhận mọi thứ: bước tự kiểm của buổi tạo thử resource sai bằng \`--dry-run=server\` để bắt đúng trường hợp đó.
 
 **Namespaced hay cluster-scoped.** \`k api-resources --namespaced=true\` và \`--namespaced=false\` chia API thành hai nửa (đo trên lab: 61 và 55 loại trước buổi, 67 và 56 sau buổi). Cluster-scoped là thứ không thuộc namespace nào: Node, PersistentVolume, StorageClass, Namespace, ClusterRole, IngressClass, chính CRD, và \`ClusterIssuer\` của cert-manager; \`Issuer\` thì namespaced (chỉ ký cho Certificate cùng namespace). Câu hỏi "cần Role hay ClusterRole để đọc X" bắt đầu từ cột \`NAMESPACED\`.
 
@@ -724,7 +706,7 @@ Muốn \`ShopFeature\` thật sự bật tính năng, bạn viết đúng một 
 
 **Cài operator bằng Helm: CRD, quyền và nơi chạy.** Chart \`jetstack/cert-manager\` v1.21.3 (bản mới nhất trên \`charts.jetstack.io\` lúc soạn; trang "Supported Releases" của cert-manager ghi 1.21 hỗ trợ Kubernetes 1.33–1.36, bản cho 1.37 chưa phát hành) cài ba Deployment: \`cert-manager\` (controller), \`cert-manager-webhook\` (admission webhook kiểm và điền mặc định cho Certificate/Issuer), \`cert-manager-cainjector\` (chép CA vào webhook configuration). \`crds.enabled=true\` để chart cài luôn 6 CRD \`*.cert-manager.io\` (thiếu nó thì Issuer/Certificate báo \`no matches for kind\`); CRD mang annotation của release và \`helm.sh/resource-policy: keep\`, nên \`helm uninstall\` không xoá chúng (xoá CRD là xoá mọi Certificate trong cluster). Mỗi thành phần có \`nodeSelector\`/\`tolerations\`/\`resources\` riêng trong values (\`webhook.*\`, \`cainjector.*\`, \`startupapicheck.*\`): đặt cả bốn lên cka-cp, không đụng RAM của worker. Đo: \`free -m\` available của cka-cp 1598 → 1366 MB sau khi cài (ba Pod dùng 22Mi, 22Mi, 8Mi; phần còn lại là image và cache), requests memory của cka-cp 426Mi → 546Mi; cka-w1, cka-w2 không đổi.
 
-**Secret riêng, không thay \`shop-tls\`.** Ingress của s29 dùng \`shop-tls\` (chứng chỉ bạn tự ký bằng openssl). Certificate ghi vào \`shop-local-cm-tls\`. Trỏ \`secretName: shop-tls\` thì cert-manager sẽ ghi đè Secret đang chạy Ingress và từ đó quản nó: verify đòi \`shop-tls\` vẫn đúng tệp \`~/drills/s29/tls.crt\`.`,
+**Secret riêng, không thay \`shop-tls\`.** Ingress của s29 dùng \`shop-tls\` (chứng chỉ bạn tự ký bằng openssl). Certificate ghi vào \`shop-local-cm-tls\`. Trỏ \`secretName: shop-tls\` thì cert-manager sẽ ghi đè Secret đang chạy Ingress và từ đó quản nó: bạn phải kiểm \`shop-tls\` vẫn đúng tệp \`~/drills/s29/tls.crt\`.`,
     refs: [
       { label: "Bài lộ trình CKA: CRD & Operator — cài CRD, tạo custom resource", href: "#/roadmap/cka/cka-w7-6" },
       { label: "Lộ trình CKA Study Guide: Service Account, kiểm soát tiếp nhận, Operator và CRD", href: "#/roadmap/ckabook/cb-w2-3" },
@@ -737,12 +719,10 @@ Muốn \`ShopFeature\` thật sự bật tính năng, bạn viết đúng một 
       { label: "cert-manager.io: Supported Releases (bản nào cho Kubernetes nào)", href: "https://cert-manager.io/docs/releases/" },
       { label: "cert-manager.io: SelfSigned issuer", href: "https://cert-manager.io/docs/configuration/selfsigned/" },
     ],
-    stateIn: "Đầu ra s38: helm v4.3.2, release shop và demo; Ingress shop dùng Secret shop-tls (s29). `./labs/lab begin cka s39` kiểm đầu vào bằng verify của s38, tạo ~/drills/s39, xoá answers.env cũ.",
-    stateOut: "CRD shopfeatures.shop.example.com (Namespaced, v1, schema) và hai ShopFeature new-checkout, dark-mode ở shop, manifest trong ~/shop/; release cert-manager (v1.21.3, namespace cert-manager, CRD kèm theo, ba Deployment trên cka-cp); Issuer selfsigned và Certificate shop-local Ready ở shop, Secret shop-local-cm-tls (SAN shop.local); shop-tls của s29 không đổi; ~/drills/s39/answers.env (CERT_MANAGER_CRDS).",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s39`. Bản đồ API trước khi thêm gì: `k api-resources --namespaced=true --no-headers | wc -l`, `k api-resources --namespaced=false --no-headers | wc -l`, `k get crd | wc -l`. Trong `nodes`, `persistentvolumes`, `persistentvolumeclaims`, `storageclasses`, `ingressclasses`, `ingresses`, `clusterroles`, `roles`, cái nào cluster-scoped? Kiểm bằng `k api-resources --namespaced=false | grep -E '^(nodes|persistentvolumes|storageclasses|ingressclasses|clusterroles) '`.",
+        text: "Trên cka-cp, `mkdir -p ~/drills/s39`. Bản đồ API trước khi thêm gì: `k api-resources --namespaced=true --no-headers | wc -l`, `k api-resources --namespaced=false --no-headers | wc -l`, `k get crd | wc -l`. Trong `nodes`, `persistentvolumes`, `persistentvolumeclaims`, `storageclasses`, `ingressclasses`, `ingresses`, `clusterroles`, `roles`, cái nào cluster-scoped? Kiểm bằng `k api-resources --namespaced=false | grep -E '^(nodes|persistentvolumes|storageclasses|ingressclasses|clusterroles) '`.",
       },
       {
         id: "t2",
@@ -770,7 +750,7 @@ Muốn \`ShopFeature\` thật sự bật tính năng, bạn viết đúng một 
       },
       {
         id: "t8",
-        text: "Thấy vòng reconcile: ghi serial hiện tại, `k -n shop delete secret shop-local-cm-tls`, rồi ngay lập tức `k -n shop get secret shop-local-cm-tls` vài lần và `k -n shop describe certificate shop-local | sed -n '/Events/,$p'`. Secret có lại sau bao lâu, serial có đổi không, Event nói gì? Trên Mac: `./labs/lab verify cka s39` phải 5/5.",
+        text: "Tự kiểm: làm nốt bước cuối — Thấy vòng reconcile: ghi serial hiện tại, `k -n shop delete secret shop-local-cm-tls`, rồi ngay lập tức `k -n shop get secret shop-local-cm-tls` vài lần và `k -n shop describe certificate shop-local | sed -n '/Events/,$p'`. Secret có lại sau bao lâu, serial có đổi không, Event nói gì? Rồi kiểm: `k get crd shopfeatures.shop.example.com` (`Established`, Namespaced, `v1`), rồi `k create --dry-run=server` thử ba resource sai (`rolloutPercent: 150`, `enabled: \"yes\"`, thiếu `enabled`) phải bị từ chối và một resource đúng phải được nhận; `k -n shop get shopfeature` có đúng hai (`new-checkout` bật 20%, `dark-mode` tắt 0%); `helm list -n cert-manager` ra `cert-manager-v1.21.3` `deployed`, ba Deployment Available và mọi Pod trên cka-cp; `k -n shop get certificate shop-local` `Ready=True`, `k -n shop get secret shop-local-cm-tls -o jsonpath='{.type}'` ra `kubernetes.io/tls` và SAN có `shop.local`; `shop-tls` vẫn trùng `~/drills/s29/tls.crt` và Ingress shop vẫn dùng nó; `CERT_MANAGER_CRDS` bằng `k get crd | grep -c cert-manager.io`.",
       },
     ],
     hints: [
@@ -1091,9 +1071,7 @@ k get secret shop-local-cm-tls -o jsonpath='{.data.tls\\.crt}' | base64 -d | ope
 k describe certificate shop-local | sed -n '/Events/,$p' | grep -E 'Issuing|Requested' | tail -2
 #   Normal  Requested  …  cert-manager-certificates-request-manager  Created new CertificateRequest resource "shop-local-5"
 #   Normal  Issuing    …  cert-manager-certificates-issuing          The certificate has been successfully issued
-\`\`\`
-
-Lời giải tự động: \`labs/cka/sessions/s39/apply.sh\` (tệp chuẩn ở \`files/\`; \`files/solve.sh\` chạy lại được: \`kubectl apply\`, \`helm upgrade --install\`).`,
+\`\`\``,
     exam: {
       patterns: [
         "\"Tạo CRD từ tệp/URL cho trước rồi tạo một custom resource\" — `k apply -f <crd>`, `k get crd | grep <group>`, `k explain <kind>.spec` để biết trường, rồi viết resource đúng `apiVersion: <group>/<version>`.",
@@ -1122,14 +1100,9 @@ Lời giải tự động: \`labs/cka/sessions/s39/apply.sh\` (tệp chuẩn ở
       "Operator cài bằng Helm: đọc `helm show values` tìm `crds`/`installCRDs`, `nodeSelector`, `tolerations` của **từng** thành phần.",
     ],
     outcome: {
-      md: `shop có một loại object riêng (ShopFeature) mà apiserver tự kiểm theo schema, và một operator thật dựng chứng chỉ TLS cho \`shop.local\` thay bạn, đặt trên control plane. Trên Mac:
+      md: `shop có một loại object riêng (ShopFeature) mà apiserver tự kiểm theo schema, và một operator thật dựng chứng chỉ TLS cho \`shop.local\` thay bạn, đặt trên control plane. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s39
-\`\`\`
-
-Verify đọc CRD \`shopfeatures.shop.example.com\`: group \`shop.example.com\`, names \`ShopFeature\`/\`shopfeatures\`/\`shopfeature\`, \`Namespaced\`, bản \`v1\` served + storage có schema cho \`spec\`, \`Established\`; rồi **tạo thử** bằng \`k create --dry-run=server\` (không lưu gì) ba resource sai (\`rolloutPercent: 150\`, \`enabled: "yes"\`, thiếu \`enabled\`) phải bị từ chối và một resource đúng phải được nhận (schema bỏ ràng buộc: đỏ, đo); \`k explain shopfeature.spec\` có \`enabled\`, \`rolloutPercent\`, \`api-resources --namespaced=true\` có \`shopfeatures\`. Đúng hai ShopFeature ở shop (\`new-checkout\` bật 20%, \`dark-mode\` tắt 0%), CRD và hai resource có trong \`~/shop/*.yaml\`. Release \`cert-manager\` ở namespace \`cert-manager\`, \`cert-manager-v1.21.3\`, \`deployed\`, CRD \`certificates.cert-manager.io\` do chính release cài, ba Deployment Available, mọi Pod trên cka-cp. Issuer \`selfsigned\` loại \`selfSigned\` Ready; Certificate \`shop-local\` \`Ready=True\`, \`secretName: shop-local-cm-tls\` (tên khác: đỏ, đo), \`dnsNames\` có \`shop.local\`, \`issuerRef\` Issuer/selfsigned; Secret \`shop-local-cm-tls\` loại \`kubernetes.io/tls\`, mang annotation \`cert-manager.io/certificate-name: shop-local\`, SAN \`DNS:shop.local\`, khoá khớp chứng chỉ; \`shop-tls\` vẫn đúng \`~/drills/s29/tls.crt\`, không mang annotation cert-manager, Ingress shop vẫn dùng nó. \`CERT_MANAGER_CRDS\` bằng số CRD \`*.cert-manager.io\` đếm lúc verify.`,
-      verifyOutput: "lab: kiểm s39\n  (chờ apiserver, shop và cert-manager, nếu đang khởi động: tối đa ~17 phút)\n  ✓ CRD shopfeatures.shop.example.com: Namespaced, v1 served/storage có schema, Established; schema từ chối rolloutPercent 150, enabled \"yes\", thiếu enabled; explain và api-resources thấy nó\n  ✓ Đúng hai ShopFeature ở shop: new-checkout (enabled, 20%), dark-mode (tắt, 0%); CRD và hai resource có trong ~/shop/\n  ✓ Release cert-manager (namespace cert-manager, cert-manager-v1.21.3, deployed, CRD do release cài); ba Deployment Available, Pod trên cka-cp\n  ✓ Issuer selfsigned Ready; Certificate shop-local Ready=True → Secret shop-local-cm-tls (kubernetes.io/tls, SAN DNS:shop.local, khoá khớp); shop-tls của s29 không đổi, Ingress vẫn dùng nó\n  ✓ answers.env: CERT_MANAGER_CRDS bằng số CRD *.cert-manager.io trong cluster\n  → 5/5 đạt",
+Tự kiểm bằng cách đọc CRD \`shopfeatures.shop.example.com\`: group \`shop.example.com\`, names \`ShopFeature\`/\`shopfeatures\`/\`shopfeature\`, \`Namespaced\`, bản \`v1\` served + storage có schema cho \`spec\`, \`Established\`; rồi **tạo thử** bằng \`k create --dry-run=server\` (không lưu gì) ba resource sai (\`rolloutPercent: 150\`, \`enabled: "yes"\`, thiếu \`enabled\`) phải bị từ chối và một resource đúng phải được nhận (schema bỏ ràng buộc: sai, đo); \`k explain shopfeature.spec\` có \`enabled\`, \`rolloutPercent\`, \`api-resources --namespaced=true\` có \`shopfeatures\`. Đúng hai ShopFeature ở shop (\`new-checkout\` bật 20%, \`dark-mode\` tắt 0%), CRD và hai resource có trong \`~/shop/*.yaml\`. Release \`cert-manager\` ở namespace \`cert-manager\`, \`cert-manager-v1.21.3\`, \`deployed\`, CRD \`certificates.cert-manager.io\` do chính release cài, ba Deployment Available, mọi Pod trên cka-cp. Issuer \`selfsigned\` loại \`selfSigned\` Ready; Certificate \`shop-local\` \`Ready=True\`, \`secretName: shop-local-cm-tls\` (tên khác: sai, đo), \`dnsNames\` có \`shop.local\`, \`issuerRef\` Issuer/selfsigned; Secret \`shop-local-cm-tls\` loại \`kubernetes.io/tls\`, mang annotation \`cert-manager.io/certificate-name: shop-local\`, SAN \`DNS:shop.local\`, khoá khớp chứng chỉ; \`shop-tls\` vẫn đúng \`~/drills/s29/tls.crt\`, không mang annotation cert-manager, Ingress shop vẫn dùng nó. \`CERT_MANAGER_CRDS\` bằng số CRD \`*.cert-manager.io\` đếm lúc kiểm.`,
       projectDelta: "shop có CRD ShopFeature (cờ tính năng, hai resource) và cert-manager chạy trên control plane, cấp chứng chỉ tự ký shop-local-cm-tls cho shop.local. Ingress vẫn dùng shop-tls của s29; đổi sang chứng chỉ do cert-manager quản là một dòng secretName khi cần.",
     },
     review: [
@@ -1182,7 +1155,7 @@ Verify đọc CRD \`shopfeatures.shop.example.com\`: group \`shop.example.com\`,
 | Tình trạng | Cách | Đo |
 |---|---|---|
 | \`failed\` | \`helm rollback <tên> <revision tốt>\` | tạo revision mới \`Rollback to N\`, values và manifest của N; Pod lỗi biến mất (rollback shop 6 giây với \`--wait\`) |
-| \`failed\` | sửa values rồi \`helm upgrade\` (roll forward) | cũng đúng, nếu values sau khi sửa bằng revision tốt; verify chấm trạng thái, không chấm cách |
+| \`failed\` | sửa values rồi \`helm upgrade\` (roll forward) | cũng đúng, nếu values sau khi sửa bằng revision tốt; điều cần đạt là trạng thái cuối, không phải cách làm |
 | \`pending-upgrade\` | \`helm rollback <tên> <revision tốt>\` | **được** trên Helm 4.3.2 (13 giây, chờ Pod mới Ready); revision kẹt ở lại history với chữ \`pending-upgrade\` mãi, vô hại |
 | \`pending-upgrade\` | xoá Secret của revision kẹt (\`k delete secret sh.helm.release.v1.demo.v<N>\`) | release về revision trước, \`deployed\`, **nhưng cluster vẫn mang manifest xấu** (đo: Deployment vẫn image \`6.99.0\`, Pod \`ErrImagePull\`) tới lần \`helm upgrade\` sau; đường tắt nguy hiểm |
 | \`pending-install\` | \`helm uninstall <tên>\` | không có gì để quay về (\`helm rollback\` báo \`release has no 0 version\`, \`helm install\` lại báo \`cannot reuse a name that is still in use\`); uninstall gỡ cả Deployment lẫn Secret release |
@@ -1204,12 +1177,10 @@ Verify đọc CRD \`shopfeatures.shop.example.com\`: group \`shop.example.com\`,
       { label: "helm.sh: Helm 4 Overview (--rollback-on-failure thay --atomic)", href: "https://helm.sh/docs/overview" },
       { label: "kubernetes.io: Deployment — rolling update, maxUnavailable, maxSurge", href: "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment" },
     ],
-    stateIn: "Đầu ra s39. Trên Mac chạy `./labs/lab begin cka s40`: kiểm đầu vào bằng check.sh riêng (CRD, cert-manager, Certificate của s39: sự cố không đụng chúng), xoá answers.env cũ rồi **gây sự cố** (~1,5 phút; chạy lại `begin` giữa buổi thì trước hết đưa hai release về cấu hình cuối s37 bằng rollback, rồi gây lại): \"một đồng nghiệp upgrade hai release rồi bỏ dở\". Bấm giờ 20 phút.",
-    stateOut: "Release shop deployed, values bằng revision tốt trước sự cố (như cuối s37: order 2.0, javaOpts mặc định), bốn Deployment Available, không Pod lỗi; release demo deployed với values và image như cuối s37; release demo-canary đã gỡ; repo podinfo đọc được; ~/drills/s40/answers.env (BAD_VALUE).",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s40` (mất ~1,5 phút). Bấm giờ 20 phút. Trên cka-cp: `helm list -A`, `helm list -A --failed`, `helm list -A --pending`. Có mấy release không `deployed`, mỗi cái trạng thái gì? (Đề dùng Helm 3: ở đó lệnh gom mọi trạng thái là `helm list -A -a`.)",
+        text: "Kịch bản (giả sử): một đồng nghiệp vừa upgrade hai release (`shop` ở namespace `shop`, `demo` ở namespace `demo`) rồi bỏ dở. Hai release không còn `deployed`, có thêm một release `demo-canary` kẹt dở, và `helm search repo podinfo` không còn thấy chart. Bấm giờ 20 phút. Trên cka-cp, `mkdir -p ~/drills/s40`: `helm list -A`, `helm list -A --failed`, `helm list -A --pending`. Có mấy release không `deployed`, mỗi cái trạng thái gì? (Đề dùng Helm 3: ở đó lệnh gom mọi trạng thái là `helm list -A -a`.)",
       },
       {
         id: "t2",
@@ -1233,7 +1204,7 @@ Verify đọc CRD \`shopfeatures.shop.example.com\`: group \`shop.example.com\`,
       },
       {
         id: "t7",
-        text: "Kiểm lại toàn cảnh: `helm list -A` (mọi release `deployed`), `helm get values shop -n shop` (USER-SUPPLIED VALUES như revision tốt), `k -n shop get pod`, `k -n demo get pod`. Trên Mac: `./labs/lab verify cka s40` phải 5/5. Ghi thời gian bạn đã dùng.",
+        text: "Tự kiểm: làm nốt bước cuối — Kiểm lại toàn cảnh: `helm list -A` (mọi release `deployed`), `helm get values shop -n shop` (USER-SUPPLIED VALUES như revision tốt), `k -n shop get pod`, `k -n demo get pod`. Rồi kiểm: mọi release `deployed` và `helm get values shop -n shop -a` bằng `--revision <revision tốt> -a` (`javaOpts` là `-XX:MaxRAMPercentage=50`; `image.tag` của demo là `6.16.0`); bốn Deployment của shop Available, không Pod nào lỗi hay có `JAVA_OPTS` khác revision tốt, từ Mac `curl http://<IP cka-w1>:30180/api/products` ra 200; demo không còn image `6.99.0`; `helm list -A -a | grep demo-canary` không ra gì (không còn release, Secret hay Deployment); `helm search repo podinfo/podinfo --version 6.16.0` thấy chart; `BAD_VALUE=javaOpts` trong `answers.env`. Ghi thời gian bạn đã dùng.",
       },
     ],
     hints: [
@@ -1243,9 +1214,9 @@ Verify đọc CRD \`shopfeatures.shop.example.com\`: group \`shop.example.com\`,
       "`double MaxRAMPercentage=150.000000 is outside the allowed range [ 0.000000 ... 100.000000 ]`, `Improperly specified VM option 'MaxRAMPercentage=150'`, `Error: Could not create the Java Virtual Machine.` (đo, `k logs --previous` của Pod gateway mới): JVM không khởi động. Giá trị đến từ biến `JAVA_OPTS`; tìm khoá values sinh ra nó trong `helm get values shop --revision <lỗi>`.",
       "`Error: release has no 0 version` (đo, `helm rollback demo-canary`): release chỉ có revision 1 `pending-install`, không có gì để quay về. `cannot reuse a name that is still in use` khi install lại. Gỡ bằng `helm uninstall`.",
       "`helm list -a` báo `unknown shorthand flag: 'a' in -a`: Helm 4 bỏ cờ này; `helm list` trần đã in `failed` và `pending-*` (đo). Trên đề (Helm 3) thì `helm list -a`.",
-      "Rollback xong mà verify vẫn đỏ dòng values: bạn rollback về một revision khác revision tốt (ví dụ một revision `failed`), hay roll forward bằng values tự gõ lại không đúng như cũ. So `helm get values shop -n shop -a` với `--revision <tốt> -a`.",
+      "Rollback xong mà `helm get values` vẫn lệch revision tốt: bạn rollback về một revision khác revision tốt (ví dụ một revision `failed`), hay roll forward bằng values tự gõ lại không đúng như cũ. So `helm get values shop -n shop -a` với `--revision <tốt> -a`.",
     ],
-    solution: `Quy trình dưới đây là cách tìm ra lỗi, không chỉ lệnh sửa. Output là của máy soạn bài (2026-11-19, Kubernetes 1.36.6, Helm v4.3.2); số revision, tên Pod, thời điểm của bạn sẽ khác (máy soạn bài đã \`begin\` nhiều lần). **Đi thẳng từ s37 (theo lời giải s37, một lần \`begin\`):** shop revision 11 \`failed\`, revision tốt 10; demo revision 2 \`pending-upgrade\`, revision tốt 1. Dưới đây gọi theo vai ("revision lỗi", "revision deployed cuối cùng trước bản hỏng"), con số trong output chỉ là của lần chạy này.
+    solution: `Quy trình dưới đây là cách tìm ra lỗi, không chỉ lệnh sửa. Output là của máy soạn bài (2026-11-19, Kubernetes 1.36.6, Helm v4.3.2); số revision, tên Pod, thời điểm của bạn sẽ khác (máy soạn bài đã dựng lại kịch bản nhiều lần). **Đi thẳng từ s37 (theo lời giải s37, dựng kịch bản một lần):** shop revision 11 \`failed\`, revision tốt 10; demo revision 2 \`pending-upgrade\`, revision tốt 1. Dưới đây gọi theo vai ("revision lỗi", "revision deployed cuối cùng trước bản hỏng"), con số trong output chỉ là của lần chạy này.
 
 **1. Toàn cảnh**
 
@@ -1287,7 +1258,7 @@ helm get values shop -n shop --revision 25
 # null
 \`\`\`
 
-Revision lỗi là revision \`failed\` mới nhất. Revision tốt là revision \`deployed\` cuối cùng trước bản hỏng: nó vẫn \`deployed\` (upgrade lỗi không chuyển nó thành \`superseded\`), và values của nó mang \`javaOpts\` của s37. Revision lỗi ghi đè đúng một khoá: \`javaOpts\`. (Các dòng \`Rollback to …\` và \`failed\` cũ hơn là dấu của những lần \`begin\` trước trên máy soạn bài: \`begin\` chạy lại đưa release về cấu hình cuối s37 bằng một rollback rồi mới gây lại sự cố.)
+Revision lỗi là revision \`failed\` mới nhất. Revision tốt là revision \`deployed\` cuối cùng trước bản hỏng: nó vẫn \`deployed\` (upgrade lỗi không chuyển nó thành \`superseded\`), và values của nó mang \`javaOpts\` của s37. Revision lỗi ghi đè đúng một khoá: \`javaOpts\`. (Các dòng \`Rollback to …\` và \`failed\` cũ hơn là dấu của những lần dựng lại kịch bản trên máy soạn bài; máy bạn có thể không có.)
 
 **3. Pod mới và log**
 
@@ -1362,7 +1333,7 @@ k -n demo get pod -l app.kubernetes.io/name=demo-podinfo
 # demo-podinfo-7f7d667448-549mz   1/1   Running   0   12s
 \`\`\`
 
-Revision kẹt vẫn ghi \`pending-upgrade\` trong history: Helm không sửa revision cũ, chỉ thêm revision mới. Các revision \`pending-upgrade\` cũ hơn (nếu có) là dấu của những lần \`begin\` trước.
+Revision kẹt vẫn ghi \`pending-upgrade\` trong history: Helm không sửa revision cũ, chỉ thêm revision mới. Các revision \`pending-upgrade\` cũ hơn (nếu có) là dấu của những lần dựng lại kịch bản trước.
 
 Đường khác, đo trên cùng lab: xoá Secret \`sh.helm.release.v1.demo.v<N>\` của revision kẹt làm \`helm status\` báo revision trước \`deployed\` ngay, nhưng Deployment vẫn mang \`ghcr.io/stefanprodan/podinfo:6.99.0\` (\`helm get manifest\` nói 6.16.0, cluster nói 6.99.0) cho tới lần \`helm upgrade … --reuse-values\` kế tiếp. Rollback làm cả hai việc trong một lệnh.
 
@@ -1386,9 +1357,7 @@ helm list -n demo
 helm list -A                # cert-manager, demo, shop: cả ba deployed
 helm search repo podinfo/podinfo --version 6.16.0
 # podinfo/podinfo	6.16.0       	6.16.0     	Podinfo Helm chart for Kubernetes
-\`\`\`
-
-Lời giải tự động: \`labs/cka/sessions/s40/apply.sh\` (gây sự cố như \`begin\` rồi \`files/solve.sh\`: tìm revision lỗi và revision tốt trong \`helm history -o json\` theo trạng thái, rollback shop kèm \`--force-conflicts\`, rollback demo, uninstall demo-canary, \`helm repo update\`; chạy lại được). Sự cố ở \`labs/cka/breaks/st7-helm/\`.`,
+\`\`\``,
     exam: {
       patterns: [
         "\"Release X đang lỗi, đưa về bản chạy được trước đó\" — `helm history X -n N`, `helm rollback X <revision> -n N`; kiểm `helm list -n N`.",
@@ -1417,14 +1386,9 @@ Lời giải tự động: \`labs/cka/sessions/s40/apply.sh\` (gây sự cố nh
       "Lỗi `no cached repo found` hay `repo is corrupt or missing`: `helm repo update`, không phải `repo add` lại.",
     ],
     outcome: {
-      md: `Ba release hỏng ba kiểu đều về \`deployed\` với đúng cấu hình cũ, và shop vẫn phục vụ suốt sự cố (đo lúc soạn: 81/81 mẫu trả 200, mỗi mẫu ~1,8 giây). Trên Mac:
+      md: `Ba release hỏng ba kiểu đều về \`deployed\` với đúng cấu hình cũ, và shop vẫn phục vụ suốt sự cố (đo lúc soạn: 81/81 mẫu trả 200, mỗi mẫu ~1,8 giây). Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s40
-\`\`\`
-
-Verify đọc \`helm history -o json\` của shop và demo: revision hiện tại \`deployed\`, sau revision hỏng mới nhất của sự cố (\`failed\` với shop, \`pending-upgrade\` với demo), và \`helm get values -a\` của nó **bằng** revision tốt, tức revision \`deployed\`/\`superseded\` mới nhất trước revision hỏng, tìm theo history chứ không ghi cứng số (roll forward bằng values khác, ví dụ \`MaxRAMPercentage=60\`: đỏ, đo; roll forward bằng \`--reset-values\` về đúng values của chart: xanh, đo). Vị trí trong history chưa đủ: verify còn so **nội dung** với cuối s37, \`javaOpts\` của shop phải là \`-XX:MaxRAMPercentage=50\` và \`image.tag\` của demo là mặc định \`6.16.0\` (roll forward 75%, \`begin\` lại, rồi rollback về chính revision 75% đó: đỏ, đo). History không còn revision nào trước sự cố (xoá Secret release, uninstall rồi cài lại) thì dòng đó đỏ kèm lệnh \`helm upgrade\` để tạo revision mới với cấu hình cuối s37. Cùng dòng shop, verify chạy lại phần release/nhận lại của s37 (chart \`shop-0.1.0\`, \`order.image.tag\` 2.0, Deployment khớp values, 15 object). Không Pod nào của gateway, gateway-v1, catalog, order (kể cả Pod đang khởi động lại) và không ReplicaSet nào còn replica có \`JAVA_OPTS\` khác \`javaOpts\` của revision tốt, mọi Pod Ready, bốn Deployment Available, \`curl\` từ Mac tới \`<IP cka-w1>:30180/api/products\` trả 200. demo: Deployment và Pod không còn image \`6.99.0\` (chỉ xoá Secret của revision kẹt: đỏ, đo), cộng dòng demo của s37 (\`podinfo-6.16.0\`, \`ui.message\`, Pod trên cka-cp). \`demo-canary\` không còn release, Secret hay Deployment; \`helm search repo podinfo/podinfo --version 6.16.0\` thấy chart. \`BAD_VALUE=javaOpts\`.`,
-      verifyOutput: "lab: kiểm s40\n  (chờ apiserver và Deployment của shop, nếu đang khởi động: tối đa ~33 phút)\n  ✓ Release shop deployed sau revision failed của sự cố, values (-a) bằng revision tốt trước đó, javaOpts như cuối s37; chart shop-0.1.0, order 2.0, Deployment khớp values, 15 object của release\n  ✓ Không Pod/ReplicaSet nào của shop chạy JAVA_OPTS khác cuối s37, mọi Pod Ready; bốn Deployment Available; từ Mac curl <IP cka-w1>:30180/api/products trả 200\n  ✓ Release demo deployed sau revision pending-upgrade, values bằng revision tốt, image 6.16.0 như cuối s37; podinfo-6.16.0, ui.message, Pod trên cka-cp\n  ✓ Release demo-canary (pending-install) đã gỡ hẳn; helm search repo thấy podinfo/podinfo 6.16.0\n  ✓ answers.env: BAD_VALUE là khoá values gây lỗi của release shop\n  → 5/5 đạt",
+Tự kiểm bằng cách đọc \`helm history -o json\` của shop và demo: revision hiện tại \`deployed\`, sau revision hỏng mới nhất của sự cố (\`failed\` với shop, \`pending-upgrade\` với demo), và \`helm get values -a\` của nó **bằng** revision tốt, tức revision \`deployed\`/\`superseded\` mới nhất trước revision hỏng, tìm theo history chứ không ghi cứng số (roll forward bằng values khác, ví dụ \`MaxRAMPercentage=60\`: sai, đo; roll forward bằng \`--reset-values\` về đúng values của chart: đúng, đo). Vị trí trong history chưa đủ: còn phải so **nội dung** với cuối s37, \`javaOpts\` của shop phải là \`-XX:MaxRAMPercentage=50\` và \`image.tag\` của demo là mặc định \`6.16.0\` (roll forward 75%, dựng lại kịch bản, rồi rollback về chính revision 75% đó: sai, đo). History không còn revision nào trước sự cố (xoá Secret release, uninstall rồi cài lại) thì dòng đó sai kèm lệnh \`helm upgrade\` để tạo revision mới với cấu hình cuối s37. Kiểm lại phần release/nhận lại của s37 cho shop (chart \`shop-0.1.0\`, \`order.image.tag\` 2.0, Deployment khớp values, 15 object). Không Pod nào của gateway, gateway-v1, catalog, order (kể cả Pod đang khởi động lại) và không ReplicaSet nào còn replica có \`JAVA_OPTS\` khác \`javaOpts\` của revision tốt, mọi Pod Ready, bốn Deployment Available, \`curl\` từ Mac tới \`<IP cka-w1>:30180/api/products\` trả 200. demo: Deployment và Pod không còn image \`6.99.0\` (chỉ xoá Secret của revision kẹt: sai, đo), cộng phần demo của s37 (\`podinfo-6.16.0\`, \`ui.message\`, Pod trên cka-cp). \`demo-canary\` không còn release, Secret hay Deployment; \`helm search repo podinfo/podinfo --version 6.16.0\` thấy chart. \`BAD_VALUE=javaOpts\`.`,
       projectDelta: "Không có gì mới trong shop: đúng như cuối s37. Thứ mới là quy trình: đọc release từ list → status → history → values → log Pod mới trước khi sửa, và biết cách gỡ từng trạng thái kẹt mà không để cluster lệch release. Mốc st7-done chụp ở đây (trước khi nâng cấp cluster ở s42).",
     },
     review: [

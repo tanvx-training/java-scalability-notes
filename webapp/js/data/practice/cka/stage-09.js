@@ -1,4 +1,4 @@
-// Chặng 9 — Troubleshooting tổng hợp (lỗi ẩn do ./labs/lab break, có bấm giờ).
+// Chặng 9 — Troubleshooting tổng hợp (lỗi ẩn, có bấm giờ).
 // s46–s51 đã phát hành (đợt 5): sáu buổi sự cố, mỗi buổi một lỗi st9-* của labs/cka/breaks.
 
 export const sessions = [
@@ -51,7 +51,7 @@ Caused by: java.lang.IllegalStateException: Incorrect ConfigDataLocationResolver
 
 Dòng thứ hai nói chỗ hỏng (nạp config từ \`configserver:…\`), dòng \`Caused by\` nói vì sao (không có bộ đọc nào cho tiền tố đó: image không có Spring Cloud Config). Cùng một kỹ năng bạn dùng khi đọc log ứng dụng Java trên máy dev; khác ở chỗ trong Kubernetes container đã chết, nên phải xin log của **lần chạy trước**.
 
-**Bài tập nền (5 phút, trên cka-cp trước khi \`begin\`):** \`k -n kube-system logs -l k8s-app=kube-dns --tail=5 --prefix\`, rồi \`sudo journalctl -u kubelet --since -5min | grep -E -m3 'error|Error'\`. Với mỗi lệnh, nói thành tiếng lệnh lọc theo thời gian hay theo số dòng.`,
+**Bài tập nền (5 phút, trên cka-cp trước khi vào kịch bản):** \`k -n kube-system logs -l k8s-app=kube-dns --tail=5 --prefix\`, rồi \`sudo journalctl -u kubelet --since -5min | grep -E -m3 'error|Error'\`. Với mỗi lệnh, nói thành tiếng lệnh lọc theo thời gian hay theo số dòng.`,
     },
     mindset: `**Bốn tầng, đi từ trên xuống, dừng ở tầng đầu tiên tự nó hỏng.** Mọi sự cố trong đề CKA (và trên một cluster thật) rơi vào một trong bốn tầng, mỗi tầng có chỗ để nhìn riêng:
 
@@ -86,16 +86,14 @@ k get pod -A -o custom-columns='NS:.metadata.namespace,POD:.metadata.name,RESTAR
       { label: "kubernetes.io: Field Selectors", href: "https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/" },
       { label: "kubernetes.io: Server-Side Apply — conflicts và field management", href: "https://kubernetes.io/docs/reference/using-api/server-side-apply/#conflicts" },
     ],
-    stateIn: "Đầu ra s45 (cluster 1.37.2, etcd từ /var/lib/etcd-restore, release shop 0.2.0 deployed, mọi service trải hai worker). Trên Mac chạy `./labs/lab begin cka s46`: kiểm đầu vào bằng check.sh riêng (gói 1.37 và hold, node, control plane, dữ liệu, đáp án s45: những gì sự cố không đụng), xoá answers.env và not-ready.txt cũ rồi **gây sự cố** (đo 11–14 giây; chạy lại `begin` giữa buổi thì trước hết đưa ba Deployment về đúng release, chờ rollout, rồi gây lại, đo 23 giây): \"sáng nay ba người cùng sửa shop bằng kubectl\". Bấm giờ 20 phút.",
-    stateOut: "shop chạy đủ: gateway, gateway-v1, catalog, order rollout xong, mỗi service ≥ 2 Pod Ready trải hai worker, container và Service khớp `helm get manifest shop`, release deployed; ~/notes/runbook.md có bốn mục ## (ứng dụng/Pod, Service/DNS, node/kubelet, control plane) mỗi mục ≥ 3 dòng; ~/drills/s46/not-ready.txt và answers.env (CATALOG_CAUSE, ORDER_REASON, GATEWAY_PROBE).",
     tasks: [
       {
         id: "t1",
-        text: "Trước khi `begin`: tạo `~/notes/runbook.md` với bốn mục `##`, mỗi tầng một mục (ứng dụng/Pod, Service/DNS, node/kubelet, control plane/apiserver), mỗi mục ít nhất ba dòng: câu hỏi của tầng, lệnh đầu tiên bạn gõ, chỗ đọc nguyên nhân. Viết bằng lời của bạn; đây là thứ bạn sẽ mở ra ở năm buổi sau và trong hai đề mock.",
+        text: "Trước khi vào kịch bản: tạo `~/notes/runbook.md` với bốn mục `##`, mỗi tầng một mục (ứng dụng/Pod, Service/DNS, node/kubelet, control plane/apiserver), mỗi mục ít nhất ba dòng: câu hỏi của tầng, lệnh đầu tiên bạn gõ, chỗ đọc nguyên nhân. Viết bằng lời của bạn; đây là thứ bạn sẽ mở ra ở năm buổi sau và trong hai đề mock.",
       },
       {
         id: "t2",
-        text: "`./labs/lab begin cka s46`. Bấm giờ 20 phút. Trên cka-cp: `k get pod -A --field-selector=status.phase!=Running`. Pod nào hiện, Pod nào lẽ ra phải hiện mà không (so với `k get pod -A | grep -v Running`, và cột RESTARTS)? Vì sao?",
+        text: "Kịch bản (giả sử): sáng nay ba người cùng sửa shop bằng `kubectl` (không qua Helm): một số Pod của catalog, order và gateway không Ready, trong khi `helm list` vẫn báo release `shop`. Bấm giờ 20 phút. Trên cka-cp, `mkdir -p ~/drills/s46`: `k get pod -A --field-selector=status.phase!=Running`. Pod nào hiện, Pod nào lẽ ra phải hiện mà không (so với `k get pod -A | grep -v Running`, và cột RESTARTS)? Vì sao?",
       },
       {
         id: "t3",
@@ -115,20 +113,20 @@ k get pod -A -o custom-columns='NS:.metadata.namespace,POD:.metadata.name,RESTAR
       },
       {
         id: "t7",
-        text: "Tình huống hỏng: `k -n shop delete pod <Pod catalog CrashLoopBackOff>`. Pod mới ra sao sau 30 giây? Rồi sửa đúng chỗ: so `helm get manifest shop` với cluster, thử `helm -n shop upgrade shop ~/charts/shop --reuse-values` và đọc lỗi; gỡ biến thừa bằng `kubectl set env … SPRING_CONFIG_IMPORT-`, rồi đưa release về đúng (helm rollback hay upgrade có `--force-conflicts`, hay `kubectl rollout undo` từng Deployment). `helm -n shop list` phải `deployed`. Trên Mac: `./labs/lab verify cka s46` phải 4/4. Ghi thời gian bạn đã dùng.",
+        text: "Tự kiểm: làm nốt bước cuối — Tình huống hỏng: `k -n shop delete pod <Pod catalog CrashLoopBackOff>`. Pod mới ra sao sau 30 giây? Rồi sửa đúng chỗ: so `helm get manifest shop` với cluster, thử `helm -n shop upgrade shop ~/charts/shop --reuse-values` và đọc lỗi; gỡ biến thừa bằng `kubectl set env … SPRING_CONFIG_IMPORT-`, rồi đưa release về đúng (helm rollback hay upgrade có `--force-conflicts`, hay `kubectl rollout undo` từng Deployment). `helm -n shop list` phải `deployed`. Rồi kiểm: `helm -n shop list` ra `deployed`; `helm get manifest shop -n shop | k diff -f -` rỗng (container, env, probe, Service khớp release); `k -n shop get deploy` bốn Deployment rollout xong và gateway/catalog/order ≥ 2 Pod Ready trên cả cka-w1 lẫn cka-w2, `postgres-0` Ready; từ Mac `:30180/api/products` và `/api/orders` ra 200; `~/notes/runbook.md` có ≥ 4 mục `##` khác nhau cho bốn tầng; `not-ready.txt` mỗi dòng `<ns>/<pod>`; `answers.env` có `CATALOG_CAUSE` (dòng log `Unable to load config data from 'configserver:…'`), `ORDER_REASON` (`ImagePullBackOff` hay `ErrImagePull`), `GATEWAY_PROBE=liveness`. Ghi thời gian bạn đã dùng.",
       },
     ],
     hints: [
       "`--field-selector` chỉ lọc trường thật của object (`status.phase`, `spec.nodeName`, `metadata.name`…), không lọc được condition Ready hay lý do chờ của container. CrashLoopBackOff là phase `Running`.",
       "`k logs` của một Pod đang chờ back-off in log của lần chạy vừa chết; nhưng trong vài giây container mới đang khởi động, nó in log mới (gần như trống). `--previous` luôn là lần chạy trước: dùng nó là chắc.",
-      "Dòng cần ghi cho catalog là dòng `java.lang.IllegalStateException: Unable to load config data from '…'` (đo), có đúng giá trị `configserver:http://config-…` của lần `begin` này. Dòng env trong YAML của Deployment không phải dòng log.",
+      "Dòng cần ghi cho catalog là dòng `java.lang.IllegalStateException: Unable to load config data from '…'` (đo), có đúng giá trị `configserver:http://config-…` của sự cố này. Dòng env trong YAML của Deployment không phải dòng log.",
       "`Failed to pull image \"shop/order:2.1\"` (Events, đo): tag không có trong containerd của node, kubelet thử kéo từ docker.io và thất bại. Lý do chờ đổi giữa `ErrImagePull` (vừa thử) và `ImagePullBackOff` (đang chờ thử lại); cả hai đều đúng.",
       "`Liveness probe failed: HTTP probe failed with statuscode: 404` và `Container gateway failed liveness probe, will be restarted` (Events, đo). `describe` in đường dẫn của từng probe: so ba dòng với nhau.",
       "`helm upgrade` báo `conflict with \"kubectl-set\" using apps/v1: .spec.template.spec.containers[name=\"order\"].image` (đo): server-side apply không ghi đè trường đang thuộc field manager khác. Đọc lỗi rồi quyết định: `--force-conflicts` lấy lại quyền, hoặc sửa bằng kubectl trước.",
-      "Verify dòng lõi đỏ `release shop failed`: một lần helm lỗi để lại revision `failed`. Một lần `helm rollback`/`upgrade` thành công sau khi đã gỡ xung đột đưa nó về `deployed`.",
-      "Dòng not-ready đỏ `… đang Ready lúc sự cố`: bạn liệt kê cả Pod đang Ready (ví dụ mọi Pod của shop). Dòng đỏ `thiếu shop/catalog-…`: bạn ghi tệp sau khi đã sửa, hay lọc sót CrashLoopBackOff.",
+      "Nếu `helm list` báo `failed`: một lần helm lỗi để lại revision `failed`. Một lần `helm rollback`/`upgrade` thành công sau khi đã gỡ xung đột đưa nó về `deployed`.",
+      "Nếu `not-ready.txt` có dòng cho Pod `… đang Ready lúc sự cố`: bạn liệt kê cả Pod đang Ready (ví dụ mọi Pod của shop). Nếu thiếu `shop/catalog-…`: bạn ghi tệp sau khi đã sửa, hay lọc sót CrashLoopBackOff.",
     ],
-    solution: `Output là của máy soạn bài (2026-11-24, Kubernetes 1.37.2, Helm v4.3.2, sau \`restore cka s45\` rồi \`begin cka s46\`); tên Pod, giá trị \`config-…\`, revision của bạn sẽ khác. Mọi lệnh chạy trên cka-cp.
+    solution: `Output là của máy soạn bài (2026-11-24, Kubernetes 1.37.2, Helm v4.3.2, sau s45); tên Pod, giá trị \`config-…\`, revision của bạn sẽ khác. Mọi lệnh chạy trên cka-cp.
 
 **1. Toàn cảnh, và giới hạn của field selector**
 
@@ -164,7 +162,7 @@ k get pod -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name
 # shop/order-report-29925645-gqm7f
 \`\`\`
 
-Pod \`Completed\` của Job cũng không Ready (đúng: chúng không phục vụ gì), gateway lúc Ready lúc không tuỳ thời điểm. Verify đòi đủ Pod hỏng của catalog và order mà sự cố ghi lại (Pod khác cùng ReplicaSet hỏng cũng được: xoá Pod thì tên đổi), và không có Pod nào **vẫn đang Ready**.
+Pod \`Completed\` của Job cũng không Ready (đúng: chúng không phục vụ gì), gateway lúc Ready lúc không tuỳ thời điểm. \`not-ready.txt\` phải có đủ Pod hỏng của catalog và order lúc sự cố (Pod khác cùng ReplicaSet hỏng cũng được: xoá Pod thì tên đổi), và không có Pod nào **vẫn đang Ready**.
 
 **3. catalog: log của lần chạy trước**
 
@@ -227,7 +225,7 @@ k -n shop delete pod catalog-8db5b698d-jmbmg
 k -n shop get pod -l app=catalog        # Pod mới catalog-8db5b698d-lph44: 0/1, lại CrashLoopBackOff
 \`\`\`
 
-ReplicaSet \`catalog-8db5b698d\` tạo Pod mới từ cùng template, hỏng y hệt. Verify lúc đó vẫn đỏ ở dòng lõi: \`lệch helm get manifest: gateway.livenessProbe, catalog.env, order.image\`.
+ReplicaSet \`catalog-8db5b698d\` tạo Pod mới từ cùng template, hỏng y hệt. Lúc đó cluster vẫn lệch \`helm get manifest\`: \`gateway.livenessProbe\`, \`catalog.env\`, \`order.image\`.
 
 **7. Sửa đối tượng cha: Helm và field manager**
 
@@ -251,9 +249,9 @@ helm -n shop list | tail -1                                                    #
 for d in catalog order gateway; do k -n shop rollout status deploy/$d; done
 \`\`\`
 
-Cách thuần kubectl cũng đúng: \`k -n shop rollout undo deploy/catalog\` (và order, gateway) đưa template về revision trước, release không đổi (vẫn \`deployed\`). Verify chấm trạng thái, không chấm cách.
+Cách thuần kubectl cũng đúng: \`k -n shop rollout undo deploy/catalog\` (và order, gateway) đưa template về revision trước, release không đổi (vẫn \`deployed\`). Điều cần đạt là trạng thái cuối, không phải cách làm.
 
-**Lời giải tự động** (\`labs/cka/sessions/s46/apply.sh\`): gây sự cố như \`begin\`, rồi \`files/solve.sh\` đi đúng bước 1–5, ghi not-ready.txt và answers.env, gỡ biến bằng \`kubectl set env … SPRING_CONFIG_IMPORT-\`, \`helm rollback\` về revision tốt gần nhất với \`--force-conflicts --wait\`, chờ ba rollout, và viết sổ tay bốn tầng nếu sổ tay chưa đủ (không ghi đè sổ tay đã đủ). Đo: 50 giây lần đầu, 16 giây lần hai, cả hai rồi verify 4/4.`,
+**Lần chạy thứ hai (đo):** đi đúng bước 1–5, ghi \`not-ready.txt\` và \`answers.env\`, gỡ biến bằng \`kubectl set env … SPRING_CONFIG_IMPORT-\`, \`helm rollback\` về revision tốt gần nhất với \`--force-conflicts --wait\`, chờ ba rollout, và viết sổ tay bốn tầng nếu sổ tay chưa đủ. Đo: 50 giây lần đầu, 16 giây lần hai.`,
     exam: {
       patterns: [
         "\"Ghi tên các Pod không Ready / đang CrashLoopBackOff của namespace X vào /opt/…\" — jsonpath hay custom-columns rồi lọc; đừng dựa vào `--field-selector status.phase`.",
@@ -282,14 +280,9 @@ Cách thuần kubectl cũng đúng: \`k -n shop rollout undo deploy/catalog\` (v
       "Với release Helm, `helm get manifest <release>` là bản tốt. Lỗi `conflict with \"kubectl-…\"` nghĩa là ai đó đã sửa bằng kubectl; Helm không gỡ trường nó chưa từng sở hữu.",
     ],
     outcome: {
-      md: `Ba Deployment về đúng release, shop chạy đủ trên hai worker, và bạn có sổ tay bốn tầng cho cả chặng 9. Trên Mac:
+      md: `Ba Deployment về đúng release, shop chạy đủ trên hai worker, và bạn có sổ tay bốn tầng cho cả chặng 9. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s46
-\`\`\`
-
-Bốn dòng. **Sổ tay:** \`~/notes/runbook.md\` có ≥ 4 heading \`##\`, bốn mục **khác nhau** cho bốn tầng (heading chứa một từ của mỗi nhóm \`app|ứng dụng|pod\`, \`service|dns\`, \`node|kubelet\`, \`control plane|apiserver\`), mỗi mục ≥ 3 dòng không rỗng (bốn heading hai dòng: đỏ, đo). **not-ready.txt:** mỗi dòng đúng dạng \`<ns>/<pod>\`, có Pod hỏng của catalog và order mà \`begin\` ghi lại (hay Pod khác cùng ReplicaSet hỏng), không có Pod nào vừa Ready lúc sự cố vừa Ready lúc chấm (thiếu Pod order: đỏ \`thiếu shop/order-…\`; liệt kê mọi Pod của shop: đỏ \`shop/catalog-6d4447d898-9wgjh đang Ready lúc sự cố (+11)\`, đo). **answers.env:** \`CATALOG_CAUSE\` là dòng log có đúng giá trị \`configserver:…\` của lần \`begin\` này (dán dòng env của YAML: đỏ, đo), \`ORDER_REASON\` \`ImagePullBackOff\` hay \`ErrImagePull\`, \`GATEWAY_PROBE\` \`liveness\`. **Lõi khoẻ** (\`s46/files/core-facts.sh\`, dùng lại ở mọi buổi sau của chặng và hai đề mock): ba node Ready, control plane và etcd từ \`/var/lib/etcd-restore\`, release shop \`deployed\`, bốn Deployment rollout xong, gateway/catalog/order ≥ 2 Pod Ready trên cả cka-w1 lẫn cka-w2, postgres-0 Ready, container (image, env, envFrom, ba probe) và Service khớp \`helm get manifest shop\` (đổi image của gateway-v1 bằng \`kubectl set image\`: đỏ \`lệch helm get manifest: gateway-v1.image\`, đo), cộng từ chính máy Mac \`:30180/api/products\` và \`/api/orders\` 200. Ngay sau \`begin\`: **0/4** trong 22 giây (khi cka-cp đã chạy quá 15 phút; trong 15 phút đầu sau khi VM bật, verify chờ shop như s26 tới 7 phút, đo 7 phút 02 giây).`,
-      verifyOutput: "lab: kiểm s46\n  (chờ apiserver và Deployment của shop, nếu đang khởi động: tối đa ~12 phút)\n  ✓ ~/notes/runbook.md: ≥ 4 mục ## phủ bốn tầng (ứng dụng/Pod, Service/DNS, node/kubelet, control plane), mỗi mục ≥ 3 dòng\n  ✓ ~/drills/s46/not-ready.txt: mỗi dòng <ns>/<pod>, đủ Pod hỏng lúc sự cố, không có Pod đang Ready\n  ✓ answers.env: CATALOG_CAUSE (dòng log nêu nguyên nhân), ORDER_REASON, GATEWAY_PROBE\n  ✓ Lõi khoẻ: shop rollout xong trên hai worker, không lệch helm get manifest; ba node; control plane; Mac /api/products, /api/orders 200\n  → 4/4 đạt",
+Tự kiểm bốn nhóm. **Sổ tay:** \`~/notes/runbook.md\` có ≥ 4 heading \`##\`, bốn mục **khác nhau** cho bốn tầng (heading chứa một từ của mỗi nhóm \`app|ứng dụng|pod\`, \`service|dns\`, \`node|kubelet\`, \`control plane|apiserver\`), mỗi mục ≥ 3 dòng không rỗng (bốn heading hai dòng là sai). **not-ready.txt:** mỗi dòng đúng dạng \`<ns>/<pod>\`, có Pod hỏng của catalog và order lúc sự cố (hay Pod khác cùng ReplicaSet hỏng), không có Pod nào vừa Ready lúc sự cố vừa Ready lúc kiểm (thiếu Pod order là thiếu; liệt kê mọi Pod của shop, kể cả Pod đang Ready lúc sự cố, là sai). **answers.env:** \`CATALOG_CAUSE\` là dòng log có đúng giá trị \`configserver:…\` của sự cố này (dán dòng env của YAML là sai), \`ORDER_REASON\` \`ImagePullBackOff\` hay \`ErrImagePull\`, \`GATEWAY_PROBE\` \`liveness\`. **Lõi khoẻ** (dùng lại ở mọi buổi sau của chặng và hai đề mock): ba node Ready, control plane và etcd từ \`/var/lib/etcd-restore\`, release shop \`deployed\`, bốn Deployment rollout xong, gateway/catalog/order ≥ 2 Pod Ready trên cả cka-w1 lẫn cka-w2, postgres-0 Ready, container (image, env, envFrom, ba probe) và Service khớp \`helm get manifest shop\` (đổi image của gateway-v1 bằng \`kubectl set image\` làm cluster lệch \`helm get manifest\`: gateway-v1.image), cộng từ chính máy Mac \`:30180/api/products\` và \`/api/orders\` 200.`,
       projectDelta: "Sổ tay sự cố ~/notes/runbook.md ra đời (mốc project của chặng 9): bốn tầng chẩn đoán, mỗi buổi sau thêm một mục. shop như cuối s45, nhưng giờ có một định nghĩa \"khoẻ\" kiểm được: không lệch release Helm.",
     },
     review: [
@@ -329,7 +322,7 @@ Bốn dòng. **Sổ tay:** \`~/notes/runbook.md\` có ≥ 4 heading \`##\`, bố
 nslookup catalog.shop.svc.cluster.local; wget -qO- -T3 http://<ClusterIP của gateway>:8080/api/info
 \`\`\`
 
-Tên lỗi mà IP được: DNS. Tên được mà IP lỗi: Service, kube-proxy hay policy. Chạy nó từ một Pod busybox **trên từng worker** (\`nodeName\` hay \`nodeSelector\`) tách thêm một chiều: kube-proxy chạy riêng trên mỗi node, nên "chỉ hỏng từ cka-w1" là chữ ký của kube-proxy (hay CNI) của node đó. Đo trong buổi này, ngay sau \`begin\`:
+Tên lỗi mà IP được: DNS. Tên được mà IP lỗi: Service, kube-proxy hay policy. Chạy nó từ một Pod busybox **trên từng worker** (\`nodeName\` hay \`nodeSelector\`) tách thêm một chiều: kube-proxy chạy riêng trên mỗi node, nên "chỉ hỏng từ cka-w1" là chữ ký của kube-proxy (hay CNI) của node đó. Đo trong buổi này, ngay sau khi sự cố xảy ra:
 
 | Từ | nslookup catalog.shop.svc.cluster.local | wget ClusterIP gateway:8080 |
 |---|---|---|
@@ -338,7 +331,7 @@ Tên lỗi mà IP được: DNS. Tên được mà IP lỗi: Service, kube-proxy
 
 Cả hai node NXDOMAIN, nhanh: DNS server có trả lời, nó chỉ không biết tên. Chỉ cka-w1 không tới ClusterIP: kube-proxy của cka-w1. Đây là cùng lối nghĩ với lỗi \`UnknownHostException\` so với \`SocketTimeoutException\` hay \`HikariPool … Connection is not available, request timed out\` trong một app Spring: lỗi tên nói "không tìm được ai", timeout nói "tìm được địa chỉ mà không tới". Đọc đúng loại lỗi đã là một nửa chẩn đoán.
 
-**NXDOMAIN nhanh khác timeout.** Corefile có plugin \`kubernetes cluster.local in-addr.arpa ip6.arpa\`: CoreDNS chỉ tự trả lời tên trong các zone đó, tên khác đi xuống \`forward . /etc/resolv.conf\` ra DNS phía trên. Đổi zone thành một tên khác (ở đây \`cluster-…internal\`) thì \`catalog.shop.svc.cluster.local\` đi ra ngoài và nhận NXDOMAIN, trong khi \`google.com\` vẫn phân giải được (đo). CoreDNS có plugin \`reload\`: sửa ConfigMap là đủ, sau khoảng một phút log in \`[INFO] Reloading complete\` với SHA mới. **Restart CoreDNS trước khi đọc Corefile không sửa gì**: Pod mới đọc đúng Corefile sai đó (đo: verify vẫn đỏ \`Corefile khác bản tốt\`), và trên cka-w1, nơi kube-proxy đang hỏng, Pod CoreDNS mang IP mới nên DNS từ đó còn chuyển từ NXDOMAIN sang treo (đo).
+**NXDOMAIN nhanh khác timeout.** Corefile có plugin \`kubernetes cluster.local in-addr.arpa ip6.arpa\`: CoreDNS chỉ tự trả lời tên trong các zone đó, tên khác đi xuống \`forward . /etc/resolv.conf\` ra DNS phía trên. Đổi zone thành một tên khác (ở đây \`cluster-…internal\`) thì \`catalog.shop.svc.cluster.local\` đi ra ngoài và nhận NXDOMAIN, trong khi \`google.com\` vẫn phân giải được (đo). CoreDNS có plugin \`reload\`: sửa ConfigMap là đủ, sau khoảng một phút log in \`[INFO] Reloading complete\` với SHA mới. **Restart CoreDNS trước khi đọc Corefile không sửa gì**: Pod mới đọc đúng Corefile sai đó (đo: Corefile vẫn là bản sai), và trên cka-w1, nơi kube-proxy đang hỏng, Pod CoreDNS mang IP mới nên DNS từ đó còn chuyển từ NXDOMAIN sang treo (đo).
 
 **kube-proxy chết thì rule đứng yên, không mất.** kube-proxy chỉ là một controller ghi rule iptables theo Service và EndpointSlice; container chết thì rule đã ghi vẫn còn và vẫn chạy, nhưng **không ai cập nhật**. Pod của Service đổi (rollout, restart, scale) thì rule trên node đó trỏ vào IP Pod đã mất: gói bị DNAT vào chỗ không có ai, treo. Vì vậy triệu chứng là "Service mới đổi thì hỏng, Service cũ vẫn chạy, chỉ trên một node". \`k -n kube-system get pod -l k8s-app=kube-proxy -o wide\` cho biết node nào, \`k -n kube-system logs <Pod đó>\` cho biết vì sao (đo: \`"command failed" err="failed validate: KubeProxyConfiguration.Mode.ProxyMode: Invalid value: \\"iptable\\": must be iptables, ipvs, nftables or blank …"\`). Hai node kia chạy cấu hình cũ vì DaemonSet ở **OnDelete**: thay template không đụng Pod đang chạy, chỉ Pod bị xoá mới nhận template mới, cách người ta thử một thay đổi trên một node. Sửa template mà quên trả \`RollingUpdate\` thì Pod của cka-w1 vẫn là Pod hỏng.
 
@@ -354,12 +347,10 @@ Cả hai node NXDOMAIN, nhanh: DNS server có trả lời, nó chỉ không bi�
       { label: "kubernetes.io: Perform a Rolling Update on a DaemonSet (OnDelete)", href: "https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/" },
       { label: "CoreDNS: plugin kubernetes và reload", href: "https://coredns.io/plugins/kubernetes/" },
     ],
-    stateIn: "Đầu ra s46 (shop khớp release, sổ tay bốn tầng). Trên Mac chạy `./labs/lab begin cka s47`: kiểm đầu vào bằng check.sh riêng (ba tệp của s46, node, control plane: những gì sự cố không đụng), xoá answers.env cũ rồi **gây sự cố** (đo 2 phút 26 giây: hai lần rollout của Java và chờ CoreDNS nạp lại; chạy lại `begin` giữa buổi thì trước hết đưa CoreDNS, kube-proxy, NetworkPolicy về bản tốt rồi gây lại): \"từ hôm qua đặt hàng lỗi 503 và vài Pod không gọi được nhau\". Bấm giờ 25 phút.",
-    stateOut: "Mọi luồng của shop và DNS như cuối s31: Corefile zone cluster.local; DaemonSet kube-proxy RollingUpdate, ba Pod Ready đúng revision; tám NetworkPolicy của shop đủ và đúng spec (allow-monitoring xoá hay giữ đều được); từ Pod trên mỗi worker tên phân giải và ClusterIP tới được; ~/drills/s47/answers.env (DNS_ZONE_FOUND, PROXY_NODE, BLOCKING_POLICY, ONE_TEST); mục s47 trong ~/notes/runbook.md.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s47`. Bấm giờ 25 phút. Trên Mac: `curl -s -o /dev/null -w '%{http_code}\\n' --max-time 6 http://<IP cka-w1>:30180/api/products`, rồi cùng lệnh với IP cka-w2, rồi `curl -s -X POST -H 'Content-Type: application/json' -d '{\"productId\":1,\"qty\":1}' http://<IP cka-w2>:30180/api/orders`. Ba triệu chứng khác nhau: ghi lại, đừng đoán vội.",
+        text: "Kịch bản (giả sử): từ hôm qua đặt hàng lỗi 503 và vài Pod không gọi được nhau. Bấm giờ 25 phút. Trên cka-cp `mkdir -p ~/drills/s47`; trên Mac: `curl -s -o /dev/null -w '%{http_code}\\n' --max-time 6 http://<IP cka-w1>:30180/api/products`, rồi cùng lệnh với IP cka-w2, rồi `curl -s -X POST -H 'Content-Type: application/json' -d '{\"productId\":1,\"qty\":1}' http://<IP cka-w2>:30180/api/orders`. Ba triệu chứng khác nhau: ghi lại, đừng đoán vội.",
       },
       {
         id: "t2",
@@ -383,7 +374,7 @@ Cả hai node NXDOMAIN, nhanh: DNS server có trả lời, nó chỉ không bi�
       },
       {
         id: "t7",
-        text: "Chạy lại phép thử một lệnh trên hai node, POST /api/orders từ Mac (201), thêm mục `## s47 …` vào `~/notes/runbook.md` (triệu chứng, nguyên nhân, lệnh: ≥ 3 dòng), xoá hai Pod busybox. Trên Mac: `./labs/lab verify cka s47` phải 7/7. Ghi thời gian bạn đã dùng.",
+        text: "Tự kiểm: làm nốt bước cuối — Chạy lại phép thử một lệnh trên hai node, POST /api/orders từ Mac (201), thêm mục `## s47 …` vào `~/notes/runbook.md` (triệu chứng, nguyên nhân, lệnh: ≥ 3 dòng), xoá hai Pod busybox. Rồi kiểm: từ một Pod busybox tạm trên **mỗi** worker (`nodeName`) `nslookup catalog.shop.svc.cluster.local` ra đúng ClusterIP của catalog và `wget -qO- http://<ClusterIP gateway>:8080/api/products` nhận JSON; Corefile (`k -n kube-system get cm coredns -o yaml`) có zone `cluster.local` như bản tốt và Deployment coredns đủ replica; DaemonSet kube-proxy như bản tốt (ba Pod Ready); `k -n shop get netpol` còn đủ các policy của bạn (không xoá hết) và mỗi Pod order nối được `catalog:8080`; từ Mac `:30180/api/products` ra 200 trên cả hai worker, POST `/api/orders` ra 201; `answers.env` và mục `## s47` của sổ tay đủ.",
       },
     ],
     hints: [
@@ -394,9 +385,9 @@ Cả hai node NXDOMAIN, nhanh: DNS server có trả lời, nó chỉ không bi�
       "`k rollout undo ds/kube-proxy` đưa template về revision trước nhưng không đổi `updateStrategy` (nó không nằm trong template). Còn OnDelete thì Pod hỏng trên cka-w1 ở nguyên tới khi bạn xoá nó hay trả RollingUpdate.",
       "Sửa xong kube-proxy mà ClusterIP từ cka-w1 vẫn treo: chờ Pod kube-proxy mới Ready (nó ghi lại toàn bộ rule lúc khởi động), rồi thử lại.",
       "POST /api/orders trả `{\"error\":\"không kết nối được catalog\"}` 503 mà GET 200: order nói được với PostgreSQL nhưng không với catalog. Một policy egress chọn order mà thiếu catalog.",
-      "Verify dòng NetworkPolicy đỏ `thiếu NetworkPolicy …` sau khi bạn xoá hết policy: đó là mở toang namespace, không phải sửa. Áp lại các tệp của bạn trong `~/shop/`.",
+      "Nếu bạn xoá hết NetworkPolicy của shop cho hết lỗi: đó là mở toang namespace, không phải sửa. Áp lại các tệp của bạn trong `~/shop/`.",
     ],
-    solution: `Output là của máy soạn bài (2026-11-24, Kubernetes 1.37.2, Calico 3.33, CoreDNS v1.14.6, sau \`apply\` s46 rồi \`begin cka s47\`); zone \`cluster-…\`, tên Pod, ClusterIP của bạn sẽ khác. Lệnh \`k\` chạy trên cka-cp.
+    solution: `Output là của máy soạn bài (2026-11-24, Kubernetes 1.37.2, Calico 3.33, CoreDNS v1.14.6, sau s46); zone \`cluster-…\`, tên Pod, ClusterIP của bạn sẽ khác. Lệnh \`k\` chạy trên cka-cp.
 
 **1. Ba triệu chứng từ Mac**
 
@@ -440,7 +431,7 @@ echo 'DNS_ZONE_FOUND=cluster-69a7.internal' > ~/drills/s47/answers.env
 k -n kube-system edit cm coredns            # kubernetes cluster.local in-addr.arpa ip6.arpa {
 \`\`\`
 
-CoreDNS nạp lại tự động (plugin \`reload\`, ConfigMap tới Pod qua volume): \`nslookup\` từ cka-w2 đúng lại sau khoảng một phút. Restart CoreDNS trước khi sửa thì Pod mới đọc lại đúng Corefile sai đó, verify vẫn đỏ (đo).
+CoreDNS nạp lại tự động (plugin \`reload\`, ConfigMap tới Pod qua volume): \`nslookup\` từ cka-w2 đúng lại sau khoảng một phút. Restart CoreDNS trước khi sửa thì Pod mới đọc lại đúng Corefile sai đó (đo).
 
 **4. kube-proxy của cka-w1**
 
@@ -490,7 +481,7 @@ k delete pod t-cka-w1 t-cka-w2
 
 Rồi thêm mục \`## s47 — DNS, kube-proxy, NetworkPolicy\` vào sổ tay: triệu chứng (bảng 2 × 2), ba nguyên nhân, lệnh đã dùng.
 
-**Lời giải tự động** (\`labs/cka/sessions/s47/apply.sh\`): gây sự cố như \`begin\`, rồi \`files/solve.sh\` đi đúng bước 2–6 (Pod busybox ghim từng worker, Corefile sửa bằng \`sed\` rồi \`kubectl replace\`, \`rollout undo\` cộng trả RollingUpdate cho kube-proxy, áp lại policy \`order\` lấy từ \`~/shop/\`), chờ tới khi cả hai worker phân giải được và mọi Pod order nối được catalog (mỗi Pod CoreDNS nạp lại Corefile riêng: chỉ chờ một node thì verify ngay sau đó có lần 4/7, đo), ghi answers.env và mục s47 của sổ tay nếu chưa có. Đo: 3 phút 31 giây và 2 phút 48 giây (gồm 1,5–2,5 phút gây sự cố), cả hai rồi verify 7/7.`,
+**Lần chạy thứ hai (đo):** đi đúng bước 2–6 (Pod busybox ghim từng worker, Corefile sửa bằng \`sed\` rồi \`kubectl replace\`, \`rollout undo\` cộng trả RollingUpdate cho kube-proxy, áp lại policy \`order\` lấy từ \`~/shop/\`), chờ tới khi cả hai worker phân giải được và mọi Pod order nối được catalog (mỗi Pod CoreDNS nạp lại Corefile riêng: chỉ chờ một node thì lần kiểm ngay sau còn có thể lỗi, đo), ghi answers.env và mục s47 của sổ tay. Đo: 3 phút 31 giây và 2 phút 48 giây (gồm 1,5–2,5 phút gây sự cố).`,
     exam: {
       patterns: [
         "\"Pod trong namespace X không phân giải được Service Y, sửa\" — `nslookup` từ Pod, `/etc/resolv.conf`, log CoreDNS, ConfigMap `coredns` (zone, forward), policy egress DNS (UDP/TCP 53 tới kube-dns).",
@@ -519,14 +510,9 @@ Rồi thêm mục \`## s47 — DNS, kube-proxy, NetworkPolicy\` vào sổ tay: t
       "Trước khi xoá hay sửa một NetworkPolicy, hỏi \"policy nào chọn Pod nguồn và Pod đích\"; sửa chỗ thiếu luật, đừng xoá cả namespace.",
     ],
     outcome: {
-      md: `Ba lỗi mạng về đúng chỗ và shop nói chuyện được từ mọi node. Trên Mac:
+      md: `Ba lỗi mạng về đúng chỗ và shop nói chuyện được từ mọi node. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s47
-\`\`\`
-
-Bảy dòng, so với bản tốt mà \`begin\` lưu lần đầu ở \`/root/.lab/st9-net/\`. **CoreDNS:** Corefile giống bản tốt từng dòng, Deployment coredns đủ replica (restart CoreDNS mà Corefile vẫn sai: đỏ \`Corefile khác bản tốt (zone cluster-69a7.internal)\`, đo). **kube-proxy:** template và updateStrategy của DaemonSet như bản tốt (bỏ qua annotation của \`rollout restart\`), ba Pod Ready đúng revision. **Phép thử:** Pod busybox tạm trên mỗi worker (namespace \`lab-verify-s47-…\`, xoá khi xong) phân giải \`catalog.shop.svc.cluster.local\` ra đúng ClusterIP của catalog và \`wget\` ClusterIP của gateway nhận JSON (catalog chỉ nhận từ Pod của shop, nên đích là gateway). **NetworkPolicy:** mọi policy lúc lưu còn đủ và đúng spec, không thêm policy nào ngoài allow-monitoring, và mỗi Pod order nối được \`catalog:8080\` (xoá hết policy của shop: đỏ \`thiếu NetworkPolicy allow-dns-egress,catalog,default-deny,…\`, đo). **answers.env:** zone đúng của lần \`begin\` này, \`cka-w1\`, \`allow-monitoring\`, một lệnh có \`nslookup\`/\`dig\` và một ClusterIP hay tên Service. **Sổ tay:** heading chứa \`s47\` với ≥ 3 dòng. **Lõi khoẻ** của s46 cộng Mac \`:30180\` của cka-w1. Ngay sau \`begin\`: **0/7** trong 87 giây (đo).`,
-      verifyOutput: "lab: kiểm s47\n  (chờ apiserver và Deployment của shop, nếu đang khởi động: tối đa ~16 phút)\n  ✓ CoreDNS: Corefile như bản tốt (zone cluster.local), đủ replica\n  ✓ kube-proxy: DaemonSet (template, updateStrategy) như bản tốt, ba Pod Ready đúng revision\n  ✓ Pod tạm trên cka-w1 và cka-w2: nslookup catalog.shop.svc.cluster.local, wget ClusterIP gateway:8080\n  ✓ NetworkPolicy của shop như cuối s46 (đủ, đúng spec); mỗi Pod order nối được catalog:8080\n  ✓ answers.env: DNS_ZONE_FOUND, PROXY_NODE, BLOCKING_POLICY, ONE_TEST\n  ✓ ~/notes/runbook.md có mục s47 (triệu chứng, nguyên nhân, lệnh) ≥ 3 dòng\n  ✓ Lõi khoẻ: Mac :30180 của cka-w1 /api/products, /api/orders 200; shop rollout xong, không lệch release; node; control plane\n  → 7/7 đạt",
+Tự kiểm bảy nhóm, so với bản tốt (Corefile, kube-proxy, NetworkPolicy đã lưu trước sự cố). **CoreDNS:** Corefile giống bản tốt từng dòng, Deployment coredns đủ replica (restart CoreDNS mà Corefile vẫn sai thì Pod mới đọc đúng Corefile sai đó, đo). **kube-proxy:** template và updateStrategy của DaemonSet như bản tốt (bỏ qua annotation của \`rollout restart\`), ba Pod Ready đúng revision. **Phép thử:** Pod busybox tạm trên mỗi worker (namespace tạm, xoá khi xong) phân giải \`catalog.shop.svc.cluster.local\` ra đúng ClusterIP của catalog và \`wget\` ClusterIP của gateway nhận JSON (catalog chỉ nhận từ Pod của shop, nên đích là gateway). **NetworkPolicy:** mọi policy lúc lưu còn đủ và đúng spec, không thêm policy nào ngoài allow-monitoring, và mỗi Pod order nối được \`catalog:8080\` (xoá hết policy của shop để hết lỗi là sai). **answers.env:** zone đúng của sự cố này, \`cka-w1\`, \`allow-monitoring\`, một lệnh có \`nslookup\`/\`dig\` và một ClusterIP hay tên Service. **Sổ tay:** heading chứa \`s47\` với ≥ 3 dòng. **Lõi khoẻ** của s46 cộng Mac \`:30180\` của cka-w1.`,
       projectDelta: "Mọi luồng của shop trở lại như cuối s31 (DNS, kube-proxy ba node, tám NetworkPolicy). Sổ tay có mục s47: phép thử một lệnh tách DNS khỏi Service và node này khỏi node kia.",
     },
     review: [
@@ -580,7 +566,7 @@ sudo journalctl -u containerd -p err --since -10min --no-pager      # đo: chỉ
 
 **Bẫy của \`-p err\`** (đo trên lab): containerd và kubelet ghi log ra stderr, journald xếp chúng ở mức \`info\` dù nội dung là \`level=error\` hay \`E1125\`. \`-p err\` vì vậy chỉ còn dòng của chính systemd ("Failed to start …", "Main process exited"): đủ để biết unit **có** chết, không đủ để biết **vì sao**. Dòng vì sao phải tìm trong log đầy đủ bằng grep (\`failed to unmarshal TOML\`, \`"command failed"\`).
 
-**Bài tập nền (5 phút, trên một worker trước khi \`begin\`):** \`systemctl cat containerd\` (có drop-in không? \`KillMode\` là gì?), \`systemctl show kubelet -p NRestarts\`, \`sudo journalctl -u kubelet --since -5min -p err --no-pager\` rồi bỏ \`-p err\`: hai lệnh khác nhau bao nhiêu dòng?`,
+**Bài tập nền (5 phút, trên một worker trước khi vào kịch bản):** \`systemctl cat containerd\` (có drop-in không? \`KillMode\` là gì?), \`systemctl show kubelet -p NRestarts\`, \`sudo journalctl -u kubelet --since -5min -p err --no-pager\` rồi bỏ \`-p err\`: hai lệnh khác nhau bao nhiêu dòng?`,
     },
     mindset: `**Node NotReady: kubelet là người báo tin, chưa chắc là thủ phạm.** Trạng thái node do kubelet ghi lên apiserver (Conditions và Lease mỗi vài giây). Khi node NotReady, câu hỏi đầu tiên là **kubelet có còn báo không**, vì câu trả lời chia đôi cây chẩn đoán:
 
@@ -606,12 +592,10 @@ Giống một service Java không lên: \`java -Xmx2gb -jar app.jar\` in \`Inval
       { label: "kubernetes.io: Taint based Evictions", href: "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/#taint-based-evictions" },
       { label: "kubernetes.io: Node-pressure Eviction", href: "https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/" },
     ],
-    stateIn: "Đầu ra s47 (mọi luồng của shop và DNS như cuối s31, sổ tay có mục s47). Trên Mac chạy `./labs/lab begin cka s48`: kiểm đầu vào bằng check.sh riêng (answers.env và mục s47 của sổ tay, control plane: những gì sự cố không đụng), xoá answers.env cũ rồi **gây sự cố** (đo 56 giây, gồm chờ hai worker hết Ready; chạy lại `begin` giữa buổi thì trước hết đưa hai worker về bản tốt, bỏ cordon, chờ ba node Ready rồi gây lại, đo 64 giây): \"sáng nay hai worker NotReady, shop chập chờn\". Bấm giờ 20 phút; sau 5 phút NotReady Pod bắt đầu bị evict.",
-    stateOut: "Ba node Ready, không cordon; containerd và kubelet active, enabled trên ba node; config.toml và config.yaml của hai worker như bản tốt; shop trải lại hai worker (gateway, catalog, order ≥ 2 Pod Ready trên cả cka-w1 lẫn cka-w2), postgres-0 Ready; ~/drills/s48/answers.env (W1_COMPONENT, W2_FIELD, NODE_DEBUG_CGROUP); mục s48 trong ~/notes/runbook.md.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s48`. Bấm giờ 20 phút. Trên cka-cp: `k get node`, rồi `k describe node cka-w1 | sed -n '/Conditions/,/Addresses/p'` và cùng lệnh cho cka-w2. Với mỗi node: Ready là `False` hay `Unknown`, reason và message là gì? MemoryPressure, DiskPressure nói gì? Điền bảng hai dòng của phần Tư duy trước khi ssh vào đâu.",
+        text: "Kịch bản (giả sử): sáng nay hai worker NotReady, shop chập chờn. Bấm giờ 20 phút; sau 5 phút NotReady, Pod bắt đầu bị evict. Trên cka-cp, `mkdir -p ~/drills/s48`: `k get node`, rồi `k describe node cka-w1 | sed -n '/Conditions/,/Addresses/p'` và cùng lệnh cho cka-w2. Với mỗi node: Ready là `False` hay `Unknown`, reason và message là gì? MemoryPressure, DiskPressure nói gì? Điền bảng hai dòng của phần Tư duy trước khi ssh vào đâu.",
       },
       {
         id: "t2",
@@ -635,7 +619,7 @@ Giống một service Java không lên: \`java -Xmx2gb -jar app.jar\` in \`Inval
       },
       {
         id: "t7",
-        text: "Ba node Ready. Nếu đã quá 5 phút từ `begin`: `k get pod -A -o wide | grep -E 'Terminating|Pending'`, `k -n shop get pod -o wide`, postgres-0 ở đâu, gateway/catalog/order còn trải hai worker không? Trải lại bằng `k -n shop rollout restart deploy/<tên>` cho Deployment nào cần. Thêm mục `## s48 …` vào `~/notes/runbook.md` (triệu chứng, nguyên nhân, lệnh: ≥ 3 dòng). Trên Mac: `./labs/lab verify cka s48` phải 5/5. Ghi thời gian bạn đã dùng.",
+        text: "Tự kiểm: làm nốt bước cuối — Ba node Ready. Nếu đã quá 5 phút từ lúc sự cố: `k get pod -A -o wide | grep -E 'Terminating|Pending'`, `k -n shop get pod -o wide`, postgres-0 ở đâu, gateway/catalog/order còn trải hai worker không? Trải lại bằng `k -n shop rollout restart deploy/<tên>` cho Deployment nào cần. Thêm mục `## s48 …` vào `~/notes/runbook.md` (triệu chứng, nguyên nhân, lệnh: ≥ 3 dòng). Rồi kiểm: `k get node` ba node Ready và không cordon; trên mỗi worker `systemctl is-active containerd kubelet` ra `active` và `systemctl is-enabled` ra `enabled` (kubelet chạy yên ≥ 15 giây, không phải một lần khởi động sắp thoát); `sudo crictl info` chạy được trên cka-w1; `k -n shop get pod -o wide` gateway/catalog/order ≥ 2 Pod Ready trên cả hai worker và `postgres-0` Ready; từ Mac `:30180/api/products` ra 200; `answers.env` có `W1_COMPONENT=containerd`, `W2_FIELD` đúng trường hỏng của cka-w2, `NODE_DEBUG_CGROUP` bằng cgroupDriver thật của cka-w1; mục `## s48` của sổ tay đủ. Ghi thời gian bạn đã dùng.",
       },
     ],
     hints: [
@@ -643,12 +627,12 @@ Giống một service Java không lên: \`java -Xmx2gb -jar app.jar\` in \`Inval
       "`kubectl debug node` Pending không event (đo): Pod debug chỉ chạy được khi kubelet và runtime của chính node đó chạy. Muốn đọc tệp của node khi node hỏng: ssh.",
       "`failed to unmarshal TOML at row 109 column 29` (đo): TOML không có `True`, chỉ có `true`. `sed -n '109p' /etc/containerd/config.toml` rồi sửa đúng dòng đó; `python3 -c 'import tomllib; tomllib.load(open(\"/etc/containerd/config.toml\",\"rb\"))'` kiểm cú pháp trước khi restart.",
       "`journalctl -p err` chỉ còn `Failed to start containerd.service` (đo): log của containerd và kubelet nằm ở mức info dù nội dung là lỗi. Bỏ `-p err`, dùng grep.",
-      "cka-w2: `validate CRI v1 runtime API for endpoint \"unix:///var/run/cri-dockerd.sock\"` là trường `containerRuntimeEndpoint`; `open /etc/kubernetes/pki/ca.pem: no such file or directory` không nêu tên trường: `sudo grep -n ca.pem /var/lib/kubelet/config.yaml`. Lần `begin` của bạn là một trong hai.",
+      "cka-w2: `validate CRI v1 runtime API for endpoint \"unix:///var/run/cri-dockerd.sock\"` là trường `containerRuntimeEndpoint`; `open /etc/kubernetes/pki/ca.pem: no such file or directory` không nêu tên trường: `sudo grep -n ca.pem /var/lib/kubelet/config.yaml`. Sự cố của bạn là một trong hai.",
       "Sửa config.yaml xong phải `systemctl restart kubelet`: kubelet chỉ đọc tệp đó lúc khởi động. Sửa config.toml xong phải restart containerd; containerd lên thì kubelet đang chạy tự nối lại, kubelet đang vòng crash thì lần chạy lại sau ≤ 10 giây sẽ lên.",
-      "Verify dòng lõi đỏ `gateway: Pod Ready chỉ ở w1`: Pod bị evict sau 300 giây đã dồn về node lên trước. `k -n shop rollout restart deploy/gateway` (topologySpreadConstraints của chart trải lại).",
-      "Verify dòng lõi đỏ `w1 đang cordon`: cordon node hỏng để \"cách ly\" không phải là sửa; `k uncordon`.",
+      "Nếu gateway chỉ còn Pod Ready ở w1: Pod bị evict sau 300 giây đã dồn về node lên trước. `k -n shop rollout restart deploy/gateway` (topologySpreadConstraints của chart trải lại).",
+      "Nếu `k get node` báo w1 `SchedulingDisabled`: cordon node hỏng để \"cách ly\" không phải là sửa; `k uncordon`.",
     ],
-    solution: `Output là của máy soạn bài (2026-11-25, Kubernetes 1.37.2, containerd 2.2.1, sau \`apply\` s47 rồi \`begin cka s48\`); trường hỏng của cka-w2, tên Pod và giờ của bạn sẽ khác. Lệnh \`k\` chạy trên cka-cp, lệnh \`sudo\` trên worker ghi trong ngoặc.
+    solution: `Output là của máy soạn bài (2026-11-25, Kubernetes 1.37.2, containerd 2.2.1, sau s47); trường hỏng của cka-w2, tên Pod và giờ của bạn sẽ khác. Lệnh \`k\` chạy trên cka-cp, lệnh \`sudo\` trên worker ghi trong ngoặc.
 
 **1. Hai node, hai kiểu NotReady**
 
@@ -722,14 +706,14 @@ k get --raw /api/v1/nodes/cka-w1/proxy/configz | python3 -c 'import json,sys; pr
 \`\`\`bash
 systemctl show kubelet -p NRestarts -p SubState      # NRestarts=… SubState=auto-restart
 sudo journalctl -u kubelet --since -5min --no-pager | grep '"command failed"' | tail -1
-# lần begin này:  … "command failed" err="failed to run Kubelet: open /etc/kubernetes/pki/ca.pem: no such file or directory"
+# một dạng lỗi:  … "command failed" err="failed to run Kubelet: open /etc/kubernetes/pki/ca.pem: no such file or directory"
 sudo grep -n ca.pem /var/lib/kubelet/config.yaml
 # 9:    clientCAFile: /etc/kubernetes/pki/ca.pem
-# lần begin khác: … "command failed" err="failed to run Kubelet: validate service connection: validate CRI v1 runtime API for endpoint \\"unix:///var/run/cri-dockerd.sock\\": … no such file or directory"
+# dạng lỗi khác: … "command failed" err="failed to run Kubelet: validate service connection: validate CRI v1 runtime API for endpoint \\"unix:///var/run/cri-dockerd.sock\\": … no such file or directory"
 #                 → containerRuntimeEndpoint: unix:///var/run/cri-dockerd.sock
 \`\`\`
 
-\`W2_FIELD=clientCAFile\` (hay \`containerRuntimeEndpoint\`: đúng trường của lần \`begin\` của bạn). Sửa về \`/etc/kubernetes/pki/ca.crt\` (hay \`unix:///var/run/containerd/containerd.sock\`), \`sudo systemctl restart kubelet\`; node Ready vài giây sau.
+\`W2_FIELD=clientCAFile\` (hay \`containerRuntimeEndpoint\`: đúng trường của sự cố bạn gặp). Sửa về \`/etc/kubernetes/pki/ca.crt\` (hay \`unix:///var/run/containerd/containerd.sock\`), \`sudo systemctl restart kubelet\`; node Ready vài giây sau.
 
 **6. Sau 300 giây: Pod bị evict, trải lại**
 
@@ -747,9 +731,9 @@ for d in gateway catalog order; do k -n shop rollout restart deploy/$d; done
 for d in gateway catalog order; do k -n shop rollout status deploy/$d; done   # 42 giây, mỗi service một Pod trên mỗi worker
 \`\`\`
 
-CoreDNS dời sang cka-cp trong lúc đó (toleration control-plane) và ở lại đó: không sao, verify không đòi chỗ của CoreDNS. Rồi thêm mục \`## s48 — node NotReady: containerd và kubelet\` vào sổ tay: bảng hai dòng của phần Tư duy, hai nguyên nhân, lệnh đã dùng.
+CoreDNS dời sang cka-cp trong lúc đó (toleration control-plane) và ở lại đó: không sao, không cần đưa CoreDNS về chỗ cũ. Rồi thêm mục \`## s48 — node NotReady: containerd và kubelet\` vào sổ tay: bảng hai dòng của phần Tư duy, hai nguyên nhân, lệnh đã dùng.
 
-**Lời giải tự động** (\`labs/cka/sessions/s48/apply.sh\`): gây sự cố như \`begin\`, rồi \`files/solve-cp.sh STEP=look\` (node, Conditions, thử debug node trên cka-w1), \`files/solve-node.sh\` trên từng worker (không biết trước node hỏng ở đâu: \`crictl info\` lỗi thì đọc dòng TOML từ journal và sửa đúng dòng đó; kubelet không chạy yên 12 giây thì đọc dòng \`"command failed"\` cuối cùng và sửa trường tương ứng), rồi \`STEP=fix\` (chờ Ready, debug node đọc cgroupDriver, postgres-0, \`rollout restart\` Deployment nào mất trải, answers.env, sổ tay). Đo: 1 phút 46 giây và 1 phút 38 giây (gồm ~1 phút gây sự cố), cả hai rồi verify 5/5.`,
+**Lần chạy thứ hai (đo):** \`STEP=look\` (node, Conditions, thử debug node trên cka-w1), rồi trên từng worker (không biết trước node hỏng ở đâu: \`crictl info\` lỗi thì đọc dòng TOML từ journal và sửa đúng dòng đó; kubelet không chạy yên 12 giây thì đọc dòng \`"command failed"\` cuối cùng và sửa trường tương ứng), rồi \`STEP=fix\` (chờ Ready, debug node đọc cgroupDriver, postgres-0, \`rollout restart\` Deployment nào mất trải, answers.env, sổ tay). Đo: 1 phút 46 giây và 1 phút 38 giây (gồm ~1 phút gây sự cố).`,
     exam: {
       patterns: [
         "\"Node X NotReady, sửa để node Ready (thay đổi phải bền qua reboot)\" — `k describe node` (Conditions), ssh, `systemctl status kubelet containerd`, `journalctl -u …`, sửa tệp cấu hình, `systemctl enable --now`.",
@@ -778,14 +762,9 @@ CoreDNS dời sang cka-cp trong lúc đó (toleration control-plane) và ở l�
       "Sau một sự cố node dài hơn 5 phút, nhìn lại Pod của workload quan trọng: chúng có thể đã dồn về một node hay nằm Pending.",
     ],
     outcome: {
-      md: `Hai worker Ready, hai unit chạy và bật trên ba node, shop trải lại hai worker. Trên Mac:
+      md: `Hai worker Ready, hai unit chạy và bật trên ba node, shop trải lại hai worker. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s48
-\`\`\`
-
-Năm dòng. **Tệp cấu hình:** \`/etc/containerd/config.toml\` và \`/var/lib/kubelet/config.yaml\` của cka-w1, cka-w2 giống bản tốt mà \`begin\` lưu lần đầu ở \`/root/.lab/st9-node/\` trên từng worker, so **nội dung đã nạp** (TOML, YAML) nên thêm comment hay đổi thứ tự khoá vẫn xanh. **Unit:** containerd và kubelet \`active\` (kubelet chạy liền ≥ 15 giây, không phải một lần khởi động sắp thoát) và \`enabled\` trên ba node (chỉ \`systemctl start containerd\` khi config.toml còn hỏng: đỏ cả hai dòng và dòng lõi, đo). **answers.env:** \`W1_COMPONENT=containerd\`, \`W2_FIELD\` đúng trường của lần \`begin\` này (ghi ở \`/root/.lab/st9-node/field\` của cka-w2), \`NODE_DEBUG_CGROUP\` bằng cgroupDriver thật của cka-w1 (đáp án sai cả ba: đỏ, đo). **Sổ tay:** heading chứa \`s48\` với ≥ 3 dòng. **Lõi khoẻ** (\`s46/files/core-facts.sh\`): ba node Ready và không cordon (cordon hai node hỏng: đỏ \`w1 đang cordon\`, đo), control plane, shop rollout xong và gateway/catalog/order ≥ 2 Pod Ready trên cả hai worker (sau evict mà không trải lại: đỏ \`gateway: Pod Ready chỉ ở w1\`, đo), postgres-0 Ready, cộng Mac \`:30180\`. Ngay sau \`begin\`: **0/5** trong 3 giây (đo).`,
-      verifyOutput: "lab: kiểm s48\n  (chờ apiserver và Deployment của shop, nếu đang khởi động: tối đa ~14 phút)\n  ✓ cka-w1, cka-w2: /etc/containerd/config.toml và /var/lib/kubelet/config.yaml như bản tốt\n  ✓ containerd và kubelet active, enabled trên ba node\n  ✓ answers.env: W1_COMPONENT, W2_FIELD, NODE_DEBUG_CGROUP\n  ✓ ~/notes/runbook.md có mục s48 (triệu chứng, nguyên nhân, lệnh) ≥ 3 dòng\n  ✓ Lõi khoẻ: ba node Ready, không cordon; control plane; shop trải hai worker, postgres-0 Ready; Mac /api/products, /api/orders 200\n  → 5/5 đạt",
+Tự kiểm năm nhóm. **Tệp cấu hình:** \`/etc/containerd/config.toml\` và \`/var/lib/kubelet/config.yaml\` của cka-w1, cka-w2 giống bản tốt (bản gốc của chính node), so **nội dung đã nạp** (TOML, YAML) nên thêm comment hay đổi thứ tự khoá vẫn đúng. **Unit:** containerd và kubelet \`active\` (kubelet chạy liền ≥ 15 giây, không phải một lần khởi động sắp thoát) và \`enabled\` trên ba node (chỉ \`systemctl start containerd\` khi config.toml còn hỏng là sai, đo). **answers.env:** \`W1_COMPONENT=containerd\`, \`W2_FIELD\` đúng trường của sự cố này (\`containerRuntimeEndpoint\` hay \`clientCAFile\`), \`NODE_DEBUG_CGROUP\` bằng cgroupDriver thật của cka-w1 (ba đáp án khác đều sai, đo). **Sổ tay:** heading chứa \`s48\` với ≥ 3 dòng. **Lõi khoẻ**: ba node Ready và không cordon (cordon hai node hỏng để cách ly là sai, đo), control plane, shop rollout xong và gateway/catalog/order ≥ 2 Pod Ready trên cả hai worker (sau evict mà không trải lại thì gateway chỉ còn Pod Ready ở w1, đo), postgres-0 Ready, cộng Mac \`:30180\`.`,
       projectDelta: "Node của cluster trở lại như cuối s47 (cấu hình containerd và kubelet như bản tốt, shop trải hai worker). Sổ tay có mục s48: bảng \"ai báo tin, ai là thủ phạm\" cho node NotReady.",
     },
     review: [
@@ -855,12 +834,10 @@ Bẫy: \`k -n kube-system get pod\` có lúc cho \`kube-controller-manager-cka-c
       { label: "kubernetes.io: Debugging Kubernetes nodes with crictl", href: "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/" },
       { label: "kubernetes.io: Ports and Protocols", href: "https://kubernetes.io/docs/reference/networking/ports-and-protocols/" },
     ],
-    stateIn: "Đầu ra s48 (ba node Ready, containerd và kubelet như bản tốt, shop trải hai worker, sổ tay có mục s48). Trên Mac chạy `./labs/lab begin cka s49`: kiểm đầu vào bằng check.sh riêng, **không cần apiserver** (tệp cấu hình và unit của ba node, answers.env và mục s48, etcd phục vụ), xoá answers.env và ~/drills/s49/backup/ cũ rồi **gây sự cố** (đo 33 giây; chạy lại `begin` khi apiserver còn hỏng từ lần trước: dời tệp thừa khỏi manifests/, cài lại bản tốt bằng tệp, chờ ba thành phần chạy rồi gây lại, đo 73 giây; ngay sau khi VM bật lại 3 phút 11 giây): \"sau một lần dọn dẹp cka-cp, kubectl báo connection refused\". Bấm giờ 15 phút cho apiserver, 15 phút cho phần còn lại.",
-    stateOut: "kube-apiserver, kube-scheduler, kube-controller-manager chạy đúng manifest gốc (nội dung như bản tốt), /etc/kubernetes/manifests chỉ có bốn manifest; Pod mới được xếp lịch, Deployment tạo ReplicaSet bình thường; ~/drills/s49/backup/ có bản chép manifest lúc sự cố; ~/drills/s49/answers.env (APISERVER_BAD_FLAG, SCHEDULER_SYMPTOM, CM_SYMPTOM); mục s49 trong ~/notes/runbook.md.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s49`. Bấm giờ 15 phút. Trên cka-cp: `k get node` (đọc đúng thông báo lỗi), `sudo ss -lntp | grep -E '6443|10259|10257|2379'`. Cổng nào có người nghe, cổng nào không?",
+        text: "Kịch bản (giả sử): sau một lần dọn dẹp cka-cp, `kubectl` báo `connection refused`; khi apiserver lên lại thì scheduler và controller-manager cũng không chạy. Bấm giờ 15 phút cho apiserver, 15 phút cho phần còn lại. Trên cka-cp, `mkdir -p ~/drills/s49`: `k get node` (đọc đúng thông báo lỗi), `sudo ss -lntp | grep -E '6443|10259|10257|2379'`. Cổng nào có người nghe, cổng nào không?",
       },
       {
         id: "t2",
@@ -884,7 +861,7 @@ Bẫy: \`k -n kube-system get pod\` có lúc cho \`kube-controller-manager-cka-c
       },
       {
         id: "t7",
-        text: "Chờ bốn static pod Ready (`k -n kube-system get pod -l tier=control-plane -w`), `k get --raw '/livez?verbose' | tail -3` và `curl -k https://localhost:6443/livez?verbose | tail -3`, `sudo ss -lntp | grep -E '6443|10259|10257'`. p49 và d49 đã chạy chưa? Xoá p49, d49, t49. `ls /etc/kubernetes/manifests` chỉ còn bốn tệp. Thêm mục `## s49 …` vào sổ tay (≥ 3 dòng). Trên Mac: `./labs/lab verify cka s49` phải 6/6. Ghi thời gian bạn đã dùng.",
+        text: "Tự kiểm: làm nốt bước cuối — Chờ bốn static pod Ready (`k -n kube-system get pod -l tier=control-plane -w`), `k get --raw '/livez?verbose' | tail -3` và `curl -k https://localhost:6443/livez?verbose | tail -3`, `sudo ss -lntp | grep -E '6443|10259|10257'`. p49 và d49 đã chạy chưa? Xoá p49, d49, t49. `ls /etc/kubernetes/manifests` chỉ còn bốn tệp. Thêm mục `## s49 …` vào sổ tay (≥ 3 dòng). Rồi kiểm: `k -n kube-system get pod -l tier=control-plane` đủ bốn static pod Running; `k get --raw /readyz` ra `ok`; `ls /etc/kubernetes/manifests` chỉ còn bốn tệp (không có `.bak`); `~/drills/s49/backup/kube-apiserver.yaml` còn là bản hỏng lúc sự cố (chép **trước** khi sửa); `answers.env` có `APISERVER_BAD_FLAG` đúng cờ, `SCHEDULER_SYMPTOM` chứa `Pending`, `CM_SYMPTOM` chứa `replica`; một Deployment tạm 2 replica có 2 Pod Ready trong 90 giây rồi xoá; shop vẫn trải hai worker, `postgres-0` Ready; mục `## s49` của sổ tay đủ. Ghi thời gian bạn đã dùng.",
       },
     ],
     hints: [
@@ -895,9 +872,9 @@ Bẫy: \`k -n kube-system get pod\` có lúc cho \`kube-controller-manager-cka-c
       "Sửa xong mà kubectl vẫn refused sau một phút: `ls -la /etc/kubernetes/manifests` có tệp thừa không (`.bak`, bản sao), YAML có đọc được không (`sudo journalctl -u kubelet --since -2min | grep -i manifest`).",
       "Pod Pending mà `describe` không có event nào: không phải thiếu tài nguyên (đó là `FailedScheduling`), mà không có scheduler. `stat /etc/kubernetes/scheduler.config: no such file or directory` (đo): đọc kỹ đuôi tệp.",
       "controller-manager trông `1/1 Running` một lúc rồi thoát: nó chờ leader lease ~20 giây mới dựng controller. Lỗi `error parsing root-ca-file at /etc/kubernetes/pki/ca.cert` (đo) chỉ có trong log của container đã thoát.",
-      "Verify dòng backup đỏ `backup không phải bản lúc sự cố`: bạn chép sau khi sửa, hay chép bản tốt từ đâu đó. Bản sao lưu phải là thứ bạn thấy lúc sự cố; làm lại buổi thì `begin` lại.",
+      "Nếu bản sao lưu không phải bản lúc sự cố: bạn chép sau khi sửa, hay chép bản tốt từ đâu đó. Bản sao lưu phải là thứ bạn thấy lúc sự cố.",
     ],
-    solution: `Output là của máy soạn bài (2026-11-25, Kubernetes 1.37.2, sau \`apply\` s48 rồi \`begin cka s49\`); cờ hỏng của bạn có thể khác (một trong sáu cờ), id container và giờ khác. Mọi lệnh chạy trên cka-cp.
+    solution: `Output là của máy soạn bài (2026-11-25, Kubernetes 1.37.2, sau s48); cờ hỏng của bạn có thể khác (một trong sáu cờ), id container và giờ khác. Mọi lệnh chạy trên cka-cp.
 
 **1. kubectl chết: cổng và container**
 
@@ -990,7 +967,7 @@ ls /etc/kubernetes/manifests                                         # etcd.yaml
 
 Rồi thêm mục \`## s49 — control plane: apiserver, scheduler, controller-manager\` vào sổ tay: bảng tầng của phần Tư duy, ba nguyên nhân, luật sao lưu.
 
-**Lời giải tự động** (\`labs/cka/sessions/s49/apply.sh\`): gây sự cố như \`begin\`, rồi \`files/solve.sh\` đi đúng bước 1–6 (cờ đọc từ \`crictl logs\` của container apiserver đã thoát, sao lưu ba manifest trước khi sửa, xoá NBSP bằng \`sed\`, đường dẫn sai của scheduler và controller-manager đọc từ log rồi sửa đúng dòng đó, chờ bốn static pod, \`/livez?verbose\`, thử lại một Pod và một Deployment), ghi answers.env và mục s49 của sổ tay nếu chưa có. Đo: 3 phút 10 giây và 1 phút 57 giây, cả hai rồi verify 6/6.`,
+**Lần chạy thứ hai (đo):** đi đúng bước 1–6 (cờ đọc từ \`crictl logs\` của container apiserver đã thoát, sao lưu ba manifest trước khi sửa, xoá NBSP bằng \`sed\`, đường dẫn sai của scheduler và controller-manager đọc từ log rồi sửa đúng dòng đó, chờ bốn static pod, \`/livez?verbose\`, thử lại một Pod và một Deployment), ghi answers.env và mục s49 của sổ tay. Đo: 3 phút 10 giây và 1 phút 57 giây.`,
     exam: {
       patterns: [
         "\"Sau khi sửa kube-apiserver.yaml, kubectl không kết nối được; sửa\" — `crictl ps -a`, `crictl logs`, `/var/log/pods/`, `cat -A` hay `:set list`, sao lưu trước khi sửa, chờ kubelet nạp lại.",
@@ -1019,14 +996,9 @@ Rồi thêm mục \`## s49 — control plane: apiserver, scheduler, controller-m
       "Xong control plane chưa phải xong: tạo một Pod và một Deployment thử, xem được xếp lịch và có ReplicaSet, rồi dọn.",
     ],
     outcome: {
-      md: `Control plane chạy đúng manifest gốc và workload mới được xếp lịch. Trên Mac:
+      md: `Control plane chạy đúng manifest gốc và workload mới được xếp lịch. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s49
-\`\`\`
-
-Sáu dòng, so với bản tốt và mốc mà \`begin\` lưu ở \`/root/.lab/st9-cp/\`. **Manifest:** ba tệp giống bản tốt theo **nội dung YAML đã nạp** (viết lại cả tệp với khoá xếp theo thứ tự khác và thêm comment: vẫn xanh, đo), và manifests/ không có tệp thừa ngoài bốn manifest (tệp bắt đầu bằng dấu chấm thì kubelet bỏ qua; \`kube-apiserver.yaml.bak\` trong đó: đỏ \`thừa trong manifests/: kube-apiserver.yaml.bak\`, đo). **Xếp lịch:** một Deployment tạm 2 replica trong namespace tạm \`lab-verify-s49-…\` đạt 2 Pod Ready trong 90 giây (sửa apiserver mà chừa scheduler và controller-manager: đỏ \`sau 90 giây Deployment tạm không có ReplicaSet\`, đo). **Sao lưu:** \`~/drills/s49/backup/kube-apiserver.yaml\` có sha256 bằng bản hỏng lúc \`begin\` (chép bản tốt vào đó: đỏ, đo). **answers.env:** đúng cờ của lần \`begin\` này (cờ khác: đỏ, đo), \`SCHEDULER_SYMPTOM\` chứa \`Pending\`, \`CM_SYMPTOM\` chứa \`replica\`. **Sổ tay:** heading chứa \`s49\`. **Lõi khoẻ:** bốn static pod Running, etcd từ \`/var/lib/etcd-restore\`, \`/readyz\`, ba node, shop trải hai worker, postgres-0. Verify không treo khi apiserver còn chết: hỏi etcd trước, chờ \`/readyz\` có giới hạn. Ngay sau \`begin\`: **0/6** trong 63 giây; ngay sau khi VM bật lại giữa sự cố 1/6 trong 4 phút 13 giây (đo).`,
-      verifyOutput: "lab: kiểm s49\n  (chờ etcd, apiserver và Deployment của shop, nếu đang khởi động: tối đa ~16 phút)\n  ✓ Ba manifest (apiserver, scheduler, controller-manager) như bản tốt; /etc/kubernetes/manifests không có tệp thừa\n  ✓ Deployment tạm 2 replica được xếp lịch và sẵn sàng trong 90 giây (scheduler, controller-manager làm việc)\n  ✓ ~/drills/s49/backup/kube-apiserver.yaml là bản chép TRƯỚC khi sửa (sha256 bằng bản hỏng)\n  ✓ answers.env: APISERVER_BAD_FLAG, SCHEDULER_SYMPTOM, CM_SYMPTOM\n  ✓ ~/notes/runbook.md có mục s49 (triệu chứng, nguyên nhân, lệnh) ≥ 3 dòng\n  ✓ Lõi khoẻ: bốn static pod Running, etcd từ /var/lib/etcd-restore, /readyz; ba node; shop trải hai worker, postgres-0\n  → 6/6 đạt",
+Tự kiểm sáu nhóm, so với bản tốt và mốc đã lưu trước sự cố. **Manifest:** ba tệp giống bản tốt theo **nội dung YAML đã nạp** (viết lại cả tệp với khoá xếp theo thứ tự khác và thêm comment: vẫn đúng, đo), và manifests/ không có tệp thừa ngoài bốn manifest (tệp bắt đầu bằng dấu chấm thì kubelet bỏ qua; \`kube-apiserver.yaml.bak\` nằm trong manifests/ là thừa, đo). **Xếp lịch:** một Deployment tạm 2 replica trong namespace tạm \`lab-verify-s49-…\` đạt 2 Pod Ready trong 90 giây (sửa apiserver mà chừa scheduler và controller-manager thì sau 90 giây Deployment tạm không có ReplicaSet, đo). **Sao lưu:** \`~/drills/s49/backup/kube-apiserver.yaml\` có sha256 bằng bản hỏng lúc sự cố (chép bản tốt vào đó là sai, đo). **answers.env:** đúng cờ của sự cố này (cờ khác là sai, đo), \`SCHEDULER_SYMPTOM\` chứa \`Pending\`, \`CM_SYMPTOM\` chứa \`replica\`. **Sổ tay:** heading chứa \`s49\`. **Lõi khoẻ:** bốn static pod Running, etcd từ \`/var/lib/etcd-restore\`, \`/readyz\`, ba node, shop trải hai worker, postgres-0.`,
       projectDelta: "Control plane trở lại như cuối s48. Sổ tay có mục s49: khi kubectl chết thì xuống tầng nào, và luật sao lưu manifest ra ngoài manifests/.",
     },
     review: [
@@ -1089,7 +1061,7 @@ openssl verify -CAfile /etc/kubernetes/pki/ca.crt ops.pem                       
 openssl verify -CAfile /etc/kubernetes/pki/ca.crt -attime $(date -d '-10 days' +%s) ops.pem  # ops.pem: OK
 \`\`\`
 
-**Bài tập nền (5 phút, trước khi \`begin\`):** với \`/etc/kubernetes/pki/apiserver-etcd-client.crt\` và \`apiserver-kubelet-client.crt\`, in subject và issuer. Hai cert cùng là "client của apiserver", vì sao issuer khác nhau? Rồi tách cert của \`~/dev.kubeconfig\` và in \`-enddate\`.`,
+**Bài tập nền (5 phút, trước khi vào kịch bản):** với \`/etc/kubernetes/pki/apiserver-etcd-client.crt\` và \`apiserver-kubelet-client.crt\`, in subject và issuer. Hai cert cùng là "client của apiserver", vì sao issuer khác nhau? Rồi tách cert của \`~/dev.kubeconfig\` và in \`-enddate\`.`,
     },
     mindset: `**Lỗi x509: đọc ba thứ — cert nào, CA nào, giờ nào.** Mọi thông báo TLS trong buổi này (đo trên lab) đều trả lời được bằng ba câu hỏi đó, theo đúng thứ tự:
 
@@ -1120,12 +1092,10 @@ Chữ "remote error" nói **bên kia** từ chối mình: dòng thứ hai là et
       { label: "kubernetes.io: Certificates and Certificate Signing Requests", href: "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/" },
       { label: "kubernetes.io: Operating etcd clusters for Kubernetes", href: "https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/" },
     ],
-    stateIn: "Đầu ra s49 (control plane chạy đúng manifest gốc, sổ tay có mục s49), cộng ~/ops.kubeconfig và ~/users/ops.{key,crt} của s33–s34. Trên Mac chạy `./labs/lab begin cka s50`: kiểm đầu vào bằng check.sh riêng, **không cần apiserver** (manifest scheduler và controller-manager như bản tốt, bản sao lưu, answers.env và mục s49, etcd phục vụ), xoá answers.env rồi **gây sự cố** (đo 32 giây; chạy lại `begin` khi apiserver còn hỏng: cài lại manifest tốt bằng tệp, chờ /readyz rồi gây lại, 50 giây; ngay sau khi VM bật lại giữa sự cố 3 phút 11 giây): \"sau một lần xoay vòng chứng chỉ, kubectl không vào được cluster, và nhóm ops báo kubeconfig của họ bị từ chối\". Bấm giờ 20 phút.",
-    stateOut: "kube-apiserver chạy với ba cờ --etcd-* như kubeadm tạo (nội dung manifest như bản tốt), etcd không bị đụng (revision, raft index chỉ tăng); ~/ops.kubeconfig nhúng cert ops mới (CN=ops, O=shop-ops, do CA cluster ký, còn hạn) và ~/users/ops.crt là cert đó; ~/dev.kubeconfig và kubeconfig admin dùng được; ~/drills/s50/answers.env (ETCD_FLAG, EXPIRED_KUBECONFIG, ETCD_LEADER_ID, ETCD_VERSION); mục s50 trong ~/notes/runbook.md.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s50`. Bấm giờ 20 phút. Trên cka-cp chạy `k get node` ba lần cách vài giây và chép nguyên thông báo. Vì sao lúc thì `connection refused`, lúc thì `TLS handshake timeout`? `sudo ss -lntp | grep -E ':(6443|2379) '`, `sudo crictl ps -a --name kube-apiserver`.",
+        text: "Kịch bản (giả sử): sau một lần xoay vòng chứng chỉ, `kubectl` không vào được cluster, và nhóm ops báo kubeconfig của họ bị từ chối. Bấm giờ 20 phút. Trên cka-cp `mkdir -p ~/drills/s50`, rồi chạy `k get node` ba lần cách vài giây và chép nguyên thông báo. Vì sao lúc thì `connection refused`, lúc thì `TLS handshake timeout`? `sudo ss -lntp | grep -E ':(6443|2379) '`, `sudo crictl ps -a --name kube-apiserver`.",
       },
       {
         id: "t2",
@@ -1149,7 +1119,7 @@ Chữ "remote error" nói **bên kia** từ chối mình: dòng thứ hai là et
       },
       {
         id: "t7",
-        text: "Thử bằng chính tệp: `k --kubeconfig ~/ops.kubeconfig auth whoami`, `get nodes` (được), `-n default create configmap x --from-literal=a=b --dry-run=server` (Forbidden có `User \"ops\"`). `~/dev.kubeconfig` và `~/.kube/config` vẫn chạy? Thêm mục `## s50 …` vào sổ tay (≥ 3 dòng: triệu chứng, nguyên nhân, lệnh). Trên Mac: `./labs/lab verify cka s50` phải 7/7. Ghi thời gian bạn đã dùng.",
+        text: "Tự kiểm: làm nốt bước cuối — Thử bằng chính tệp: `k --kubeconfig ~/ops.kubeconfig auth whoami`, `get nodes` (được), `-n default create configmap x --from-literal=a=b --dry-run=server` (Forbidden có `User \"ops\"`). `~/dev.kubeconfig` và `~/.kube/config` vẫn chạy? Thêm mục `## s50 …` vào sổ tay (≥ 3 dòng: triệu chứng, nguyên nhân, lệnh). Rồi kiểm: `k get --raw /readyz` ra `ok` và bốn static pod Ready; `diff` manifest apiserver với bản sao lưu ở `~/drills/s50/backup/` chỉ khác đúng cờ bạn sửa, `/etc/kubernetes/manifests` không có tệp thừa; `etcdctl endpoint health` healthy, revision không nhỏ hơn lúc sự cố (restore snapshot là lùi); cert nhúng trong `~/ops.kubeconfig` là cert **mới** (`CN=ops`, `O=shop-ops`, do CA cluster ký, còn hạn ≥ 1 giờ), `date` của cka-cp khớp giờ máy bạn (không chỉnh giờ); `k --kubeconfig ~/dev.kubeconfig get pods -n shop` và `~/.kube/config` vẫn chạy; `answers.env` có `ETCD_FLAG`, `EXPIRED_KUBECONFIG=ops`, `ETCD_LEADER_ID` và `ETCD_VERSION` thật; mục `## s50` của sổ tay đủ. Ghi thời gian bạn đã dùng.",
       },
     ],
     hints: [
@@ -1160,9 +1130,9 @@ Chữ "remote error" nói **bên kia** từ chối mình: dòng thứ hai là et
       "Cặp `--etcd-certfile`/`--etcd-keyfile` phải là **một cặp**: cert đổi mà key không đổi thì lỗi khác hẳn và thoát ngay (đo: `\"command failed\" err=\"error creating storage factory: tls: private key does not match public key\"`). So bằng `openssl x509 -noout -pubkey` và `openssl pkey -pubout`.",
       "kubectl chỉ in `Unauthorized`; lý do nằm ở log của apiserver (`authentication.go … x509: certificate has expired or is not yet valid`). `k logs` của apiserver chạy được khi bạn còn một kubeconfig khác đang dùng được (admin).",
       "`kubectl config view` không có `--raw` in `DATA+OMITTED`. `--minify` chỉ lấy context hiện tại; với tệp chỉ có một user thì `{.users[0]…}` là đủ.",
-      "Verify dòng ops đỏ `vẫn là cert có từ trước sự cố`: bạn nhúng lại cert cũ (cert hết hạn, hay cert gốc của s33 nếu tìm được nó ở đâu đó). Phải là cert **mới** do CA cluster ký: CSR như s33, hay `kubeadm kubeconfig user --client-name=ops --org=shop-ops` cũng được.",
+      "Nếu cert nhúng vẫn là cert có từ trước sự cố: bạn nhúng lại cert cũ (cert hết hạn, hay cert gốc của s33 nếu tìm được nó ở đâu đó). Phải là cert **mới** do CA cluster ký: CSR như s33, hay `kubeadm kubeconfig user --client-name=ops --org=shop-ops` cũng được.",
     ],
-    solution: `Output là của máy soạn bài (2026-11-25, Kubernetes 1.37.2, etcd 3.7.0, sau \`apply\` s49 rồi \`begin cka s50\`); cờ hỏng của bạn có thể khác (một trong bốn cách), id, giờ và serial khác. Mọi lệnh chạy trên cka-cp.
+    solution: `Output là của máy soạn bài (2026-11-25, Kubernetes 1.37.2, etcd 3.7.0, sau s49); cờ hỏng của bạn có thể khác (một trong bốn cách), id, giờ và serial khác. Mọi lệnh chạy trên cka-cp.
 
 **1. kubectl chết: cổng và container**
 
@@ -1189,7 +1159,7 @@ sudo crictl logs --since 1m $(sudo crictl ps -q --name '^etcd$') 2>&1 | grep -m1
 # {"level":"warn",…,"msg":"rejected connection on client endpoint","remote-addr":"127.0.0.1:46420",…,"error":"tls: failed to verify certificate: x509: certificate signed by unknown authority"}
 \`\`\`
 
-\`remote error\`: etcd từ chối cert client của apiserver. Ở lần \`begin\` khác (đo), \`--etcd-cafile\` bị đổi thì dòng là \`… authentication handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown authority\` (apiserver không tin cert server của etcd) và etcd ghi \`"error":"remote error: tls: bad certificate"\`.
+\`remote error\`: etcd từ chối cert client của apiserver. Ở một dạng lỗi khác (đo), \`--etcd-cafile\` bị đổi thì dòng là \`… authentication handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown authority\` (apiserver không tin cert server của etcd) và etcd ghi \`"error":"remote error: tls: bad certificate"\`.
 
 **3. etcd vẫn khoẻ**
 
@@ -1268,9 +1238,9 @@ k --kubeconfig ~/ops.kubeconfig -n default create configmap x --from-literal=a=b
 # error: failed to create configmap: configmaps is forbidden: User "ops" cannot create resource "configmaps" in API group "" in the namespace "default"
 \`\`\`
 
-Cách khác verify cũng nhận (đo): \`sudo kubeadm kubeconfig user --client-name=ops --org=shop-ops --validity-period=24h > /tmp/k && install -m 600 /tmp/k ~/ops.kubeconfig\`. Cert đó có \`notBefore\` bằng của CA (kubeadm không lùi 5 phút như CSR), nên verify không chấm theo \`notBefore\` mà theo "không phải cert nào có từ trước sự cố".
+Cách khác cũng được (đo): \`sudo kubeadm kubeconfig user --client-name=ops --org=shop-ops --validity-period=24h > /tmp/k && install -m 600 /tmp/k ~/ops.kubeconfig\`. Cert đó có \`notBefore\` bằng của CA (kubeadm không lùi 5 phút như CSR); điều cần đạt là một cert **mới**, không phải cert nào có từ trước sự cố.
 
-**Lời giải tự động** (\`labs/cka/sessions/s50/apply.sh\`): gây sự cố như \`begin\`, rồi \`files/solve-api.sh\` (bước 1–4: lấy dòng \`createTransport\` từ \`crictl logs\`, endpoint status/health, so subject/issuer và cặp key, sao lưu rồi sửa đúng dòng, chờ \`/readyz\` và chờ scheduler, controller-manager chạy liền ≥ 40 giây), \`files/solve-ops.sh STEP=read\` (bước 5), \`s33/files/issue.sh\` với \`u=ops\` (CSR mới bằng key cũ), \`files/solve-ops.sh STEP=embed\` (nhúng, thử ba quyền, answers.env, mục s50). Đo: 1 phút 54 giây tới 2 phút 30 giây, ngay sau khi VM bật lại giữa sự cố 3 phút 19 giây; lần nào cũng rồi verify 7/7.`,
+**Lần chạy thứ hai (đo):** bước 1–4 (lấy dòng \`createTransport\` từ \`crictl logs\`, endpoint status/health, so subject/issuer và cặp key, sao lưu rồi sửa đúng dòng, chờ \`/readyz\` và chờ scheduler, controller-manager chạy liền ≥ 40 giây), bước 5 (đọc cert), CSR mới bằng key cũ như s33, rồi nhúng cert, thử ba quyền, ghi answers.env và mục s50. Đo: 1 phút 54 giây tới 2 phút 30 giây; ngay sau khi VM bật lại giữa sự cố 3 phút 19 giây.`,
     exam: {
       patterns: [
         "\"kubectl không kết nối được sau khi ai đó sửa control plane; sửa\" — `crictl ps -a`, `crictl logs`, đọc lỗi TLS tới etcd, so `--etcd-*` với `pki/` và `etcd.yaml`.",
@@ -1299,21 +1269,16 @@ Cách khác verify cũng nhận (đo): \`sudo kubeadm kubeconfig user --client-n
       "Sửa xong apiserver, chờ scheduler và controller-manager tự lên lại (leader lease) trước khi tuyên bố xong; đừng restart kubelet.",
     ],
     outcome: {
-      md: `Apiserver nói chuyện lại với etcd, ops có cert mới. Trên Mac:
+      md: `Apiserver nói chuyện lại với etcd, ops có cert mới. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s50
-\`\`\`
-
-Bảy dòng, so với bản tốt và mốc mà \`begin\` lưu ở \`/root/.lab/st9-etcd/\`. **Manifest:** \`kube-apiserver.yaml\` giống bản tốt theo nội dung YAML, manifests/ không có tệp thừa (tệp lạ trong đó: đỏ \`thừa trong manifests/: notes.txt\`, đo). **etcd:** healthy, revision và raft index không nhỏ hơn lúc \`begin\` (restore snapshot là lùi), \`/readyz\`. **ops:** cert nhúng là cert **mới** (không phải cert hết hạn đã gây, không phải cert gốc của s33), CN=ops O=shop-ops, do CA cluster ký, còn hạn ≥ 1 giờ, đồng hồ cka-cp khớp đồng hồ Mac trong 5 phút (chỉnh giờ là đỏ), whoami ra ops, \`get nodes\` được, \`create\` Forbidden có \`User "ops"\`; cộng cấu trúc như s34. Đo, đỏ cả ba: cert tự ký bằng một CA khác (\`cert nhúng không do CA cluster ký; ops: Unauthorized\`), cert gốc của s33 chép từ \`/root/.lab/\` (\`vẫn là cert có từ trước sự cố\`), cert admin (\`cert nhúng CN=kubernetes-admin…; whoami ra kubernetes-admin\`); \`kubeadm kubeconfig user\`: xanh. **dev và admin** vẫn dùng được. **answers.env:** cờ của lần \`begin\` này, \`ops\`, ID và phiên bản thật của etcd (sai cả bốn: đỏ, đo). **Sổ tay:** heading chứa \`s50\`. **Lõi khoẻ.** Ngay sau \`begin\`: **0/7** trong 80 giây; ngay sau khi VM bật lại giữa sự cố 1/7 (sổ tay) trong 3 phút 49 giây, không treo (đo).`,
-      verifyOutput: "lab: kiểm s50\n  (chờ etcd, apiserver và Deployment của shop, nếu đang khởi động: tối đa ~17 phút)\n  ✓ kube-apiserver.yaml như bản tốt (--etcd-cafile, --etcd-certfile, --etcd-keyfile); manifests/ không có tệp thừa\n  ✓ etcd healthy, không bị đụng (revision, raft index không lùi so với lúc begin); apiserver /readyz\n  ✓ ~/ops.kubeconfig: cert ops MỚI do CA cluster ký, còn hạn ≥ 1 giờ, giờ cka-cp đúng; whoami ops, get nodes, create Forbidden\n  ✓ ~/dev.kubeconfig (như s34) và kubeconfig admin vẫn dùng được\n  ✓ answers.env: ETCD_FLAG, EXPIRED_KUBECONFIG, ETCD_LEADER_ID, ETCD_VERSION\n  ✓ ~/notes/runbook.md có mục s50 (triệu chứng, nguyên nhân, lệnh) ≥ 3 dòng\n  ✓ Lõi khoẻ: bốn static pod Running, etcd từ /var/lib/etcd-restore, /readyz; ba node; shop trải hai worker, postgres-0\n  → 7/7 đạt",
+Tự kiểm bảy nhóm, so với bản tốt và mốc đã lưu trước sự cố. **Manifest:** \`kube-apiserver.yaml\` giống bản tốt theo nội dung YAML, manifests/ không có tệp thừa (tệp lạ trong đó, ví dụ \`notes.txt\`, là thừa, đo). **etcd:** healthy, revision và raft index không nhỏ hơn lúc sự cố (restore snapshot là lùi), \`/readyz\`. **ops:** cert nhúng là cert **mới** (không phải cert hết hạn đã gây, không phải cert gốc của s33), CN=ops O=shop-ops, do CA cluster ký, còn hạn ≥ 1 giờ, đồng hồ cka-cp khớp đồng hồ Mac trong 5 phút (chỉnh giờ là sai), whoami ra ops, \`get nodes\` được, \`create\` Forbidden có \`User "ops"\`; cộng cấu trúc như s34. Đo, sai cả ba: cert tự ký bằng một CA khác (ops bị \`Unauthorized\`), cert gốc của s33 (vẫn là cert có từ trước sự cố), cert admin (\`CN=kubernetes-admin\`, whoami ra kubernetes-admin); \`kubeadm kubeconfig user\` thì đúng. **dev và admin** vẫn dùng được. **answers.env:** cờ của sự cố này, \`ops\`, ID và phiên bản thật của etcd (sai cả bốn là sai, đo). **Sổ tay:** heading chứa \`s50\`. **Lõi khoẻ.**`,
       projectDelta: "Control plane và ba kubeconfig trở lại dùng được; ops có cert mới một năm. Sổ tay có mục s50: ba câu hỏi cho lỗi x509 và hai CA của kubeadm.",
     },
     review: [
       { q: "apiserver log `x509: certificate signed by unknown authority` khi nối etcd. Ba câu hỏi \"cert nào, CA nào, giờ nào\" trả lời thế nào, và sửa tệp nào?", a: "Cert nào: cert server của etcd (`pki/etcd/server.crt`, issuer `etcd-ca`). CA nào: apiserver kiểm nó bằng `--etcd-cafile`, mà tệp đó không phải `etcd-ca` (vd `pki/ca.crt` CN kubernetes). Giờ: không liên quan. Sửa `--etcd-cafile=/etc/kubernetes/pki/etcd/ca.crt` trong kube-apiserver.yaml; etcd không cần đụng." },
       { q: "Cùng là apiserver không nối được etcd, khi nào lỗi có chữ `remote error: tls: unknown certificate authority`, và etcd ghi gì?", a: "Khi etcd (bên kia) từ chối cert client mà apiserver trình ra: `--etcd-certfile` do CA khác ký (vd `apiserver-kubelet-client.crt`, issuer kubernetes) trong khi etcd chỉ tin `--trusted-ca-file=…/etcd/ca.crt`. etcd ghi `rejected connection on client endpoint … x509: certificate signed by unknown authority` (đo). Sửa cặp certfile/keyfile về `apiserver-etcd-client.{crt,key}`." },
       { q: "Vì sao kubectl với cert hết hạn chỉ báo `Unauthorized`, và bạn tìm chữ `certificate has expired` ở đâu?", a: "Client không kiểm hạn cert của chính nó; apiserver kiểm, xác thực thất bại và chỉ trả 401 (không nói lý do cho client, để không lộ thông tin). Lý do nằm trong log của apiserver: `\"Unable to authenticate the request\" err=\"[x509: certificate has expired or is not yet valid: current time … is after …]\"` (đo), đọc bằng `k logs` với một kubeconfig khác hay `crictl logs`." },
-      { q: "Vì sao không sửa cert hết hạn bằng cách lùi đồng hồ của cka-cp?", a: "Đồng hồ đó cũng là của etcd (lease, TTL), token ServiceAccount, cert của chính control plane (có thể thành \"not yet valid\"), log và metrics; NTP sẽ kéo nó về và cert lại hết hạn. Nó chỉ làm `openssl verify -attime` kiểu \"có vẻ đúng\". Cách đúng là cert mới (CSR hay `kubeadm kubeconfig user`), và verify của lab đỏ khi đồng hồ lệch giờ Mac quá 5 phút." },
+      { q: "Vì sao không sửa cert hết hạn bằng cách lùi đồng hồ của cka-cp?", a: "Đồng hồ đó cũng là của etcd (lease, TTL), token ServiceAccount, cert của chính control plane (có thể thành \"not yet valid\"), log và metrics; NTP sẽ kéo nó về và cert lại hết hạn. Nó chỉ làm `openssl verify -attime` kiểu \"có vẻ đúng\". Cách đúng là cert mới (CSR hay `kubeadm kubeconfig user`)." },
       { q: "So sánh `PKIX path building failed` của một client Java với lỗi `--etcd-cafile` sai.", a: "Cùng là câu hỏi \"CA nào\": bên kiểm (JVM với truststore `cacerts`/`javax.net.ssl.trustStore`; apiserver với `--etcd-cafile`) không có CA đã ký cert server. Sửa bằng cách đưa đúng CA vào chỗ tin cậy (import vào truststore; trỏ đúng tệp), không bao giờ tắt kiểm (`TrustAllCerts`, `insecure-skip-tls-verify`). `CertificateExpiredException` của Java ứng với câu \"giờ nào\"." },
     ],
   },
@@ -1351,7 +1316,7 @@ Vì sao (a) **treo** chứ không \`connection refused\`: \`default-deny\` cộn
 
 **Giống đọc log Spring theo tầng.** Một request 500 trong Spring: lớp ngoài (\`DispatcherServlet\`) chỉ nói "500", lớp trong nói \`Caused by: java.net.UnknownHostException: gateway.shop\`. Sửa kết nối DB xong mà vẫn 500 thì đọc lại \`Caused by\` mới nhất, đừng giả định là lỗi cũ. Ở đây "lớp ngoài" là curl (000, 502), "lớp trong" là EndpointSlice, log CGI, \`nslookup\`, Event.
 
-**Đọc đúng đối tượng.** \`k top pod -A --sort-by=cpu\` xếp theo số đo **của metrics-server** (đo 5 lần cách 30 giây: \`cruncher-…\` 299–301m, Pod kế tiếp 24–55m; lúc apiserver bận nhất đo được 100m), và số đó trễ một nhịp: ngay sau khi một Pod bị xoá, \`top\` còn in nó thêm một lúc (đo khi \`begin\` lại liền: dòng đầu là \`cruncher\` cũ đã mất). Trước khi ghi đáp án, \`k get pod <tên>\` để chắc nó còn. \`k logs <pod>\` của Pod hai container in container **mặc định** (\`Defaulted container "app" out of: app, shipper\`, đo); container phụ cần \`-c\`. \`k get events\` của cả namespace lẫn lộn; \`--field-selector involvedObject.name=<pod>,type=Warning\` chỉ lấy đúng đối tượng. Metrics API là một API bình thường: \`k get --raw /apis/metrics.k8s.io/v1beta1/nodes/cka-w1\` trả JSON \`kind: NodeMetrics\` mà \`k top node\` chỉ in thành bảng.`,
+**Đọc đúng đối tượng.** \`k top pod -A --sort-by=cpu\` xếp theo số đo **của metrics-server** (đo 5 lần cách 30 giây: \`cruncher-…\` 299–301m, Pod kế tiếp 24–55m; lúc apiserver bận nhất đo được 100m), và số đó trễ một nhịp: ngay sau khi một Pod bị xoá, \`top\` còn in nó thêm một lúc (đo khi dựng lại sự cố liền: dòng đầu là \`cruncher\` cũ đã mất). Trước khi ghi đáp án, \`k get pod <tên>\` để chắc nó còn. \`k logs <pod>\` của Pod hai container in container **mặc định** (\`Defaulted container "app" out of: app, shipper\`, đo); container phụ cần \`-c\`. \`k get events\` của cả namespace lẫn lộn; \`--field-selector involvedObject.name=<pod>,type=Warning\` chỉ lấy đúng đối tượng. Metrics API là một API bình thường: \`k get --raw /apis/metrics.k8s.io/v1beta1/nodes/cka-w1\` trả JSON \`kind: NodeMetrics\` mà \`k top node\` chỉ in thành bảng.`,
     refs: [
       { label: "Bài lộ trình CKA: Tuần 8 — Debug Service/DNS", href: "#/roadmap/cka/cka-w8-4" },
       { label: "CKA Study Guide, chương 21 — Xử lý sự cố ứng dụng", href: "#/docs/ckabook-21" },
@@ -1362,12 +1327,10 @@ Vì sao (a) **treo** chứ không \`connection refused\`: \`default-deny\` cộn
       { label: "kubernetes.io: Taints and Tolerations", href: "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/" },
       { label: "kubernetes.io: kubectl events", href: "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/" },
     ],
-    stateIn: "Đầu ra s50 (control plane, etcd, ba kubeconfig dùng được, sổ tay có mục s50). Trên Mac chạy `./labs/lab begin cka s51`: kiểm đầu vào bằng check.sh riêng (đầu ra s50 trừ việc shop trải hai worker), xoá bốn tệp đáp án cũ trong /opt/answers/ rồi **gây sự cố** (đo 12 giây, chạy lại liền 12 giây: xoá namespace s51-batch, gỡ taint rồi dựng lại): \"một lô việc batch mới vào namespace s51-batch, vài thứ chưa chạy\". Bấm giờ 60 phút cho sáu câu.",
-    stateOut: "Cluster như cuối chặng 8 cộng namespace s51-batch đã sửa: report-svc trả 200 qua report (policy DNS mới, default-deny giữ nguyên), indexer chạy trên cka-w2 (nhãn disktype=ssd, không còn taint maintenance), Pod ingest còn, **không còn Pod cruncher**; bốn tệp đáp án trong /opt/answers/ (chủ ubuntu); mục s51 trong ~/notes/runbook.md. Đây là mốc `st9-done`, đầu vào của hai đề mock.",
     tasks: [
       {
         id: "t1",
-        text: "`./labs/lab begin cka s51`. Bấm giờ **60 phút** cho sáu câu dưới đây (Q1–Q6). Như đề thật: trước mỗi câu `k config current-context` (đề thật mở đầu mỗi câu bằng một `kubectl config use-context …`: gõ nó trước tiên). Đọc lướt cả sáu, làm **Q1–Q4 trước** (mỗi câu ≤ 5 phút), câu nào quá 1,5 lần thời gian mục tiêu thì ghi số câu vào giấy nháp và đi tiếp. Lưu ý thứ tự: Q3 hỏi Event **lúc sự cố**, làm trước Q6.",
+        text: "Kịch bản (giả sử): một lô việc batch mới vào namespace `s51-batch`, vài thứ chưa chạy: Pod `cruncher-<hex>` ngốn CPU (limit 300m); Pod `ingest` hai container `app`/`shipper`, mỗi container ghi bốn dòng log; Deployment `report` (busybox httpd + CGI gọi `gateway.shop:8080/api/products`) sau Service `report-svc` cổng 8080 và NetworkPolicy `default-deny` bao cả namespace; Deployment `indexer` không lên được Pod; cka-w2 mang nhãn `disktype=ssd` và taint `maintenance=planned:NoSchedule`. Trên cka-cp `sudo mkdir -p /opt/answers && sudo chown ubuntu /opt/answers`. Bấm giờ **60 phút** cho sáu câu dưới đây (Q1–Q6). Như đề thật: trước mỗi câu `k config current-context` (đề thật mở đầu mỗi câu bằng một `kubectl config use-context …`: gõ nó trước tiên). Đọc lướt cả sáu, làm **Q1–Q4 trước** (mỗi câu ≤ 5 phút), câu nào quá 1,5 lần thời gian mục tiêu thì ghi số câu vào giấy nháp và đi tiếp. Lưu ý thứ tự: Q3 hỏi Event **lúc sự cố**, làm trước Q6.",
       },
       {
         id: "t2",
@@ -1395,12 +1358,12 @@ Vì sao (a) **treo** chứ không \`connection refused\`: \`default-deny\` cộn
       },
       {
         id: "t8",
-        text: "Hết giờ (hay xong sớm): `ls -l /opt/answers/` (bốn tệp, đúng tên), `cat` từng tệp. Thêm mục `## s51 …` vào sổ tay (≥ 3 dòng). Dọn Pod ngốn CPU: `k -n s51-batch delete pod -l app=cruncher` (đáp án Q1 vẫn được chấm theo Pod lúc sự cố). Trên Mac: `./labs/lab verify cka s51` phải 7/7. Ghi lại: mỗi câu mất bao lâu, câu nào bạn đánh dấu.",
+        text: "Tự kiểm: làm nốt bước cuối — Hết giờ (hay xong sớm): `ls -l /opt/answers/` (bốn tệp, đúng tên), `cat` từng tệp. Thêm mục `## s51 …` vào sổ tay (≥ 3 dòng). Dọn Pod ngốn CPU: `k -n s51-batch delete pod -l app=cruncher` (đáp án Q1 vẫn được chấm theo Pod lúc sự cố). Rồi kiểm: `cat /opt/answers/top-cpu.txt` đúng một dòng `<namespace>/<Pod>` của Pod ngốn CPU nhất lúc sự cố (chỉ tên Pod là sai); `jq .metadata.name /opt/answers/node-metrics.json` ra `cka-w1` và có `usage`, `timestamp`; `events.txt` chỉ có reason (không phải `Warning`); `sidecar.log` đúng bốn dòng của container phụ (không có dòng của container `app`); `curl` từ cka-cp tới ClusterIP:8080 của `report-svc` ra 200 với 3 sản phẩm và `default-deny` còn nguyên; worker không còn taint ngoài `node.kubernetes.io/*`, `indexer` còn (không xoá), `nodeSelector` `disktype=ssd`, Pod Ready trên node mang nhãn đó; ba node Ready, shop trải hai worker. Ghi lại: mỗi câu mất bao lâu, câu nào bạn đánh dấu.",
       },
     ],
     hints: [
-      "Q1: `k top pod -A --sort-by=cpu --no-headers | head -1 | awk '{print $1\"/\"$2}'`. Ngay sau `begin`, metrics của Pod mới cần ~1 phút mới có, và Pod vừa bị xoá có thể còn nằm trên đầu bảng: `k -n <ns> get pod <tên>` trước khi ghi.",
-      "Q1 verify đỏ `cần đúng một dòng <namespace>/<Pod>`: bạn ghi mỗi tên Pod, hay thêm cột CPU, hay hai dòng. Đề bảo định dạng nào ghi đúng định dạng đó.",
+      "Q1: `k top pod -A --sort-by=cpu --no-headers | head -1 | awk '{print $1\"/\"$2}'`. Ngay sau khi sự cố xảy ra, metrics của Pod mới cần ~1 phút mới có, và Pod vừa bị xoá có thể còn nằm trên đầu bảng: `k -n <ns> get pod <tên>` trước khi ghi.",
+      "Q1 cần đúng một dòng `<namespace>/<Pod>`: nếu không, bạn ghi mỗi tên Pod, hay thêm cột CPU, hay hai dòng. Đề bảo định dạng nào ghi đúng định dạng đó.",
       "Q2: `k get --raw /apis/metrics.k8s.io/v1beta1/nodes/cka-w1 > /opt/answers/node-metrics.json`. `k top node cka-w1` không phải JSON; `k get nodes.metrics.k8s.io cka-w1 -o json` cũng ra NodeMetrics.",
       "Q3: tên Pod đổi mỗi lần ReplicaSet tạo lại; lấy bằng `-l app=indexer`. `k -n s51-batch get events --field-selector involvedObject.name=<pod>,type=Warning --sort-by=.lastTimestamp -o jsonpath='{.items[-1:].reason}'`.",
       "Q4: `k logs ingest` in container mặc định (`Defaulted container \"app\" out of: app, shipper`). `--all-containers` trộn cả hai; `--timestamps` thêm tiền tố. Chỉ `-c shipper`.",
@@ -1408,7 +1371,7 @@ Vì sao (a) **treo** chứ không \`connection refused\`: \`default-deny\` cộn
       "Q5 sau khi sửa cổng mà 502 `bad address`: tên không phân giải. `k -n s51-batch describe netpol` — egress chỉ có cổng 8080. Thêm một policy egress tới `k8s-app=kube-dns` ở `kube-system` cổng 53 UDP và TCP (như `allow-dns-egress` của shop, s31).",
       "Q6: `k get node -L disktype,disk`, `k describe node cka-w2 | grep -A1 Taints`, `k taint node cka-w2 maintenance-`. Sửa nodeSelector bằng `k edit` hay `k patch --type=json` (patch merge chỉ thêm khoá, không xoá `disk`).",
     ],
-    solution: `Output là của máy soạn bài (2026-11-25, Kubernetes 1.37.2, metrics-server của s20, sau \`apply\` s50 rồi \`begin cka s51\`); tên \`cruncher-…\`, mã lô của ingest và tên Pod của bạn khác. Mọi lệnh chạy trên cka-cp. Thứ tự đúng như phòng thi: Q2, Q3, Q4 (mỗi câu dưới 2 phút), Q1 khi metrics của Pod mới đã có, rồi Q5, Q6.
+    solution: `Output là của máy soạn bài (2026-11-25, Kubernetes 1.37.2, metrics-server của s20, sau s50); tên \`cruncher-…\`, mã lô của ingest và tên Pod của bạn khác. Mọi lệnh chạy trên cka-cp. Thứ tự đúng như phòng thi: Q2, Q3, Q4 (mỗi câu dưới 2 phút), Q1 khi metrics của Pod mới đã có, rồi Q5, Q6.
 
 **Q2 — Metrics API thô (1 phút)**
 
@@ -1527,7 +1490,7 @@ k -n s51-batch rollout status deploy/indexer
 k -n s51-batch get pod -l app=indexer -o wide        # indexer-98f864686-zm7js  1/1  Running  …  cka-w2
 \`\`\`
 
-Không xoá indexer để "làm lại cho sạch" (verify đỏ \`thiếu Deployment indexer\`, đo), không thêm nhãn \`disk=ssd\` vào cka-w1 để khớp selector sai, không cordon cka-w2 thay cho gỡ taint (lõi đỏ \`w2 đang cordon\`).
+Không xoá indexer để "làm lại cho sạch" (Deployment \`indexer\` phải còn, đo), không thêm nhãn \`disk=ssd\` vào cka-w1 để khớp selector sai, không cordon cka-w2 thay cho gỡ taint (cka-w2 phải không bị cordon).
 
 **Dọn và kiểm**
 
@@ -1536,7 +1499,7 @@ ls -l /opt/answers/          # events.txt  node-metrics.json  sidecar.log  top-c
 k -n s51-batch delete pod -l app=cruncher
 \`\`\`
 
-**Lời giải tự động** (\`labs/cka/sessions/s51/apply.sh\`): gây sự cố như \`begin\`, rồi \`files/solve.sh\` theo đúng thứ tự trên (Q1 chờ tới khi Pod đứng đầu \`top\` thuộc s51-batch **và còn tồn tại**: lần đầu viết thiếu điều kiện thứ hai, \`begin\` lại liền khiến lời giải ghi tên \`cruncher\` cũ đã bị xoá và verify đỏ Q1, đo), kiểm shop còn trải hai worker (\`rollout restart\` nếu Pod bị xếp lại trong lúc có taint), mục s51 của sổ tay, xoá cruncher. Đo: 71–91 giây, rồi verify 7/7.`,
+**Lần chạy thứ hai (đo):** theo đúng thứ tự trên (Q1 chờ tới khi Pod đứng đầu \`top\` thuộc s51-batch **và còn tồn tại**: lần đầu viết thiếu điều kiện thứ hai, dựng lại sự cố liền khiến đáp án ghi tên \`cruncher\` cũ đã bị xoá, đo), kiểm shop còn trải hai worker (\`rollout restart\` nếu Pod bị xếp lại trong lúc có taint), mục s51 của sổ tay, xoá cruncher. Đo: 71–91 giây.`,
     exam: {
       patterns: [
         "**Phân bổ 120 phút** (đề thật khoảng 15–20 câu, mỗi câu vài phần trăm điểm): đọc lướt cả đề 3 phút; lượt một làm mọi câu ≤ 5 phút (ghi tệp, top, logs, events, scale, label) — khoảng 35–40 phút; lượt hai các câu sự cố và câu nhiều bước, mỗi câu đặt trần 1,5 lần thời gian mục tiêu; còn ~10 phút cuối quay lại câu đã đánh dấu và kiểm lại đường dẫn tệp. Câu kẹt không bao giờ được ăn quá 15 phút trong lượt hai.",
@@ -1566,21 +1529,16 @@ k -n s51-batch delete pod -l app=cruncher
       "Dọn Pod ngốn CPU và Pod thử trước khi sang việc khác, nhất là trước buổi mock: `cruncher` chiếm 300m của một worker 2 CPU.",
     ],
     outcome: {
-      md: `Sáu câu xong trong giờ, cluster sạch cho mock. Trên Mac:
+      md: `Sáu câu xong trong giờ, cluster sạch cho mock. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s51
-\`\`\`
-
-Bảy dòng, chấm theo sự thật lúc sự cố mà \`begin\` ghi ở \`/root/.lab/st9-multi/\`, không theo chuỗi đoán được. **Q1:** đúng một dòng \`<namespace>/<Pod>\` bằng Pod ngốn CPU nhất lúc sự cố (chỉ tên Pod: đỏ, đo), \`/opt/answers/\` chủ ubuntu; vẫn xanh sau khi xoá cruncher. **Q2:** JSON NodeMetrics của \`cka-w1\` có usage, timestamp sau lúc \`begin\` (của cka-w2: đỏ \`metadata.name cka-w2\`, đo). **Q3:** đúng reason đã ghi (\`Warning\`: đỏ). **Q4:** đúng bốn dòng của container phụ (\`--all-containers\`: đỏ \`có dòng của container app\`, đo). **Q5:** \`curl\` từ cka-cp tới ClusterIP:port của report-svc trả 200 với 3 sản phẩm, \`default-deny\` còn nguyên spec (xoá mọi NetworkPolicy mà không sửa targetPort: đỏ cả hai lý do, đo). **Q6:** worker không còn taint ngoài \`node.kubernetes.io/*\`, indexer còn (xoá thay vì sửa: đỏ \`thiếu Deployment indexer\`, đo), container như lúc sự cố, \`nodeSelector\` \`disktype=ssd\`, Pod Ready trên node mang nhãn đó; cộng lõi khoẻ (ba node, control plane, shop trải hai worker) và dữ liệu như cuối s45 (dòng \`STATE\` của s43). **Sổ tay:** heading chứa \`s51\`. Ngay sau \`begin\`: **0/7** trong 74 giây (đo).`,
-      verifyOutput: "lab: kiểm s51\n  (chờ apiserver và Deployment của shop, nếu đang khởi động: tối đa ~16 phút)\n  ✓ Q1 /opt/answers/top-cpu.txt: <namespace>/<Pod> ngốn CPU nhất toàn cluster; /opt/answers chủ ubuntu\n  ✓ Q2 /opt/answers/node-metrics.json: NodeMetrics thô của cka-w1 (Metrics API), lấy sau khi begin\n  ✓ Q3 /opt/answers/events.txt: reason của Event cảnh báo mới nhất của indexer\n  ✓ Q4 /opt/answers/sidecar.log: đúng các dòng log của container phụ\n  ✓ Q5 report-svc → report → gateway.shop trả 200 (3 sản phẩm); default-deny của s51-batch còn nguyên\n  ✓ Q6 worker không còn taint lạ, indexer chạy trên node disktype=ssd; lõi khoẻ (ba node, control plane, shop), dữ liệu như s45\n  ✓ ~/notes/runbook.md có mục s51 (triệu chứng, nguyên nhân, lệnh) ≥ 3 dòng\n  → 7/7 đạt",
+Tự kiểm bảy nhóm, theo sự thật lúc sự cố (Pod ngốn CPU, thời điểm, reason của Event), không theo chuỗi đoán được. **Q1:** đúng một dòng \`<namespace>/<Pod>\` bằng Pod ngốn CPU nhất lúc sự cố (chỉ tên Pod là sai), \`/opt/answers/\` chủ ubuntu; vẫn đúng sau khi xoá cruncher. **Q2:** JSON NodeMetrics của \`cka-w1\` có usage, timestamp sau lúc sự cố (của cka-w2 là sai, đo). **Q3:** đúng reason đã ghi (\`Warning\` là sai). **Q4:** đúng bốn dòng của container phụ (\`--all-containers\` có thêm dòng của container \`app\` là sai, đo). **Q5:** \`curl\` từ cka-cp tới ClusterIP:port của report-svc trả 200 với 3 sản phẩm, \`default-deny\` còn nguyên spec (xoá mọi NetworkPolicy mà không sửa targetPort là sai cả hai lý do, đo). **Q6:** worker không còn taint ngoài \`node.kubernetes.io/*\`, indexer còn (xoá thay vì sửa là sai, đo), container như lúc sự cố, \`nodeSelector\` \`disktype=ssd\`, Pod Ready trên node mang nhãn đó; cộng lõi khoẻ (ba node, control plane, shop trải hai worker) và dữ liệu như cuối s45 (phép thử trạng thái của s43). **Sổ tay:** heading chứa \`s51\`.`,
       projectDelta: "Sổ tay sự cố đủ sáu mục s46–s51 (mốc project của chặng 9). Cluster ở mốc `st9-done`: lõi khoẻ, s51-batch đã sửa và không còn Pod ngốn CPU, /opt/answers/ sẵn cho mock.",
     },
     review: [
       { q: "Sửa `targetPort` của report-svc xong, curl đổi từ treo sang 502 `bad address`. Bạn đọc gì tiếp, và vì sao không quay lại sửa Service?", a: "Triệu chứng đổi nghĩa là tầng Service đã đúng (request đã tới Pod, CGI đã chạy) và lỗi nằm ở tầng kế: report không phân giải `gateway.shop`. `nslookup` trong Pod (`connection timed out`), `describe netpol` (egress chỉ cổng 8080): default-deny chặn DNS. Sửa bằng policy egress 53/UDP, TCP tới kube-dns, giữ default-deny." },
       { q: "Vì sao curl tới cổng sai (8081) **treo** chứ không `connection refused`?", a: "default-deny cộng policy report chỉ cho ingress cổng 8080: gói tới 8081 bị dataplane của Calico bỏ, không ai trả RST, nên client chờ tới hết giờ (đo: 60 giây, mã 000). `refused` là gói tới được Pod mà không ai nghe cổng đó. Treo ở tầng Service thường là NetworkPolicy hay route." },
       { q: "`FailedScheduling: 0/3 nodes are available: 1 node(s) didn't match Pod's node affinity/selector, 2 node(s) had untolerated taint(s)`. Đọc thế nào, và vì sao sửa nodeSelector rồi Pod vẫn Pending?", a: "Mỗi vế là một nhóm node bị loại vì một lý do, cộng lại bằng 3: cka-cp và cka-w2 có taint (control-plane, maintenance), cka-w1 không có nhãn đúng. Chỉ cka-w2 có `disktype=ssd`, mà nó lại có taint lạ; sửa selector xong thì cka-w2 khớp nhãn nhưng vẫn bị taint loại. Gỡ taint (hay thêm toleration nếu taint là cố ý — ở đây không)." },
-      { q: "Vì sao câu Q3 (Event lúc sự cố) phải làm trước Q6, và Q1 vẫn được chấm đúng sau khi bạn xoá cruncher?", a: "Sửa indexer thì ReplicaSet mới tạo Pod mới, Event Warning cũ thuộc Pod cũ và hết hạn sau ~1 giờ: bằng chứng đổi. Đề thường hỏi \"lúc này\" nên làm câu đọc trước câu sửa. Q1 hỏi Pod ngốn CPU lúc sự cố; lab ghi tên Pod đó lúc `begin`, nên dọn nó sau khi đã ghi đáp án là đúng (và nên làm trước mock)." },
+      { q: "Vì sao câu Q3 (Event lúc sự cố) phải làm trước Q6, và Q1 vẫn được chấm đúng sau khi bạn xoá cruncher?", a: "Sửa indexer thì ReplicaSet mới tạo Pod mới, Event Warning cũ thuộc Pod cũ và hết hạn sau ~1 giờ: bằng chứng đổi. Đề thường hỏi \"lúc này\" nên làm câu đọc trước câu sửa. Q1 hỏi Pod ngốn CPU lúc sự cố; tên Pod đó đã được ghi lúc sự cố, nên dọn nó sau khi đã ghi đáp án là đúng (và nên làm trước mock)." },
       { q: "So sánh đọc hai sự cố hai chỗ của buổi này với đọc một stack trace Spring nhiều tầng.", a: "Lớp ngoài chỉ nói kết quả (curl 000 rồi 502; `DispatcherServlet` 500), lớp trong nói nguyên nhân (EndpointSlice cổng 8081, `bad address`; `Caused by: UnknownHostException`). Sửa một nguyên nhân thì đọc lại lớp trong mới nhất, không giả định lỗi cũ còn; dừng khi kiểm từ ngoài vào (curl 200, Pod Running) thành công." },
     ],
   },

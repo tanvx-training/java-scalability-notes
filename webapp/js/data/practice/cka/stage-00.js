@@ -1,6 +1,5 @@
 // Chặng 0 — Môi trường và kỹ năng nền (ngoài domain đề thi: domain null).
 // Năm buổi đã phát hành; script lab ở labs/cka/sessions/s01…s05 (đã chạy thật trên VM Multipass).
-// outcome.verifyOutput chép từ output thật của `./labs/lab verify cka sNN` (IP và PID trên máy bạn sẽ khác).
 
 export const sessions = [
   // ───────────────────────────── s01 ─────────────────────────────
@@ -15,7 +14,7 @@ export const sessions = [
     status: "published",
     pieces: ["vms"],
     goals: [
-      "Bật được ba VM cka-cp, cka-w1, cka-w2 bằng `./labs/lab up cka` và vào từng máy bằng `multipass shell`.",
+      "Có ba VM Ubuntu tên cka-cp, cka-w1, cka-w2 và vào được từng máy (ví dụ bằng `multipass shell <tên>`).",
       "Từ cka-cp ssh sang hai worker bằng tên máy, không cần mật khẩu.",
       "Biết lúc nào cần `sudo -i` và đang đứng ở node nào trước khi gõ lệnh.",
     ],
@@ -68,27 +67,24 @@ Cuối cùng, tập để ý **ai sở hữu tệp bạn sửa**: \`/etc/hosts\`
       { label: "Ubuntu: OpenSSH server — khoá và authorized_keys", href: "https://documentation.ubuntu.com/server/how-to/security/openssh-server/" },
       { label: "cloud-init: manage_etc_hosts", href: "https://cloudinit.readthedocs.io/en/latest/reference/modules.html#update-etc-hosts" },
     ],
-    stateIn: `Máy Mac đã cài Multipass và Docker, bạn đứng ở **gốc repo** trong terminal. Có thể chưa có VM \`cka-*\` nào: \`./labs/lab up cka\` tạo ba VM Ubuntu 24.04 trống (lần đầu mất vài phút), các lần sau chỉ khởi động lại. Đây là buổi đầu nên \`./labs/lab begin cka s01\` chỉ kiểm ba VM đang chạy.`,
-    stateOut: "Ba VM Running, phân giải được tên nhau qua /etc/hosts; cka-cp ssh sang cka-w1, cka-w2 không hỏi mật khẩu.",
     tasks: [
-      { id: "t1", text: "Trên Mac: `./labs/lab up cka` rồi `./labs/lab status cka`; chép ba IP ra giấy nháp." },
-      { id: "t2", text: "Vào từng máy bằng `multipass shell cka-cp` (và `cka-w1`, `cka-w2`), đọc `hostname`, `ip -br addr`, dòng đầu của `/etc/hosts`; `exit` để ra." },
+      { id: "t2", text: "Vào từng máy (cka-cp là control plane, rồi `cka-w1`, `cka-w2`), đọc `hostname`, `ip -br addr`, dòng đầu của `/etc/hosts`; chép ba IP ra giấy nháp; `exit` để ra." },
       { id: "t3", text: "Trên **cả ba** VM: thêm ba dòng `<IP> <tên>` vào `/etc/hosts` **và** vào `/etc/cloud/templates/hosts.debian.tmpl` (bằng `sudo vim`); kiểm bằng `getent hosts cka-w1`." },
       { id: "t4", text: "Trên cka-cp: `ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519` (user `ubuntu`, không phải root)." },
       { id: "t5", text: "Từ Mac, chép khoá công khai của cka-cp vào cuối `~/.ssh/authorized_keys` của user `ubuntu` trên `cka-w1` và `cka-w2` (xem gợi ý 2)." },
       { id: "t6", text: "Trên cka-cp: `ssh cka-w1`, trả lời `yes` câu hỏi khoá host, `hostname`, `exit`; làm lại với `cka-w2`. Rồi thử `ssh -o BatchMode=yes cka-w1 hostname` phải chạy không hỏi gì." },
-      { id: "t7", text: "Trên Mac: `./labs/lab verify cka s01` phải đạt 11/11." },
+      { id: "t7", text: "Tự kiểm: trên cka-cp chạy `getent hosts cka-cp cka-w1 cka-w2` (đủ ba dòng, đúng IP); `ssh -o BatchMode=yes cka-w1 hostname` và `ssh -o BatchMode=yes cka-w2 hostname` (in tên máy, không hỏi mật khẩu hay `yes`); `grep cka- /etc/cloud/templates/hosts.debian.tmpl` trên cả ba VM (đủ ba dòng, để reboot không mất tên)." },
     ],
     hints: [
-      "Dòng hosts dạng `192.168.x.y cka-w1`. Không xoá dòng `127.0.1.1 <tên máy>` sẵn có; chỉ thêm ba dòng mới ở cuối. Lấy IP thật từ `./labs/lab status cka`, IP trên máy bạn khác ví dụ.",
+      "Dòng hosts dạng `192.168.x.y cka-w1`. Không xoá dòng `127.0.1.1 <tên máy>` sẵn có; chỉ thêm ba dòng mới ở cuối. Lấy IP thật từ `ip -br addr` trên từng máy (hoặc `multipass list` trên Mac), IP trên máy bạn khác ví dụ.",
       "Không có mật khẩu nên không dùng được `ssh-copy-id`. Nối hai lệnh exec qua pipe trên Mac: `multipass exec cka-cp -- cat /home/ubuntu/.ssh/id_ed25519.pub | multipass exec cka-w1 -- bash -c 'cat >> ~/.ssh/authorized_keys'`. Dùng `>>` (nối thêm), không phải `>` (ghi đè sẽ xoá khoá của Multipass và bạn mất `multipass shell`).",
       "`ssh -o BatchMode=yes` cấm mọi câu hỏi tương tác: nếu chưa từng trả lời `yes` cho khoá host thì nó báo `Host key verification failed`. Ssh tay một lần, hoặc `ssh-keyscan cka-w1 >> ~/.ssh/known_hosts`.",
       "`Permission denied (publickey)`: xem lý do trên worker bằng `sudo journalctl -u ssh -n 20` — `bad ownership or modes` nghĩa là thư mục home, `~/.ssh` hay `authorized_keys` cho người khác ghi hoặc sai chủ (đưa về `700`/`600`, chủ `ubuntu`). Không có dòng đó thì thường là khoá chưa được chép vào đúng `authorized_keys` của user `ubuntu`. Cẩn thận: `multipass shell`/`exec` cũng đăng nhập bằng khoá trong chính tệp này — làm hỏng quyền là mất luôn đường vào VM.",
     ],
-    solution: `**1. Khai tên ba máy** — làm giống hệt trên cả ba VM. Ví dụ với IP lấy từ \`./labs/lab status cka\`:
+    solution: `**1. Khai tên ba máy** — làm giống hệt trên cả ba VM. Ví dụ với IP lấy từ \`ip -br addr\` trên từng máy:
 
 \`\`\`bash
-multipass shell cka-cp
+# vào từng VM (control plane cka-cp, rồi cka-w1, cka-w2)
 sudo vim /etc/hosts                          # G để xuống cuối, o để mở dòng mới, gõ:
 # 192.168.252.11 cka-cp
 # 192.168.252.12 cka-w1
@@ -103,7 +99,7 @@ Vì sao cả mẫu: cloud-init dựng lại \`/etc/hosts\` từ \`hosts.debian.t
 **2. Cặp khoá trên cka-cp** (là user \`ubuntu\`, vì bạn sẽ ssh bằng user này):
 
 \`\`\`bash
-multipass shell cka-cp
+# trên control plane cka-cp
 ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519
 exit
 \`\`\`
@@ -119,11 +115,9 @@ for w in cka-w1 cka-w2; do
 done
 \`\`\`
 
-**4. Lần ssh đầu tiên** trên cka-cp: \`ssh cka-w1\` → \`yes\` → \`hostname\` in \`cka-w1\` → \`exit\`. Lần đầu ssh ghi khoá host của worker vào \`~/.ssh/known_hosts\`; từ đó \`ssh -o BatchMode=yes cka-w1 hostname\` chạy không hỏi gì — đó là điều \`verify\` kiểm.
+**4. Lần ssh đầu tiên** trên cka-cp: \`ssh cka-w1\` → \`yes\` → \`hostname\` in \`cka-w1\` → \`exit\`. Lần đầu ssh ghi khoá host của worker vào \`~/.ssh/known_hosts\`; từ đó \`ssh -o BatchMode=yes cka-w1 hostname\` chạy không hỏi gì — đó là điều bạn tự kiểm ở nhiệm vụ cuối.
 
-**5. Kiểm:** \`./labs/lab verify cka s01\` trên Mac.
-
-Lời giải chuẩn tự động nằm ở \`labs/cka/sessions/s01/apply.sh\` (làm đúng các bước trên, chạy lại nhiều lần được).`,
+**5. Kiểm:** làm nhiệm vụ Tự kiểm (\`getent hosts\`, \`ssh -o BatchMode=yes\`).`,
     exam: {
       patterns: [
         "Mỗi câu mở đầu bằng `ssh <node>`; làm xong phải `exit` về máy gốc trước câu sau — quên `exit` là làm câu sau trên sai node.",
@@ -146,14 +140,7 @@ Lời giải chuẩn tự động nằm ở \`labs/cka/sessions/s01/apply.sh\` (
       "Khi một tệp có dòng chú thích kiểu \"tệp này được sinh tự động\", tìm nguồn sinh ra nó trước khi sửa.",
     ],
     outcome: {
-      md: `Ba VM đang chạy, mỗi máy biết tên hai máy kia, và từ \`cka-cp\` bạn ssh sang hai worker không cần mật khẩu — đúng tư thế phòng thi. Trên Mac chạy:
-
-\`\`\`bash
-./labs/lab verify cka s01
-\`\`\`
-
-Kết quả phải là 11/11 (IP trên máy bạn khác ví dụ dưới).`,
-      verifyOutput: "lab: kiểm s01\n  ✓ cka-cp đang Running\n  ✓ cka-w1 đang Running\n  ✓ cka-w2 đang Running\n  ✓ cka-cp: getent hosts cka-w1 → 192.168.252.24\n  ✓ cka-cp: getent hosts cka-w2 → 192.168.252.25\n  ✓ cka-w1: getent hosts cka-cp → 192.168.252.23\n  ✓ cka-w1: getent hosts cka-w2 → 192.168.252.25\n  ✓ cka-w2: getent hosts cka-cp → 192.168.252.23\n  ✓ cka-w2: getent hosts cka-w1 → 192.168.252.24\n  ✓ cka-cp: ssh -o BatchMode=yes cka-w1 hostname\n  ✓ cka-cp: ssh -o BatchMode=yes cka-w2 hostname\n  → 11/11 đạt",
+      md: `Ba VM đang chạy, mỗi máy biết tên hai máy kia, và từ \`cka-cp\` bạn ssh sang hai worker không cần mật khẩu — đúng tư thế phòng thi. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).`,
       projectDelta: "Có **ba VM** `cka-cp`, `cka-w1`, `cka-w2` — ba node tương lai của cluster kubeadm chạy hệ thống shop.",
     },
     review: [
@@ -236,25 +223,69 @@ Ba biến \`k\`, \`$do\`, \`$now\` là "macro" phòng thi: \`k run x --image=y $
       { label: "tmux Getting Started", href: "https://github.com/tmux/tmux/wiki/Getting-Started" },
       { label: "Linux Foundation: môi trường thi CKA (alias k có sẵn)", href: "https://docs.linuxfoundation.org/tc-docs/certification/tips-cka-and-ckad" },
     ],
-    stateIn: `Đầu ra s01: ba VM Running, phân giải được tên nhau, \`cka-cp\` ssh sang hai worker không mật khẩu. Trên Mac chạy \`./labs/lab begin cka s02\`: lệnh kiểm đầu vào bằng verify của s01 rồi đặt tệp bài tập \`~/drills/s02/broken.yaml\` trên cka-cp (đã có thì giữ nguyên; muốn làm lại thì xoá tệp rồi chạy \`begin\` lần nữa).`,
-    stateOut: "Trên cka-cp có .vimrc, .tmux.conf, .bashrc chuẩn phòng thi; ~/drills/s02/broken.yaml đã được sửa thành YAML hợp lệ.",
     tasks: [
       { id: "t1", text: "Trên cka-cp (user `ubuntu`): viết `~/.vimrc` có `set expandtab tabstop=2 shiftwidth=2` (thêm `autoindent`, `number` nếu thích). Bấm giờ: dưới 30 giây." },
       { id: "t2", text: "Thêm vào cuối `~/.bashrc`: `alias k=kubectl`, `export do=\"--dry-run=client -o yaml\"`, `export now=\"--force --grace-period=0\"`; `source ~/.bashrc`; `echo $do` phải in đúng chuỗi." },
       { id: "t3", text: "Viết `~/.tmux.conf` (`set -g mouse on`, `set -g history-limit 10000`), mở `tmux new -s exam`, chia dọc bằng `Ctrl-b %`, chuyển pane bằng `Ctrl-b o`, phóng to bằng `Ctrl-b z`." },
-      { id: "t4", text: "Pane phải chạy `python3 -c 'import sys,yaml; yaml.safe_load(open(sys.argv[1]))' ~/drills/s02/broken.yaml` để đọc dòng lỗi; pane trái mở tệp bằng `vim`." },
+      { id: "t4", text: "Tạo `~/drills/s02/broken.yaml` theo mục 0 của Cách xử lý (manifest Deployment `catalog` cố ý hỏng). Pane phải chạy `python3 -c 'import sys,yaml; yaml.safe_load(open(sys.argv[1]))' ~/drills/s02/broken.yaml` để đọc dòng lỗi; pane trái mở tệp bằng `vim`." },
       { id: "t5", text: "Làm bộ năm bài vim tính giờ (bảng trong Cách xử lý): thay `catlog`, sửa dòng có tab, thụt khối `resources`, xoá khối `status`, dán khối `readinessProbe`. Sau mỗi bài chạy lại lệnh python ở pane phải." },
       { id: "t6", text: "Bài 5 là khối `readinessProbe` năm dòng (in sẵn trong Cách xử lý, đã thụt 10 dấu cách): chép từ trang này, dán ngay dưới dòng `image: shop/catalog:1.0` mà thụt lề không vỡ. Lưu bằng `:wq` và chạy lại lệnh python ở pane phải: không in gì là parse được." },
-      { id: "t7", text: "Trên Mac: `./labs/lab verify cka s02` phải đạt 8/8." },
+      { id: "t7", text: "Tự kiểm: chạy lại lệnh python ở pane phải (không in gì là parse được); `grep -c catlog ~/drills/s02/broken.yaml` ra `0`; `grep -nP '\\t' ~/drills/s02/broken.yaml` không ra dòng nào; `grep -n '^status' ~/drills/s02/broken.yaml` không ra dòng nào; `echo $do` in `--dry-run=client -o yaml`." },
     ],
     hints: [
       "Lỗi đầu tiên python báo `found character '\\t'… line 9`: gõ `:9`, rồi `:set list` để thấy `^I`. Với `expandtab` đã bật, `:retab` đổi mọi tab trong tệp thành dấu cách.",
       "Sau khi hết tab, python báo `expected <block end>, but found '?'` ở dòng `resources:`. Khối `resources` đang lùi 2 cột so với `ports`, `env`. Đứng ở dòng `resources:`, `V`, `5j` chọn tới `memory: 768Mi`, rồi `>` một lần.",
       "Khối `status:` cuối tệp là thứ `kubectl get -o yaml` sinh ra, không thuộc manifest bạn viết: `/^status` Enter rồi `dG`.",
-      "Tệp parse được vẫn có thể sai nghĩa: `verify` so cả nội dung với bản chuẩn. Ba chỗ `catlog` đều phải thành `catalog` — `:%s/catlog/catalog/g` sửa một lần cả ba.",
+      "Tệp parse được vẫn có thể sai nghĩa: Phải sửa cả nội dung, không chỉ cú pháp. Ba chỗ `catlog` đều phải thành `catalog` — `:%s/catlog/catalog/g` sửa một lần cả ba.",
       "Dán bị bậc thang (mỗi dòng thụt thêm): `u` để hoàn tác, `:set paste`, dán lại, `:set nopaste`.",
     ],
-    solution: `**Dotfile** (gõ tay, không chép — đầu giờ thi bạn cũng phải gõ tay):
+    solution: `**0. Tệp bài tập** — tạo \`~/drills/s02/broken.yaml\` (manifest Deployment \`catalog\` cố ý hỏng; bài tập sửa tệp này). Chép nguyên khối dưới đây, rồi đổi dòng \`replicas\` thành thụt bằng **một ký tự TAB** (đây là lỗi thứ hai của bài):
+
+\`\`\`bash
+mkdir -p ~/drills/s02 && cat > ~/drills/s02/broken.yaml <<'EOF'
+# Manifest của catalog đang hỏng ở bốn chỗ. Sửa bằng vim, đừng gõ lại từ đầu.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  labels:
+    app: catlog
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: catlog
+  template:
+    metadata:
+      labels:
+        app: catlog
+        tier: backend
+    spec:
+      containers:
+        - name: catalog
+          image: shop/catalog:1.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: JAVA_OPTS
+              value: "-XX:+ExitOnOutOfMemoryError"
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi
+          limits:
+            memory: 768Mi
+status:
+  availableReplicas: 2
+  readyReplicas: 2
+  replicas: 2
+  updatedReplicas: 2
+EOF
+sed -i 's/^  replicas: 2/\\treplicas: 2/' ~/drills/s02/broken.yaml   # dòng replicas giờ bắt đầu bằng TAB
+grep -nP '\\t' ~/drills/s02/broken.yaml                         # thấy đúng một dòng
+\`\`\`
+
+**Dotfile** (gõ tay, không chép — đầu giờ thi bạn cũng phải gõ tay):
 
 \`\`\`bash
 cat > ~/.vimrc <<'EOF'
@@ -302,7 +333,7 @@ Lưu \`:wq\`, rồi ở pane kia: \`python3 -c 'import sys,yaml; yaml.safe_load(
 
 Vì sao thứ tự này: sửa tab trước (lỗi parse chặn mọi thứ), rồi thụt khối (lỗi parse thứ hai), sau đó mới tới các lỗi "parse được nhưng sai nghĩa" (nhãn \`catlog\` làm selector không khớp Pod; khối \`status\` không thuộc manifest). Trong phòng thi, \`kubectl apply\` cũng báo theo đúng thứ tự đó: lỗi cú pháp trước, lỗi nghĩa sau.
 
-Làm lại bộ năm bài từ đầu: \`rm ~/drills/s02/broken.yaml\` rồi \`./labs/lab begin cka s02\`. Tập tới khi tổng dưới 1 phút.
+Làm lại bộ năm bài từ đầu: \`rm ~/drills/s02/broken.yaml\` rồi tạo lại tệp bằng mục 0. Tập tới khi tổng dưới 1 phút.
 
 **tmux hai pane:** \`tmux new -s exam\` → \`Ctrl-b %\` → pane trái \`vim …\`, pane phải chạy lệnh kiểm; \`Ctrl-b o\` qua lại, \`Ctrl-b z\` phóng to khi cần nhìn cả tệp. Từ chặng 2 pane phải sẽ là \`k apply -f\` và \`k get -w\`.`,
     exam: {
@@ -320,7 +351,7 @@ Làm lại bộ năm bài từ đầu: \`rm ~/drills/s02/broken.yaml\` rồi \`.
           solution: "```bash\necho 'set expandtab tabstop=2 shiftwidth=2' >> ~/.vimrc\necho 'export do=\"--dry-run=client -o yaml\"' >> ~/.bashrc\necho 'export now=\"--force --grace-period=0\"' >> ~/.bashrc\nsource ~/.bashrc\necho $do\n```\n`alias k=kubectl` đã có sẵn trong môi trường thi; ở lab bạn đã thêm nó vào `~/.bashrc`.",
         },
         {
-          text: "Tệp `~/drills/s02/broken.yaml` (làm lại từ đầu): sửa cho tới khi `./labs/lab verify cka s02` đạt. Giới hạn 3 phút.",
+          text: "Tệp `~/drills/s02/broken.yaml` (làm lại từ đầu): sửa cho tới khi parse được và hết `catlog`, hết tab, hết khối `status`. Giới hạn 3 phút.",
           timeLimitMin: 3,
           solution: "`:%s/catlog/catalog/g` → `:retab` → `/^ *resources` + `V5j>` → `/^status` + `dG` → `/image:` + `:set paste` + `o` + dán khối probe + `Esc` + `:set nopaste` → `:wq`.",
         },
@@ -333,12 +364,7 @@ Làm lại bộ năm bài từ đầu: \`rm ~/drills/s02/broken.yaml\` rồi \`.
       "`export do=…` không có dấu cách quanh `=`. Viết `export do = \"…\"` thì bash báo lỗi `not a valid identifier` cho dấu `=` và `$do` thành rỗng — lệnh `k run … $do` sau đó tạo thật tài nguyên thay vì in YAML.",
     ],
     outcome: {
-      md: `Trên cka-cp có ba dotfile phòng thi và tệp \`~/drills/s02/broken.yaml\` đã thành manifest Deployment hợp lệ, **khớp nội dung** với bản chuẩn \`labs/cka/sessions/s02/files/expected.yaml\` (so sau khi chuẩn hoá, nên khác chú thích hay kiểu nháy không sao). Trên Mac:
-
-\`\`\`bash
-./labs/lab verify cka s02
-\`\`\``,
-      verifyOutput: "lab: kiểm s02\n  ✓ ~/.vimrc có expandtab\n  ✓ ~/.vimrc có tabstop=2\n  ✓ ~/.vimrc có shiftwidth=2\n  ✓ ~/.bashrc có alias k=kubectl\n  ✓ ~/.bashrc có export do=\n  ✓ ~/.bashrc có export now=\n  ✓ broken.yaml parse được bằng python3 yaml\n  ✓ broken.yaml khớp bản chuẩn sau khi chuẩn hoá\n  → 8/8 đạt",
+      md: `Trên cka-cp có ba dotfile phòng thi và tệp \`~/drills/s02/broken.yaml\` đã thành manifest Deployment hợp lệ, **khớp nội dung** với manifest Deployment \`catalog\` đúng (nhãn \`catalog\` ở cả ba chỗ, khối \`resources\` thụt đúng, có \`readinessProbe\`, không còn \`status\`). Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).`,
       projectDelta: "Chưa đổi gì trong hệ thống shop; bạn có bộ công cụ gõ dùng suốt chương trình, và bản manifest Deployment đầu tiên của `catalog` (sẽ apply thật ở chặng 2).",
     },
     review: [
@@ -424,8 +450,6 @@ Hai thói quen cần hình thành: **sửa tệp → \`daemon-reload\` → resta
       { label: "systemd.service — tài liệu tham chiếu", href: "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html" },
       { label: "journalctl — tài liệu tham chiếu", href: "https://www.freedesktop.org/software/systemd/man/latest/journalctl.html" },
     ],
-    stateIn: `Đầu ra s02: trên cka-cp có dotfile phòng thi (vimrc YAML, alias \`k\`, \`$do\`, \`$now\`) và tệp bài tập YAML đã sửa; ba VM vẫn ssh qua lại được. Buổi này không cần tệp bài tập: \`./labs/lab begin cka s03\` chỉ kiểm đầu vào bằng verify của s02. Làm mọi việc trên cka-cp, phần lớn bằng \`sudo -i\`.`,
-    stateOut: "Trên cka-cp có user shop, /opt/shop thuộc shop:shop mode 750, unit shop-heartbeat enabled + active và jq được hold.",
     tasks: [
       { id: "t1", text: "`sudo -i` trên cka-cp. Tạo user dịch vụ: `useradd -m -s /bin/bash shop`; `id shop`." },
       { id: "t2", text: "Tạo `/opt/shop` thuộc `shop:shop`, mode `750`; kiểm bằng `stat -c '%U:%G %a' /opt/shop`; thử `sudo -u ubuntu ls /opt/shop` phải bị từ chối." },
@@ -433,7 +457,7 @@ Hai thói quen cần hình thành: **sửa tệp → \`daemon-reload\` → resta
       { id: "t4", text: "Viết `/etc/systemd/system/shop-heartbeat.service` chạy script đó bằng `User=shop`, `Restart=on-failure`, `WantedBy=multi-user.target`; `systemctl daemon-reload` rồi `systemctl enable --now shop-heartbeat`." },
       { id: "t5", text: "Đọc `systemctl status shop-heartbeat` và `journalctl -u shop-heartbeat -f` (Ctrl-c để thoát) — phải thấy một dòng mỗi 10 giây." },
       { id: "t6", text: "Tìm PID bằng `pgrep -a heartbeat`, `kill -KILL <pid>`, đợi 5 giây, `systemctl status` — dịch vụ tự lên lại với PID mới. Đọc journal xem systemd ghi gì." },
-      { id: "t7", text: "`apt-get install -y jq`, `apt-mark hold jq`, `apt-mark showhold`. Rồi trên Mac: `./labs/lab verify cka s03` phải đạt 6/6." },
+      { id: "t7", text: "Tự kiểm: cài và giữ gói (`apt-get install -y jq`, `apt-mark hold jq`), rồi kiểm — `id shop` có user; `stat -c '%U:%G %a' /opt/shop` ra `shop:shop 750`; `systemctl is-active shop-heartbeat` và `systemctl is-enabled shop-heartbeat` ra `active` và `enabled`; `journalctl -u shop-heartbeat --since '1 min ago' --no-pager` có dòng mới mỗi 10 giây; `apt-mark showhold` có `jq`." },
     ],
     hints: [
       "Script phải có dòng đầu `#!/bin/bash` và quyền thực thi; `ExecStart=` cần **đường dẫn tuyệt đối**. Lỗi `status=203/EXEC` trong `systemctl status` nghĩa là systemd không chạy được tệp đó (sai đường dẫn, thiếu shebang hoặc thiếu quyền `x`).",
@@ -511,7 +535,7 @@ apt-mark hold jq
 apt-mark showhold             # jq
 \`\`\`
 
-\`verify\` kiểm journal bằng \`_SYSTEMD_UNIT=shop-heartbeat.service\` — tức là chỉ đếm dòng **do chính tiến trình của bạn in ra**, không đếm các dòng "Started…" của systemd. Lời giải tự động: \`labs/cka/sessions/s03/apply.sh\`.`,
+Khi đếm dòng journal, lọc bằng \`journalctl _SYSTEMD_UNIT=shop-heartbeat.service\` — tức là chỉ đếm dòng **do chính tiến trình của bạn in ra**, không đếm các dòng "Started…" của systemd.`,
     exam: {
       patterns: [
         "Node `NotReady`: `ssh <node>`, `sudo -i`, `systemctl status kubelet`, `journalctl -u kubelet -n 50` — đọc câu lỗi rồi sửa tệp cấu hình hay drop-in, `daemon-reload`, `restart`.",
@@ -541,12 +565,7 @@ apt-mark showhold             # jq
       "`pgrep heartbeat` so tên tiến trình; `pgrep -f heartbeat.sh` so cả dòng lệnh nên khớp luôn cả shell đang gõ lệnh có chữ đó — `kill $(pgrep -f …)` có thể giết chính bạn.",
     ],
     outcome: {
-      md: `Trên cka-cp: user \`shop\`, thư mục \`/opt/shop\` chỉ chủ và nhóm \`shop\` vào được, dịch vụ \`shop-heartbeat\` chạy bằng user đó, tự khởi động cùng máy, ghi log vào journal mỗi 10 giây, và \`jq\` bị giữ phiên bản. Trên Mac:
-
-\`\`\`bash
-./labs/lab verify cka s03
-\`\`\``,
-      verifyOutput: "lab: kiểm s03\n  ✓ id shop\n  ✓ /opt/shop thuộc shop:shop, mode 750\n  ✓ shop-heartbeat enabled\n  ✓ shop-heartbeat active\n  ✓ journal của shop-heartbeat có ít nhất 2 dòng\n  ✓ apt-mark showhold có jq\n  → 6/6 đạt",
+      md: `Trên cka-cp: user \`shop\`, thư mục \`/opt/shop\` chỉ chủ và nhóm \`shop\` vào được, dịch vụ \`shop-heartbeat\` chạy bằng user đó, tự khởi động cùng máy, ghi log vào journal mỗi 10 giây, và \`jq\` bị giữ phiên bản. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).`,
       projectDelta: "Chưa có service shop thật; `shop-heartbeat` là bản tập của cách kubelet và containerd được vận hành trên mọi node, và `apt-mark hold` là động tác bạn sẽ dùng với kubeadm/kubelet/kubectl từ chặng 1.",
     },
     review: [
@@ -625,8 +644,6 @@ apt-mark showhold             # jq
       { label: "kubernetes.io: Cluster Networking (mô hình mạng Pod)", href: "https://kubernetes.io/docs/concepts/cluster-administration/networking/" },
       { label: "man ip-netns", href: "https://man7.org/linux/man-pages/man8/ip-netns.8.html" },
     ],
-    stateIn: `Đầu ra s03 trên cka-cp: user \`shop\`, dịch vụ \`shop-heartbeat\` đang chạy, \`jq\` được hold; mạng của ba VM ở nguyên trạng thái mặc định của Multipass (chưa netns, chưa rule iptables nào do bạn thêm). \`./labs/lab begin cka s04\` kiểm đầu vào bằng verify của s03. Làm trên cka-cp; netns và iptables cần \`sudo\`.`,
-    stateOut: "Trên cka-cp có namespace shop-a, shop-b nối veth ping được nhau, chain SHOP-DEMO có một rule, và ~/drills/s04/answers.env ghi đúng gateway, DNS, tiến trình nghe cổng 22.",
     tasks: [
       { id: "t1", text: "Đọc mạng của cka-cp và ghi vào `~/drills/s04/answers.env` (user `ubuntu`) ba dòng: `DEFAULT_GW=<gateway mặc định>`, `DNS_SERVER=<máy chủ DNS cấu hình cho card mạng, địa chỉ IPv4, không phải 127.0.0.53>`, `SSH_PORT_PID_NAME=<pid>/sshd` (tiến trình sshd đang nghe cổng 22)." },
       { id: "t2", text: "Thử kết nối: `nc -zv -w2 127.0.0.1 22` (succeeded), `nc -zv -w2 127.0.0.1 9999` (refused), `curl -sI https://pkgs.k8s.io | head -1` (ra Internet được)." },
@@ -634,14 +651,14 @@ apt-mark showhold             # jq
       { id: "t4", text: "Gán `10.200.0.1/24` cho `veth-a`, `10.200.0.2/24` cho `veth-b`, bật cả hai card (và `lo`) rồi ping hai chiều. So `ip route` trong namespace với bảng route của node." },
       { id: "t5", text: "Mở cổng thử: ở pane tmux thứ hai chạy `nc -lk 9999`; ở pane đầu `nc -zv -w2 127.0.0.1 9999` phải succeeded." },
       { id: "t6", text: "Tạo chain `SHOP-DEMO`, thêm hai rule: `-p tcp --dport 9999 -j DROP` và `-p tcp --dport 9998 -j DROP`; móc chain vào `INPUT`; đọc bằng `iptables -L SHOP-DEMO -n -v --line-numbers`; `nc -zv -w2 127.0.0.1 9999` giờ phải **timeout**. Rồi xoá rule số 2 theo số dòng." },
-      { id: "t7", text: "Dừng `nc -lk` (Ctrl-c). Trên Mac: `./labs/lab verify cka s04` phải đạt 9/9." },
+      { id: "t7", text: "Tự kiểm: làm nốt bước cuối — Dừng `nc -lk` (Ctrl-c). Rồi kiểm: `cat ~/drills/s04/answers.env` khớp `ip route | grep default` (gateway), `resolvectl status` (DNS của card) và `ss -tlnp | grep ':22 '` (PID/sshd); `ip netns exec shop-a ping -c1 10.200.0.2` thông; `iptables -S SHOP-DEMO | grep -c -- '-A'` ra `1`." },
     ],
     hints: [
       "Gateway: `ip route show default` — từ thứ ba. DNS của card: `resolvectl dns enp0s1` (hoặc khối `Link … DNS Servers:` trong `resolvectl status`) — lấy địa chỉ IPv4. `Current DNS Server` có thể là địa chỉ IPv6 `fe80::…`: stub đã chuyển sang server đó (xem Cách xử lý).",
       "Cổng 22 có hai tiến trình trong `sudo ss -tlnp`: `systemd` (pid 1, giữ socket của `ssh.socket`) và `sshd`. Đáp án là của `sshd`, dạng `pid/tên` như cột của `netstat -p`, ví dụ `1013/sshd` (PID khác trên máy bạn).",
       "Lệnh trong namespace: `ip netns exec shop-a <lệnh>` hoặc viết tắt `ip -n shop-a <lệnh ip>`. Card mới tạo luôn ở trạng thái DOWN: `ip -n shop-a link set veth-a up`.",
       "Ping không qua: kiểm từng đầu `ip -n shop-a -br addr` (có IP? UP?) và đầu kia. Hai IP phải cùng mạng `/24` thì kernel mới tự có route `10.200.0.0/24 dev veth-a`.",
-      "Xoá theo số dòng: `iptables -L SHOP-DEMO -n --line-numbers` rồi `iptables -D SHOP-DEMO 2`. `verify` đếm số rule trong `iptables -S SHOP-DEMO`: phải đúng một.",
+      "Xoá theo số dòng: `iptables -L SHOP-DEMO -n --line-numbers` rồi `iptables -D SHOP-DEMO 2`. Kiểm bằng `iptables -S SHOP-DEMO`: chain phải còn đúng một rule.",
     ],
     solution: `**1. Đọc mạng của node** (user \`ubuntu\`):
 
@@ -698,9 +715,9 @@ iptables -D SHOP-DEMO 2                          # xoá rule thứ 2 (cổng 999
 iptables -S SHOP-DEMO                            # -N SHOP-DEMO / -A SHOP-DEMO -p tcp … --dport 9999 -j DROP
 \`\`\`
 
-Đổi \`DROP\` thành \`REJECT\` (thử với \`iptables -R SHOP-DEMO 1 -p tcp --dport 9999 -j REJECT\`) thì \`nc\` báo \`refused\` ngay: refused/timeout cho bạn biết đầu kia *từ chối* hay gói *biến mất*. Nhớ đổi lại \`DROP\` nếu muốn giữ đúng bài (verify chỉ đếm số rule).
+Đổi \`DROP\` thành \`REJECT\` (thử với \`iptables -R SHOP-DEMO 1 -p tcp --dport 9999 -j REJECT\`) thì \`nc\` báo \`refused\` ngay: refused/timeout cho bạn biết đầu kia *từ chối* hay gói *biến mất*. Nhớ đổi lại \`DROP\` nếu muốn giữ đúng bài (phần tự kiểm chỉ đếm số rule).
 
-Mọi thứ ở mục 2 và 3 **mất khi reboot** — đúng như Pod mất netns khi bị xoá. Lời giải tự động: \`labs/cka/sessions/s04/apply.sh\` (đáp án do script tự đọc trên máy).`,
+Mọi thứ ở mục 2 và 3 **mất khi reboot** — đúng như Pod mất netns khi bị xoá.`,
     exam: {
       patterns: [
         "Câu Service/NetworkPolicy \"không gọi được\": vào Pod hay node, kiểm `nslookup`/`getent`, rồi `nc -zv`/`curl` tới ClusterIP và Pod IP — đọc refused hay timeout để biết hỏng ở tầng nào.",
@@ -729,14 +746,9 @@ Mọi thứ ở mục 2 và 3 **mất khi reboot** — đúng như Pod mất net
       "Thử iptables luôn trong chain riêng, giới hạn theo cổng; đừng bao giờ `iptables -P INPUT DROP` trên máy đang ssh vào.",
     ],
     outcome: {
-      md: `Trên cka-cp: hai namespace \`shop-a\`/\`shop-b\` nối bằng veth, ping được nhau; chain \`SHOP-DEMO\` còn đúng một rule; \`~/drills/s04/answers.env\` khớp gateway, DNS và tiến trình nghe cổng 22 mà script tự đọc trên máy. Trên Mac:
+      md: `Trên cka-cp: hai namespace \`shop-a\`/\`shop-b\` nối bằng veth, ping được nhau; chain \`SHOP-DEMO\` còn đúng một rule; \`~/drills/s04/answers.env\` khớp gateway, DNS và tiến trình nghe cổng 22 mà script tự đọc trên máy. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s04
-\`\`\`
-
-Lưu ý: namespace và rule iptables không bền — sau khi tắt/bật VM, \`verify s04\` sẽ hỏng ở các dòng đó; buổi s05 chỉ kiểm phần bền (\`answers.env\`).`,
-      verifyOutput: "lab: kiểm s04\n  ✓ ip netns có shop-a\n  ✓ ip netns có shop-b\n  ✓ shop-a ping được 10.200.0.2\n  ✓ shop-b ping được 10.200.0.1\n  ✓ chain SHOP-DEMO tồn tại\n  ✓ SHOP-DEMO có đúng một rule\n  ✓ answers.env: DEFAULT_GW=192.168.252.1\n  ✓ answers.env: DNS_SERVER=192.168.252.1\n  ✓ answers.env: SSH_PORT_PID_NAME=1013/sshd\n  → 9/9 đạt",
+Lưu ý: namespace và rule iptables không bền — sau khi tắt/bật VM, chúng mất và các phép thử ping/iptables của buổi này sẽ hỏng; buổi s05 chỉ dựa vào phần bền (\`answers.env\`).`,
       projectDelta: "Chưa đổi gì trong shop; bạn đã dựng bằng tay mô hình thu nhỏ của mạng Pod (netns + veth) và của Service (chain iptables được nhảy tới) — hai thứ sẽ đọc lại trên cluster ở chặng 5.",
     },
     review: [
@@ -810,7 +822,7 @@ containerd chia dữ liệu theo **namespace của containerd** (không liên qu
 
 **Vì sao crictl quan trọng hơn ctr.** Từ chặng 1, mọi container trên node do kubelet tạo qua CRI; \`crictl ps\` là "\`docker ps\` của node". Hôm nay bạn sẽ thấy \`crictl ps\` **không** hiện container \`catalog\` chạy bằng \`ctr\` — vì nó không phải Pod do CRI tạo. Phân biệt được hai lớp này giúp bạn khỏi bối rối khi apiserver chết và \`kubectl\` không trả lời: bạn vẫn \`crictl ps -a\` và \`crictl logs\` được.
 
-**Không registry.** Image build trên Mac, \`docker save\` thành tar, chuyển vào VM, \`ctr -n k8s.io images import\`. \`./labs/lab images cka\` làm đúng chuỗi đó cho cả sáu image. Kubelet sau này dùng thẳng image có sẵn trong \`k8s.io\` (với \`imagePullPolicy: IfNotPresent\`).`,
+**Không registry.** Image build trên Mac, \`docker save\` thành tar, chuyển vào VM, \`ctr -n k8s.io images import\`. Sáu image shop (\`shop/gateway\`, \`shop/catalog\`, \`shop/order\`, mỗi cái bản 1.0 và 2.0) được nạp theo đúng chuỗi đó. Kubelet sau này dùng thẳng image có sẵn trong \`k8s.io\` (với \`imagePullPolicy: IfNotPresent\`).`,
     refs: [
       { label: "Kiến thức nền tảng — Phần 3: Container & Docker", href: "#/docs/prerequisites" },
       { label: "Java 07 — container-aware JVM, MaxRAMPercentage, CFS throttling", href: "#/docs/java-07" },
@@ -820,16 +832,14 @@ containerd chia dữ liệu theo **namespace của containerd** (không liên qu
       { label: "kubernetes.io: Debugging Kubernetes nodes with crictl", href: "https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/" },
       { label: "kubernetes.io: Container Runtimes — containerd", href: "https://kubernetes.io/docs/setup/production-environment/container-runtimes/#containerd" },
     ],
-    stateIn: `Đầu ra s04 ở phần **bền**: ba VM ssh qua lại được, dotfile phòng thi, \`shop-heartbeat\` chạy, \`jq\` hold, \`~/drills/s04/answers.env\` có đủ ba khoá. Namespace \`shop-a\`/\`shop-b\` và chain \`SHOP-DEMO\` mất nếu VM đã tắt — không sao, \`./labs/lab begin cka s05\` dùng \`check.sh\` riêng chỉ kiểm phần bền. Trên Mac, Docker đã có sáu image \`shop/*:1.0|2.0\` (arm64); trong VM chưa có containerd.`,
-    stateOut: "containerd active trên cka-cp, crictl chạy được, image shop/catalog:1.0 có trong namespace k8s.io và trả UP ở /actuator/health.",
     tasks: [
       { id: "t1", text: "Trên cka-cp (`sudo -i`): thêm repo pkgs.k8s.io bản `v1.36` — khoá vào `/etc/apt/keyrings/kubernetes-apt-keyring.gpg`, dòng `deb` vào `/etc/apt/sources.list.d/kubernetes.list`; `apt-get update`." },
       { id: "t2", text: "`apt-get install -y containerd cri-tools`; `systemctl is-active containerd`; `apt-cache policy cri-tools` phải thấy bản đến từ pkgs.k8s.io." },
       { id: "t3", text: "Viết `/etc/crictl.yaml` (runtime-endpoint và image-endpoint trỏ `unix:///run/containerd/containerd.sock`); `crictl info` chạy không cảnh báo; `crictl ps` và `crictl images` rỗng." },
-      { id: "t4", text: "Trên **Mac**: `./labs/lab images cka` (nạp sáu image; hai worker bị bỏ qua vì chưa có containerd — đúng như mong đợi). Trên cka-cp: `ctr -n k8s.io images ls -q`, `crictl images`, và `ctr images ls -q` (namespace `default`, rỗng)." },
+      { id: "t4", text: "Giả sử sáu image shop đã build trên Mac: nạp chúng vào namespace `k8s.io` của cka-cp (`docker save` thành tar, chuyển vào VM, `ctr -n k8s.io images import` — chi tiết ở Cách xử lý mục 4; hai worker chưa có containerd nên chưa nạp). Trên cka-cp: `ctr -n k8s.io images ls -q`, `crictl images`, và `ctr images ls -q` (namespace `default`, rỗng)." },
       { id: "t5", text: "Chạy catalog: `ctr -n k8s.io run -d --net-host --memory-limit 805306368 docker.io/shop/catalog:1.0 catalog`; chờ rồi `curl -s localhost:8080/actuator/health` phải ra `UP`; `ss -tlnp | grep 8080`." },
       { id: "t6", text: "Soi tiến trình: `ctr -n k8s.io task ls` lấy PID; `ps -o pid,user,cmd -p <pid>`; `lsns -p <pid>`; `cat /proc/<pid>/cgroup`; đọc `memory.max` của cgroup đó. Rồi `crictl ps` — vì sao không thấy catalog?" },
-      { id: "t7", text: "Đo `MaxHeapSize` của JVM ba lần: không giới hạn, `--memory-limit 536870912`, và có giới hạn kèm gắn `/sys/fs/cgroup` (Cách xử lý mục 7). Giải thích vì sao lần 2 giống lần 1. Rồi trên Mac: `./labs/lab verify cka s05` phải đạt 5/5." },
+      { id: "t7", text: "Tự kiểm: làm nốt bước cuối — Đo `MaxHeapSize` của JVM ba lần: không giới hạn, `--memory-limit 536870912`, và có giới hạn kèm gắn `/sys/fs/cgroup` (Cách xử lý mục 7). Giải thích vì sao lần 2 giống lần 1. Rồi kiểm: `systemctl is-active containerd` ra `active`; `crictl info` chạy không cảnh báo; `ctr -n k8s.io images ls -q | grep -c shop/` ra `6`; `curl -s localhost:8080/actuator/health` còn ra `UP`; `ss -tlnp | grep 8080` thấy cổng đang nghe." },
     ],
     hints: [
       "Khoá: `curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg`. Dòng repo kết thúc bằng ` /` (dấu cách rồi gạch chéo) — repo này không có tên bản phân phối.",
@@ -838,7 +848,7 @@ containerd chia dữ liệu theo **namespace của containerd** (không liên qu
       "Spring Boot cần vài giây để lên: `curl` báo `Connection refused` lúc đầu là bình thường (chưa ai nghe 8080). Xem log bằng cách chạy không `-d` ở một pane tmux, hoặc đợi rồi thử lại.",
       "Container `catalog` đã tồn tại (chạy lại lệnh `run` báo `already exists`): `ctr -n k8s.io task kill -s SIGKILL catalog; ctr -n k8s.io task rm catalog; ctr -n k8s.io container rm catalog` rồi chạy lại.",
     ],
-    solution: `Làm bằng root (\`sudo -i\`) trên cka-cp, trừ bước nạp image chạy trên Mac.
+    solution: `Làm bằng root (\`sudo -i\`) trên cka-cp, trừ bước nạp image (build và \`docker save\` trên Mac).
 
 **1. Repo pkgs.k8s.io đúng minor**
 
@@ -876,13 +886,15 @@ crictl info >/dev/null && echo ok
 crictl ps; crictl images                   # rỗng: chưa có gì
 \`\`\`
 
-**4. Nạp image** — trên **Mac**, ở gốc repo:
+**4. Nạp image** — trên **Mac**, giả sử sáu image shop đã build sẵn:
 
 \`\`\`bash
-./labs/lab images cka
+docker save -o shop-images.tar shop/gateway:1.0 shop/gateway:2.0 shop/catalog:1.0 shop/catalog:2.0 shop/order:1.0 shop/order:2.0
+scp shop-images.tar ubuntu@cka-cp:~                  # hoặc multipass transfer
+ssh ubuntu@cka-cp 'sudo ctr -n k8s.io images import shop-images.tar'
 \`\`\`
 
-Lệnh này \`docker save\` sáu image thành một tệp tar, chuyển vào từng VM đang chạy có containerd (hai worker bị bỏ qua — chưa có containerd, đúng ý), rồi \`ctr -n k8s.io images import\`. Quay lại cka-cp:
+Tệp tar chứa cả sáu image; chỉ cka-cp nhận (hai worker chưa có containerd, đúng ý). Quay lại cka-cp:
 
 \`\`\`bash
 ctr -n k8s.io images ls -q | grep shop     # docker.io/shop/catalog:1.0 … (tên đầy đủ)
@@ -931,7 +943,7 @@ ctr -n k8s.io run --rm --memory-limit 536870912 \\
 
 Lần 2 là bài học quan trọng nhất buổi: kernel **vẫn áp** trần 512 MiB (\`memory.max\` của cgroup), nhưng spec mặc định của \`ctr run\` (containerd 2.2.1: kiểm bằng \`ctr oci spec | jq '.mounts[].destination'\`) chỉ gắn \`/sys\` dạng sysfs chỉ đọc, không gắn cgroup — trong container \`grep -c cgroup /proc/self/mountinfo\` ra \`0\`, \`/sys/fs/cgroup\` rỗng — nên JVM không đọc được trần, cho heap tới 2,2 GB — heap lớn dần là bị kernel giết (OOM). Lần 3 gắn cây cgroup vào thì JVM đọc được \`memory.max\` và tự co heap. Container của Pod do containerd tạo qua CRI thì có cgroup namespace riêng và \`/sys/fs/cgroup\` được gắn sẵn, nên trong Pod JVM thấy đúng limit (chặng 3 bạn sẽ chạy lại phép đo này bên trong Pod) — đây chính là cơ chế đứng sau \`resources.limits.memory\` và \`OOMKilled\` ở chặng 3.
 
-Lời giải tự động: \`labs/cka/sessions/s05/apply.sh\` (bước 1–3 ở \`files/install-containerd.sh\`, bước 5 ở \`files/run-catalog.sh\`).`,
+`,
     exam: {
       patterns: [
         "Control plane chết, `kubectl` không trả lời: `ssh` vào control plane, `crictl ps -a | grep kube-apiserver`, `crictl logs <id>` để đọc vì sao static pod không lên.",
@@ -960,14 +972,9 @@ Lời giải tự động: \`labs/cka/sessions/s05/apply.sh\` (bước 1–3 ở
       "Sau reboot, task do `ctr run` tạo không tự chạy lại (không có ai giám sát nó — khác với Pod có kubelet). Container vẫn còn, task thì mất.",
     ],
     outcome: {
-      md: `Trên cka-cp: containerd chạy dưới systemd, \`crictl\` nói chuyện được với nó, sáu image shop có trong namespace \`k8s.io\`, và \`catalog\` 1.0 chạy bằng \`ctr\` trên mạng của node, trả \`UP\`. Trên Mac:
+      md: `Trên cka-cp: containerd chạy dưới systemd, \`crictl\` nói chuyện được với nó, sáu image shop có trong namespace \`k8s.io\`, và \`catalog\` 1.0 chạy bằng \`ctr\` trên mạng của node, trả \`UP\`. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s05
-\`\`\`
-
-Container \`catalog\` chạy bằng \`ctr\` không bền qua reboot (verify sẽ hỏng dòng cuối nếu VM đã tắt) — bình thường, chặng 1 xoá nó trước khi dựng cluster.`,
-      verifyOutput: "lab: kiểm s05\n  ✓ containerd active\n  ✓ /etc/crictl.yaml trỏ tới containerd.sock\n  ✓ crictl info chạy được\n  ✓ ctr -n k8s.io images ls có shop/catalog:1.0\n  ✓ curl localhost:8080/actuator/health trả UP\n  → 5/5 đạt",
+Container \`catalog\` chạy bằng \`ctr\` không bền qua reboot (sau khi VM tắt thì \`curl\` ở bước tự kiểm sẽ hỏng) — bình thường, chặng 1 xoá nó trước khi dựng cluster.`,
       projectDelta: "Mảnh **Image shop** đã có: sáu image `shop/gateway|catalog|order:1.0|2.0` nằm trong containerd của `cka-cp`, và `catalog` đã chạy thật lần đầu trên node — chưa có Kubernetes. Chặng 0 xong: mốc `st0-done`.",
     },
     review: [

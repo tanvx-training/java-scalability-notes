@@ -1,7 +1,6 @@
 // Chặng 1 — Dựng cluster bằng kubeadm.
 // Bốn buổi đã phát hành; script lab ở labs/cka/sessions/s06…s09 và labs/cka/breaks/st1-node-notready
 // (đã chạy thật trên VM Multipass: kubeadm/kubelet/kubectl 1.36.6, containerd 2.2.1, Calico v3.33.0).
-// outcome.verifyOutput chép từ output thật của `./labs/lab verify cka sNN` (IP, ngày chứng chỉ trên máy bạn sẽ khác).
 
 export const sessions = [
   // ───────────────────────────── s06 ─────────────────────────────
@@ -96,16 +95,14 @@ journalctl -u kubelet -f                           # theo dõi trực tiếp (Ct
       { label: "kubernetes.io: Container Runtimes — ip_forward, cgroup drivers, containerd", href: "https://kubernetes.io/docs/setup/production-environment/container-runtimes/" },
       { label: "man systemd.unit — drop-in, thứ tự áp dụng", href: "https://man7.org/linux/man-pages/man5/systemd.unit.5.html" },
     ],
-    stateIn: `Chặng 0 đã xong (mốc \`st0-done\`): ba VM ssh qua lại được bằng tên; trên **cka-cp** đã có repo pkgs.k8s.io v1.36, containerd (chưa có \`config.toml\`), \`crictl\` và sáu image shop; container \`catalog\` của s05 (chạy bằng \`ctr\`) có thể còn chạy hoặc chỉ còn bản ghi nếu VM đã tắt. Hai worker chưa có containerd. Trên Mac chạy \`./labs/lab begin cka s06\`: lệnh kiểm phần bền của chặng 0 rồi **đặt bài** — mỗi node có thêm một swapfile \`/swap.img\` 512 MiB đang bật và khai trong \`/etc/fstab\`, như một máy chủ Ubuntu cài thông thường (VM Multipass mặc định không có swap). Lệnh này còn bật \`net.ipv4.tcp_mtu_probing=1\` trên ba node (tệp \`/etc/sysctl.d/90-lab-tcp-mtu-probing.conf\`): đó là sửa môi trường của lab, **không phải bài và không thuộc đề thi** — đường mạng của máy chạy lab có thể có MTU nhỏ hơn 1500 mà không báo lại (lỗ đen PMTUD), khi đó containerd kéo image từ \`registry.k8s.io\` (\`kubeadm init\` ở s07 cần) treo ở bước TLS. Xem \`labs/cka/README.md\`, mục Mạng.`,
-    stateOut: "Cả ba node: swap tắt (cả fstab), overlay và br_netfilter nạp và khai bền, ba sysctl mạng bằng 1, containerd SystemdCgroup = true, kubeadm/kubelet/kubectl bản 1.36 đang hold; container catalog của s05 đã dọn, worker có image shop.",
     tasks: [
       { id: "t1", text: "Trên cka-cp (`sudo -i`): dọn container `catalog` của s05 — `ctr -n k8s.io task kill -s SIGKILL catalog`, `task rm`, `container rm` (bỏ qua lỗi nếu task không còn). Cổng 8080 và 768 MiB RAM được trả lại cho control plane." },
-      { id: "t2", text: "Trên **mỗi** node: `swapon --show` thấy `/swap.img`; `swapoff -a`; chú thích dòng swap trong `/etc/fstab` (vim hoặc `sed`); `swapon --show` phải rỗng." },
+      { id: "t2", text: "Trên **mỗi** node (Ubuntu cài thông thường có sẵn swapfile `/swap.img` 512 MiB đang bật và khai trong `/etc/fstab`; nếu máy bạn chưa có, tạo: `fallocate -l 512M /swap.img && chmod 600 /swap.img && mkswap /swap.img && swapon /swap.img && echo '/swap.img none swap sw 0 0' >> /etc/fstab`): `swapon --show` thấy `/swap.img`; `swapoff -a`; chú thích dòng swap trong `/etc/fstab` (vim hoặc `sed`); `swapon --show` phải rỗng." },
       { id: "t3", text: "Trên mỗi node: viết `/etc/modules-load.d/k8s.conf` (hai dòng `overlay`, `br_netfilter`), `modprobe` cả hai; viết `/etc/sysctl.d/k8s.conf` với `net.bridge.bridge-nf-call-iptables`, `net.bridge.bridge-nf-call-ip6tables`, `net.ipv4.ip_forward` bằng 1; `sysctl --system`." },
       { id: "t4", text: "Trên hai worker: thêm repo pkgs.k8s.io v1.36 (như s05), `apt-get install -y containerd`. Trên mỗi node: `containerd config default > /etc/containerd/config.toml`, đổi `SystemdCgroup = false` thành `true`, `systemctl restart containerd`; viết `/etc/crictl.yaml` trên hai worker." },
       { id: "t5", text: "Trên mỗi node: `apt-get install -y kubelet kubeadm kubectl cri-tools`; `apt-mark hold kubelet kubeadm kubectl`; `crictl info | grep SystemdCgroup` phải ra `true` (containerd đang dùng cấu hình mới); đọc `systemctl status kubelet` và `systemctl cat kubelet` (drop-in nằm ở đâu?)." },
-      { id: "t6", text: "Trên Mac: `./labs/lab images cka` — lần này hai worker đã có containerd nên cũng nhận sáu image shop." },
-      { id: "t7", text: "Trên Mac: `./labs/lab verify cka s06` phải đạt 39/39." },
+      { id: "t6", text: "Nạp sáu image shop vào hai worker như đã làm cho cka-cp ở s05 (`docker save` trên Mac, chép tar sang worker, `ctr -n k8s.io images import`) — lần này hai worker đã có containerd." },
+      { id: "t7", text: "Tự kiểm, trên **mỗi** node: `swapon --show` rỗng và `grep -v '^#' /etc/fstab | grep swap` không ra dòng nào; `lsmod | grep -E 'overlay|br_netfilter'` thấy cả hai, `sysctl net.ipv4.ip_forward net.bridge.bridge-nf-call-iptables` đều bằng 1 (và có trong `/etc/sysctl.d/k8s.conf`); `crictl info | grep SystemdCgroup` ra `true`; `apt-mark showhold` in `kubeadm`, `kubectl`, `kubelet`, và `kubeadm version -o short` ra v1.36.x. Trên hai worker thêm `ctr -n k8s.io images ls -q | grep -c shop/` ra `6`; trên cka-cp không còn container `catalog` (`ctr -n k8s.io containers ls -q`)." },
     ],
     hints: [
       "Làm một node trước cho chắc tay, rồi dùng tmux chia ba pane (`ssh cka-w1`, `ssh cka-w2`) gõ lại — hoặc ghi các bước vào một script rồi `scp` sang worker. Trong phòng thi, chuẩn bị node thường chỉ một node, nên tập gõ tay ít nhất một lần.",
@@ -185,9 +182,9 @@ Repo \`…/core:/stable:/v1.36/deb/\` chỉ có bản 1.36.x, nên \`apt-get ins
 
 Đọc \`systemctl cat kubelet\`: \`ExecStart=/usr/bin/kubelet $KUBELET_KUBECONFIG_ARGS $KUBELET_CONFIG_ARGS $KUBELET_KUBEADM_ARGS $KUBELET_EXTRA_ARGS\`, với \`KUBELET_KUBEADM_ARGS\` lấy từ \`/var/lib/kubelet/kubeadm-flags.env\` (kubeadm viết) và \`KUBELET_EXTRA_ARGS\` từ \`/etc/default/kubelet\` (hiện là \`KUBELET_EXTRA_ARGS=\` rỗng). Nhớ hai tệp này: buổi s09 sẽ cần.
 
-**6. Image cho worker** — trên Mac: \`./labs/lab images cka\`.
+**6. Image cho worker** — trên Mac, \`docker save\` sáu image shop, chép tar sang từng worker rồi \`ctr -n k8s.io images import\` (như bước 4 của s05).
 
-**7. Kiểm** — \`./labs/lab verify cka s06\`. Lời giải tự động: \`labs/cka/sessions/s06/apply.sh\` (bước 2–5 ở \`files/prepare-node.sh\`).`,
+**7. Kiểm** — làm nhiệm vụ Tự kiểm trên cả ba node.`,
     exam: {
       patterns: [
         "Câu chuẩn bị một node mới để join: cài container runtime, bật `ip_forward`, cài kubeadm/kubelet đúng phiên bản — thường kèm câu join ngay sau.",
@@ -216,14 +213,9 @@ Repo \`…/core:/stable:/v1.36/deb/\` chỉ có bản 1.36.x, nên \`apt-get ins
       "Sửa `config.toml` của containerd xong phải `systemctl restart containerd` — containerd chỉ đọc cấu hình lúc khởi động.",
     ],
     outcome: {
-      md: `Ba node đã sẵn sàng cho \`kubeadm\`: swap tắt bền, module và sysctl bền, containerd dùng systemd cgroup, ba gói Kubernetes bản 1.36 đang hold, worker có image shop. Trên Mac:
+      md: `Ba node đã sẵn sàng cho \`kubeadm\`: swap tắt bền, module và sysctl bền, containerd dùng systemd cgroup, ba gói Kubernetes bản 1.36 đang hold, worker có image shop. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s06
-\`\`\`
-
-Kết quả phải là 39/39: 12 dòng mỗi node (trong đó sysctl được kiểm hai lần — giá trị đang áp và giá trị khai bền trong \`sysctl.d\`; SystemdCgroup cũng hai lần — trong \`config.toml\` và trong cấu hình containerd **đang dùng**, đọc qua \`crictl info\`), một dòng về container catalog, hai dòng về image trên worker.`,
-      verifyOutput: "lab: kiểm s06\n  ✓ cka-cp: swapon --show rỗng\n  ✓ cka-cp: /etc/fstab không còn dòng swap đang bật\n  ✓ cka-cp: module overlay đã nạp và có trong /etc/modules-load.d/\n  ✓ cka-cp: module br_netfilter đã nạp và có trong /etc/modules-load.d/\n  ✓ cka-cp: ba sysctl mạng bằng 1\n  ✓ cka-cp: ba sysctl khai bền bằng 1 (sysctl.d, áp lúc khởi động)\n  ✓ cka-cp: containerd active\n  ✓ cka-cp: /etc/containerd/config.toml có SystemdCgroup = true\n  ✓ cka-cp: containerd đang chạy với SystemdCgroup = true (crictl info)\n  ✓ cka-cp: kubeadm bản 1.36 và đang hold\n  ✓ cka-cp: kubelet bản 1.36 và đang hold\n  ✓ cka-cp: kubectl bản 1.36 và đang hold\n  ✓ cka-w1: swapon --show rỗng\n  ✓ cka-w1: /etc/fstab không còn dòng swap đang bật\n  ✓ cka-w1: module overlay đã nạp và có trong /etc/modules-load.d/\n  ✓ cka-w1: module br_netfilter đã nạp và có trong /etc/modules-load.d/\n  ✓ cka-w1: ba sysctl mạng bằng 1\n  ✓ cka-w1: ba sysctl khai bền bằng 1 (sysctl.d, áp lúc khởi động)\n  ✓ cka-w1: containerd active\n  ✓ cka-w1: /etc/containerd/config.toml có SystemdCgroup = true\n  ✓ cka-w1: containerd đang chạy với SystemdCgroup = true (crictl info)\n  ✓ cka-w1: kubeadm bản 1.36 và đang hold\n  ✓ cka-w1: kubelet bản 1.36 và đang hold\n  ✓ cka-w1: kubectl bản 1.36 và đang hold\n  ✓ cka-w2: swapon --show rỗng\n  ✓ cka-w2: /etc/fstab không còn dòng swap đang bật\n  ✓ cka-w2: module overlay đã nạp và có trong /etc/modules-load.d/\n  ✓ cka-w2: module br_netfilter đã nạp và có trong /etc/modules-load.d/\n  ✓ cka-w2: ba sysctl mạng bằng 1\n  ✓ cka-w2: ba sysctl khai bền bằng 1 (sysctl.d, áp lúc khởi động)\n  ✓ cka-w2: containerd active\n  ✓ cka-w2: /etc/containerd/config.toml có SystemdCgroup = true\n  ✓ cka-w2: containerd đang chạy với SystemdCgroup = true (crictl info)\n  ✓ cka-w2: kubeadm bản 1.36 và đang hold\n  ✓ cka-w2: kubelet bản 1.36 và đang hold\n  ✓ cka-w2: kubectl bản 1.36 và đang hold\n  ✓ cka-cp: không còn container catalog (ctr) của s05\n  ✓ cka-w1: có image shop/catalog:1.0 trong k8s.io\n  ✓ cka-w2: có image shop/catalog:1.0 trong k8s.io\n  → 39/39 đạt",
+Điều đáng kiểm hai lần: sysctl (giá trị đang áp và giá trị khai bền trong \`sysctl.d\`) và SystemdCgroup (trong \`config.toml\` và trong cấu hình containerd **đang dùng**, đọc qua \`crictl info\`).`,
       projectDelta: "Chưa có cluster, nhưng cả ba node đã là \"node Kubernetes chưa join\": runtime và kubelet sẵn sàng, image shop có trên mọi node — điều kiện để chặng 2 chạy shop trên bất kỳ worker nào.",
     },
     review: [
@@ -279,8 +271,6 @@ Kết quả phải là 39/39: 12 dòng mỗi node (trong đó sysctl được ki
       { label: "kubernetes.io: kubeadm token", href: "https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-token/" },
       { label: "Calico v3.33: cài bằng manifest trên cluster tự quản", href: "https://docs.tigera.io/calico/3.33/getting-started/kubernetes/self-managed-onprem/onpremises" },
     ],
-    stateIn: `Đầu ra s06 trên cả ba node: swap tắt, module và sysctl bền, containerd chạy với \`SystemdCgroup = true\`, kubeadm/kubelet/kubectl 1.36 đang hold, kubelet \`enabled\` nhưng chưa chạy được (chưa có cấu hình). Chưa có cluster: \`kubectl get nodes\` trên cka-cp báo \`The connection to the server localhost:8080 was refused\` — kubectl không có kubeconfig nên thử địa chỉ mặc định. \`./labs/lab begin cka s07\` kiểm đầu vào bằng verify của s06. Mỗi máy có IP riêng: lấy IP của cka-cp bằng \`ip -br addr\` hoặc \`./labs/lab status cka\`.`,
-    stateOut: "Cluster 3 node Ready ở minor cài đặt, Calico Running trên cả ba node, Pod ở hai worker ping được nhau.",
     tasks: [
       { id: "t1", text: "Trên cka-cp (`sudo -i`): `kubeadm init --apiserver-advertise-address=<IP cka-cp> --pod-network-cidr=10.244.0.0/16`. Đọc lại output theo từng phase `[…]`; chép riêng dòng `kubeadm join …` cuối cùng ra giấy nháp." },
       { id: "t2", text: "Thoát root, với user `ubuntu`: chép `/etc/kubernetes/admin.conf` vào `~/.kube/config` và `chown` (ba lệnh trong output của init). `kubectl get nodes` → `cka-cp NotReady`; `kubectl -n kube-system get pods` → CoreDNS `Pending`. Tìm lý do trong `journalctl -u kubelet`." },
@@ -288,7 +278,7 @@ Kết quả phải là 39/39: 12 dòng mỗi node (trong đó sysctl được ki
       { id: "t4", text: "Kiểm Calico lấy đúng pod CIDR: `kubectl get ippools.crd.projectcalico.org default-ipv4-ippool -o jsonpath='{.spec.cidr}'` phải ra `10.244.0.0/16`." },
       { id: "t5", text: "Coi như dòng join ở t1 đã hết hạn: trên cka-cp `kubeadm token create --print-join-command`; `kubeadm token list`." },
       { id: "t6", text: "`ssh cka-w1`, `sudo` dán lệnh join; làm lại với `cka-w2`. Trên cka-cp: `kubectl get nodes -o wide` tới khi ba node Ready, cột VERSION là v1.36.x; `kubectl get pods -A -o wide` thấy một `calico-node` trên mỗi node." },
-      { id: "t7", text: "Trên Mac: `./labs/lab verify cka s07` phải đạt 8/8 (lệnh tự tạo hai Pod busybox trên hai worker trong một namespace tạm, ping giữa chúng rồi xoá namespace)." },
+      { id: "t7", text: "Tự kiểm: `kubectl get nodes -o wide` (ba node Ready, v1.36.x); `kubectl -n kube-system get pods -l k8s-app=calico-node -o wide` (ba Pod Running 1/1, mỗi node một); đặt một Pod busybox lên mỗi worker (`kubectl run pa --image=busybox:1.37 --overrides='{\"spec\":{\"nodeName\":\"cka-w1\"}}' -- sleep 600`, tương tự `pb` trên `cka-w2`), rồi `kubectl exec pa -- ping -c2 <IP của pb>` phải thông (qua đường hầm IPIP của Calico); xoá hai Pod." },
     ],
     hints: [
       "`--apiserver-advertise-address` là IP của **card mạng chính** của cka-cp (`ip -br addr`, dòng `enp0s1`), không phải `127.0.0.1` hay IP `10.x` của Calico. Bỏ trống thì kubeadm tự chọn card có route mặc định — trên VM một card thì cũng ra đúng, nhưng ghi rõ là thói quen tốt.",
@@ -371,7 +361,7 @@ kubectl -n kube-system get pods -o wide -l k8s-app=calico-node   # mỗi node m�
 
 Worker **không** cần \`admin.conf\`: kubelet của nó dùng \`/etc/kubernetes/kubelet.conf\` mà join vừa tạo. Bạn vẫn làm việc bằng kubectl trên cka-cp.
 
-**6. Kiểm** — \`./labs/lab verify cka s07\`. Lời giải tự động: \`labs/cka/sessions/s07/apply.sh\` (init + Calico ở \`files/init-cp.sh\`, phép thử ping ở \`files/pod-ping.sh\`).`,
+**6. Kiểm** — làm nhiệm vụ Tự kiểm (ba node Ready, \`calico-node\` đủ ba Pod, ping giữa hai Pod trên hai worker).`,
     exam: {
       patterns: [
         "Join một worker vào cluster có sẵn: tạo lệnh join trên control plane bằng `kubeadm token create --print-join-command`, ssh sang node, chạy bằng root, kiểm `Ready`.",
@@ -400,14 +390,9 @@ Worker **không** cần \`admin.conf\`: kubelet của nó dùng \`/etc/kubernete
       "Chọn pod CIDR trước khi init: đổi sau là dựng lại cluster. Ba dải (node, Pod, Service) không được chồng nhau.",
     ],
     outcome: {
-      md: `Cluster 3 node đã chạy: control plane trên \`cka-cp\`, hai worker đã join, Calico cấp IP \`10.244.x.y\` cho Pod và nối mạng Pod giữa các node. Trên Mac:
+      md: `Cluster 3 node đã chạy: control plane trên \`cka-cp\`, hai worker đã join, Calico cấp IP \`10.244.x.y\` cho Pod và nối mạng Pod giữa các node. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s07
-\`\`\`
-
-Dòng cuối do verify tự làm: tạo namespace tạm, đặt một Pod busybox lên \`cka-w1\` và một lên \`cka-w2\`, ping từ Pod này sang IP của Pod kia (qua đường hầm IPIP của Calico), rồi xoá namespace.`,
-      verifyOutput: "lab: kiểm s07\n  ✓ kubectl chạy được bằng user ubuntu trên cka-cp\n  ✓ node cka-cp Ready, kubelet v1.36\n  ✓ node cka-w1 Ready, kubelet v1.36\n  ✓ node cka-w2 Ready, kubelet v1.36\n  ✓ calico-node Running và Ready trên cka-cp\n  ✓ calico-node Running và Ready trên cka-w1\n  ✓ calico-node Running và Ready trên cka-w2\n  ✓ Pod trên cka-w1 ping được Pod trên cka-w2\n  → 8/8 đạt",
+Phép thử cuối: đặt một Pod busybox lên \`cka-w1\` và một lên \`cka-w2\`, ping từ Pod này sang IP của Pod kia (qua đường hầm IPIP của Calico), rồi xoá hai Pod.`,
       projectDelta: "Mảnh **Cluster kubeadm** đã có: ba node Ready, mạng Pod chạy giữa các node. Từ chặng 2, shop sẽ chạy thành Deployment trên hai worker thay vì container `ctr` trên control plane.",
     },
     review: [
@@ -476,16 +461,14 @@ Dòng cuối do verify tự làm: tạo namespace tạm, đặt một Pod busybo
       { label: "kubernetes.io: Certificate Management with kubeadm", href: "https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/" },
       { label: "kubernetes.io: kubectl Quick Reference — bash completion", href: "https://kubernetes.io/docs/reference/kubectl/quick-reference/" },
     ],
-    stateIn: `Đầu ra s07: ba node \`Ready\` ở bản 1.36, Calico chạy trên cả ba, kubectl dùng được bằng user \`ubuntu\` trên cka-cp. \`./labs/lab begin cka s08\` kiểm đầu vào bằng verify của s07 (có phép thử ping giữa hai Pod, mất khoảng một phút). Đáp án của bạn phụ thuộc máy: IP của cka-cp và ngày chứng chỉ khác máy soạn bài.`,
-    stateOut: "Có ~/drills/s08/answers.env đúng giá trị của cluster, static pod web-static-cka-w1 Running, kubectl completion bật cho cả alias k.",
     tasks: [
       { id: "t1", text: "Trên cka-cp: `ls /etc/kubernetes /etc/kubernetes/manifests /etc/kubernetes/pki /etc/kubernetes/pki/etcd`; `sudo crictl ps` — khớp từng container control plane với một tệp manifest." },
       { id: "t2", text: "Tìm sáu giá trị và ghi vào `~/drills/s08/answers.env` (user `ubuntu`, mỗi dòng `KEY=giá-trị`): `ETCD_DATA_DIR`, `APISERVER_ADVERTISE_ADDRESS`, `POD_CIDR`, `SERVICE_CIDR`, `KUBELET_CGROUP_DRIVER`, `APISERVER_CERT_EXPIRY` (dạng `YYYY-MM-DD`). Mỗi giá trị ghi chú bạn lấy từ tệp nào." },
       { id: "t3", text: "Đọc danh tính trong kubeconfig: giải mã `client-certificate-data` của `~/.kube/config` và xem `Subject` bằng `openssl x509`. So với `super-admin.conf`." },
       { id: "t4", text: "Trên cka-w1: viết `/etc/kubernetes/manifests/web-static.yaml` — Pod `web-static`, image `nginx:1.29-alpine`, cổng 80. Trên cka-cp: `kubectl get pods -o wide` thấy `web-static-cka-w1` Running." },
-      { id: "t5", text: "Thử xoá: `kubectl delete pod web-static-cka-w1`, rồi `kubectl get pods` ngay — chuyện gì xảy ra? Trên cka-w1 `sudo crictl ps --name web`. (Giữ lại tệp manifest: verify cần Pod này.)" },
+      { id: "t5", text: "Thử xoá: `kubectl delete pod web-static-cka-w1`, rồi `kubectl get pods` ngay — chuyện gì xảy ra? Trên cka-w1 `sudo crictl ps --name web`. (Giữ lại tệp manifest: Pod này dùng cho bước tự kiểm cuối.)" },
       { id: "t6", text: "Chỉ ra CRI, CNI, CSI trên cluster: socket CRI kubelet dùng, tệp cấu hình CNI trong `/etc/cni/net.d`, và `kubectl get csidrivers`." },
-      { id: "t7", text: "Trên cka-cp: thêm vào `~/.bashrc` hai dòng `source <(kubectl completion bash)` và `complete -o default -F __start_kubectl k`; mở shell mới, gõ `k get po<Tab>`. Trên Mac: `./labs/lab verify cka s08` phải đạt 10/10." },
+      { id: "t7", text: "Tự kiểm: trên cka-cp thêm vào `~/.bashrc` hai dòng `source <(kubectl completion bash)` và `complete -o default -F __start_kubectl k`; mở shell mới, gõ `k get po<Tab>` (phải hoàn thành tên) và `complete -p k` in `__start_kubectl`. Rồi `cat ~/drills/s08/answers.env` đủ sáu khoá, mỗi giá trị so lại với lệnh đọc từ cluster (`kubeadm certs check-expiration` cho `APISERVER_CERT_EXPIRY`; manifest trong `/etc/kubernetes/manifests/` cho cờ của apiserver và etcd; `grep cgroupDriver /var/lib/kubelet/config.yaml`), và `kubectl get pod web-static-cka-w1` Running." },
     ],
     hints: [
       "Bốn giá trị đầu nằm trong manifest static pod: `sudo grep -E 'data-dir|advertise-address|service-cluster-ip-range|cluster-cidr' /etc/kubernetes/manifests/*.yaml`. Pod CIDR là `--cluster-cidr` của **controller-manager** (không phải của apiserver).",
@@ -597,9 +580,7 @@ echo 'complete -o default -F __start_kubectl k' >> ~/.bashrc
 exec bash; complete -p k        # complete -o default -F __start_kubectl k
 \`\`\`
 
-Hai dòng này có nguyên văn trong *kubectl Quick Reference* trên kubernetes.io. Gói \`bash-completion\` đã có sẵn trên Ubuntu 24.04 và \`~/.bashrc\` mặc định đã nạp nó.
-
-Lời giải tự động: \`labs/cka/sessions/s08/apply.sh\` (giá trị đọc bằng \`files/facts.sh\`, đúng cách verify dùng để chấm).`,
+Hai dòng này có nguyên văn trong *kubectl Quick Reference* trên kubernetes.io. Gói \`bash-completion\` đã có sẵn trên Ubuntu 24.04 và \`~/.bashrc\` mặc định đã nạp nó.`,
     exam: {
       patterns: [
         "Tạo một static pod trên một node cụ thể (ssh vào node, viết manifest vào `staticPodPath`) — kiểm bằng mirror pod `<tên>-<node>`.",
@@ -610,7 +591,7 @@ Lời giải tự động: \`labs/cka/sessions/s08/apply.sh\` (giá trị đọc
       timeTargetMin: 5,
       drills: [
         {
-          text: "Tạo static pod `probe` (image `busybox:1.37`, lệnh `sleep 3600`) trên cka-w2 rồi chứng minh nó Running. Giới hạn 4 phút. Làm xong thì xoá nó đi (verify của buổi không cần).",
+          text: "Tạo static pod `probe` (image `busybox:1.37`, lệnh `sleep 3600`) trên cka-w2 rồi chứng minh nó Running. Giới hạn 4 phút. Làm xong thì xoá nó đi (phần tự kiểm của buổi không cần).",
           timeLimitMin: 4,
           solution: "```bash\nk run probe --image=busybox:1.37 $do --command -- sleep 3600 > probe.yaml\nscp probe.yaml cka-w2:/tmp/\nssh cka-w2 sudo mv /tmp/probe.yaml /etc/kubernetes/manifests/\nk get pod probe-cka-w2 -w\n# dọn:\nssh cka-w2 sudo rm /etc/kubernetes/manifests/probe.yaml\n```\n`staticPodPath` lấy từ `/var/lib/kubelet/config.yaml` của chính node đó — đề có thể đổi đường dẫn.",
         },
@@ -628,14 +609,9 @@ Lời giải tự động: \`labs/cka/sessions/s08/apply.sh\` (giá trị đọc
       "Bật completion cho `k` ngay đầu giờ thi: `k get po <Tab>` gợi tên Pod, đỡ gõ sai tên dài.",
     ],
     outcome: {
-      md: `Bạn đã đọc được cluster từ bên trong: sáu giá trị cốt lõi trong \`~/drills/s08/answers.env\`, một static pod chạy trên \`cka-w1\`, và shell trên cka-cp có completion cho \`k\`. Trên Mac:
+      md: `Bạn đã đọc được cluster từ bên trong: sáu giá trị cốt lõi trong \`~/drills/s08/answers.env\`, một static pod chạy trên \`cka-w1\`, và shell trên cka-cp có completion cho \`k\`. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s08
-\`\`\`
-
-Verify tự đọc sáu giá trị trên cluster bằng chính lệnh trong Cách xử lý rồi so với tệp của bạn (giá trị dưới đây là của máy soạn bài).`,
-      verifyOutput: "lab: kiểm s08\n  ✓ answers.env: ETCD_DATA_DIR=/var/lib/etcd\n  ✓ answers.env: APISERVER_ADVERTISE_ADDRESS=192.168.252.29\n  ✓ answers.env: POD_CIDR=10.244.0.0/16\n  ✓ answers.env: SERVICE_CIDR=10.96.0.0/12\n  ✓ answers.env: KUBELET_CGROUP_DRIVER=systemd\n  ✓ answers.env: APISERVER_CERT_EXPIRY=2027-11-13\n  ✓ Pod web-static-cka-w1 Running\n  ✓ ~/.bashrc có source <(kubectl completion bash)\n  ✓ ~/.bashrc có complete -F __start_kubectl k\n  ✓ shell tương tác: complete -p k dùng __start_kubectl\n  → 10/10 đạt",
+Mỗi giá trị trong \`answers.env\` phải khớp với giá trị đọc trực tiếp từ cluster bằng chính lệnh trong Cách xử lý (giá trị dưới đây là của máy soạn bài, máy bạn khác).`,
       projectDelta: "Cluster của shop giờ có \"bản đồ\": bạn biết control plane nằm ở tệp nào, ai có quyền gì qua kubeconfig, và kubelet nối với containerd/Calico ra sao — nền cho buổi sự cố s09 và cho mọi câu troubleshooting control plane sau này.",
     },
     review: [
@@ -722,16 +698,14 @@ journalctl -u kubelet -n 50 --no-pager -o cat                              # b�
       { label: "kubernetes.io: Configuring each kubelet in your cluster using kubeadm (drop-in, kubeadm-flags.env, /etc/default/kubelet)", href: "https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/" },
       { label: "kubernetes.io: Node status — conditions, heartbeats", href: "https://kubernetes.io/docs/reference/node/node-status/" },
     ],
-    stateIn: `Đầu ra s08: ba node \`Ready\`, Calico chạy, static pod \`web-static-cka-w1\` Running. Trên Mac chạy \`./labs/lab begin cka s09\`: lệnh kiểm đầu vào bằng verify của s08 rồi **gây sự cố** trên hai worker mà không nói đã làm gì. Bấm giờ 20 phút từ lúc lệnh in xong. Trong vòng khoảng một phút, \`kubectl get nodes\` trên cka-cp sẽ thấy hai worker \`NotReady\`. Đừng đọc \`labs/cka/breaks/\` trước khi làm xong.`,
-    stateOut: "Ba node Ready, kubelet active và enabled trên cả hai worker, Deployment thử chạy được trên cả hai.",
     tasks: [
-      { id: "t1", text: "Trên cka-cp: `kubectl get nodes`, `kubectl describe node cka-w1` và `cka-w2` — ghi lại Conditions, thời điểm và thông điệp. Ghi ra giấy: node nào, triệu chứng gì." },
+      { id: "t1", text: "Kịch bản (giả sử): trong khoảng một phút, `kubectl get nodes` trên cka-cp thấy cả hai worker `NotReady` và bạn chưa biết vì sao; bấm giờ 20 phút. Trên cka-cp: `kubectl get nodes`, `kubectl describe node cka-w1` và `cka-w2` — ghi lại Conditions, thời điểm và thông điệp. Ghi ra giấy: node nào, triệu chứng gì." },
       { id: "t2", text: "`ssh cka-w1`: `systemctl status kubelet` — kubelet ở hình dạng nào (running / auto-restart / dead)? Làm lại với `cka-w2`. Hai node có giống nhau không?" },
       { id: "t3", text: "Với node có kubelet khởi động lại liên tục: `journalctl -u kubelet -n 30 --no-pager` — tìm dòng lỗi cuối trước khi thoát; nó nhắc tới tệp nào?" },
       { id: "t4", text: "`systemctl cat kubelet` trên node đó, rồi xem từng tệp môi trường mà drop-in nạp. Tìm đối số không có trong cài đặt chuẩn và sửa tận gốc. Khởi động lại kubelet, theo dõi journal." },
       { id: "t5", text: "Với node còn lại: tìm vì sao kubelet không chạy và vì sao nó sẽ không tự chạy lại sau reboot. Sửa cả hai." },
       { id: "t6", text: "Trên cka-cp: `kubectl get nodes -w` tới khi ba node `Ready`. Ghi thời gian bạn đã dùng." },
-      { id: "t7", text: "Trên Mac: `./labs/lab verify cka s09` phải đạt 8/8 (verify tạo một Deployment 2 replica buộc nằm trên hai node khác nhau, trong namespace tạm, rồi xoá)." },
+      { id: "t7", text: "Tự kiểm: `kubectl get nodes` ra ba node Ready; trên mỗi worker `systemctl is-active kubelet` ra `active` và `systemctl is-enabled kubelet` ra `enabled`; tạo Deployment 2 replica có podAntiAffinity bắt buộc theo `kubernetes.io/hostname` trong một namespace tạm, `kubectl -n tmp get pods -o wide` thấy hai Pod Running trên hai worker khác nhau; xoá namespace tạm." },
     ],
     hints: [
       "`describe node` của cả hai worker đều nói `Kubelet stopped posting node status` — kubectl chỉ cho biết **triệu chứng**, giống nhau cho mọi nguyên nhân. Phân biệt hai node bằng `systemctl status kubelet`.",
@@ -823,7 +797,7 @@ Chỉ \`start\` thì node lên lại hôm nay và chết sau lần reboot tới 
 kubectl get nodes -w                     # ba node Ready
 \`\`\`
 
-Rồi \`./labs/lab verify cka s09\`. Lời giải tự động \`labs/cka/sessions/s09/apply.sh\` chạy chính kịch bản gây lỗi rồi áp đúng hai cách sửa này, để selftest chứng minh cách sửa khớp lỗi.`,
+Rồi làm nhiệm vụ Tự kiểm: ba node Ready, kubelet \`active\` và \`enabled\` trên cả hai worker, và một Deployment 2 replica có anti-affinity chạy được trên hai worker khác nhau.`,
     exam: {
       patterns: [
         "\"Node X đang NotReady, hãy sửa\" — ssh vào node, kubelet là nghi phạm số một: dừng/tắt, flag sai, đường dẫn cấu hình sai, chứng chỉ client sai, sai `containerRuntimeEndpoint`.",
@@ -851,14 +825,9 @@ Rồi \`./labs/lab verify cka s09\`. Lời giải tự động \`labs/cka/sessio
       "Khi một lỗi lặp lại mỗi 10 giây trong journal, chỉ cần đọc **một** lần lặp đầy đủ: `journalctl -u kubelet -n 30`.",
     ],
     outcome: {
-      md: `Hai worker đã về \`Ready\`, kubelet chạy và được bật lại cho các lần khởi động sau. Trên Mac:
+      md: `Hai worker đã về \`Ready\`, kubelet chạy và được bật lại cho các lần khởi động sau. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s09
-\`\`\`
-
-Dòng cuối do verify tự làm: tạo một Deployment 2 replica với anti-affinity bắt buộc theo hostname trong namespace tạm, chờ cả hai replica sẵn sàng trên đúng hai worker, rồi xoá namespace. Chặng 1 xong: mốc \`st1-done\`.`,
-      verifyOutput: "lab: kiểm s09\n  ✓ node cka-cp Ready\n  ✓ node cka-w1 Ready\n  ✓ node cka-w2 Ready\n  ✓ cka-w1: kubelet active\n  ✓ cka-w1: kubelet enabled\n  ✓ cka-w2: kubelet active\n  ✓ cka-w2: kubelet enabled\n  ✓ Deployment thử 2 replica chạy trên hai worker\n  → 8/8 đạt",
+Phép thử cuối: một Deployment 2 replica với anti-affinity bắt buộc theo hostname chạy được cả hai replica, trên đúng hai worker. Chặng 1 xong: mốc \`st1-done\`.`,
       projectDelta: "Cluster của shop đã qua sự cố đầu tiên và có quy trình chẩn đoán node để dùng lại. Chặng 1 xong (mốc `st1-done`): chặng 2 bắt đầu đưa gateway, catalog, order lên thành Deployment.",
     },
     review: [

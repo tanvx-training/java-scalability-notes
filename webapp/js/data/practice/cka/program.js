@@ -92,7 +92,7 @@ export const program = {
       "```",
       "",
       "Cả hệ thống chạy trên cluster kubeadm 3 node: `cka-cp` (control plane) và hai worker `cka-w1`, `cka-w2`, " +
-        "mỗi node là một VM Multipass. Image build trên Mac rồi nạp thẳng vào containerd của từng node (`./labs/lab images cka`), " +
+        "mỗi node là một VM Multipass. Image build trên Mac rồi nạp thẳng vào containerd của từng node (`docker save`, chép sang node, `ctr -n k8s.io images import`), " +
         "không cần registry.",
     ].join("\n"),
     pieces: [
@@ -182,7 +182,7 @@ export const program = {
     {
       id: "st9",
       title: "Troubleshooting tổng hợp",
-      goal: "Chẩn đoán theo tầng (app, Service/DNS, node, control plane) các lỗi ẩn do `./labs/lab break` gây ra, có bấm giờ như phòng thi.",
+      goal: "Chẩn đoán theo tầng (app, Service/DNS, node, control plane) các lỗi ẩn (kịch bản sự cố mô tả trong từng buổi), có bấm giờ như phòng thi.",
       projectMilestone: "Sổ tay sự cố riêng (ghi chú các buổi)",
       sessions: ["s46", "s47", "s48", "s49", "s50", "s51"],
     },

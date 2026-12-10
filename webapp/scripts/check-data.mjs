@@ -1492,7 +1492,7 @@ await check("PR7 — buổi khung có đủ trường bắt buộc", () => {
       const kind = sessionKind(s);
       if (!SESSION_KINDS.includes(kind)) { bad.push(`${at}: kind "${kind}" lạ`); continue; }
       if (kind === "borrow") continue; // buổi mượn: PR13 kiểm
-      for (const k of ["id", "stage", "title", "stateIn", "stateOut"]) {
+      for (const k of ["id", "stage", "title", ...(isLabless(p) ? [] : ["stateIn", "stateOut"])]) {
         if (!nonEmptyStr(s[k])) bad.push(`${at}: thiếu ${k}`);
       }
       if (!("domain" in s)) bad.push(`${at}: thiếu domain (null nếu ngoài đề thi)`);

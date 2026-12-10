@@ -59,15 +59,13 @@ export const sessions = [
       { label: "kubernetes.io: Persistent Volumes (binding, access modes, reclaim)", href: "https://kubernetes.io/docs/concepts/storage/persistent-volumes/" },
       { label: "kubernetes.io: Configure a Pod to Use a PersistentVolume for Storage", href: "https://kubernetes.io/docs/tasks/configure-pod-container/configure-persistent-volume-storage/" },
     ],
-    stateIn: "Đầu ra s21 (mốc `st3-done`): shop chạy đủ trong shop-quota (pods 20, requests.memory 3Gi) và LimitRange shop-limits (gán 50m/64Mi cho container không khai); cka-w2 mang nhãn role=db, không taint; metrics-server và HPA catalog (2–3). Chưa có PV, PVC hay StorageClass nào. `./labs/lab begin cka s22` kiểm đầu vào bằng verify của s21, tạo ~/drills/s22 và xoá answers.env cũ.",
-    stateOut: "PV shop-data (hostPath /mnt/shop-data trên cka-w2, 1Gi, RWO, manual, Retain, nodeAffinity cka-w2) Bound với PVC shop/shop-data, cả hai trong ~/shop/shop-data.yaml; /mnt/shop-data/probe.txt trên cka-w2 có chuỗi bạn ghi; Pod scratch và pvc-probe đã xoá; ~/drills/s22/answers.env.",
     tasks: [
-      { id: "t1", text: "`./labs/lab begin cka s22` trên Mac (tạo ~/drills/s22). Trên cka-cp: `~/drills/s22/scratch.yaml`: Pod `scratch` (namespace shop) hai container busybox:1.37 dùng chung một `emptyDir` (`sizeLimit: 16Mi`) mount ở `/cache`: `writer` ghi `date >> /cache/log.txt` mỗi 5 giây, `reader` mount `readOnly: true` và `tail -f` tệp đó. Apply, `k logs scratch -c reader`. Rồi `k exec scratch -c writer -- ls /cache` và `k exec scratch -c reader -- touch /cache/x`: vì sao lệnh sau lỗi? Ghi `SCRATCH_RO_ERROR=<thông báo lỗi>` (phần đứng sau `/cache/x:` trong lỗi của touch) vào `~/drills/s22/answers.env`." },
+      { id: "t1", text: "Trên cka-cp, `mkdir -p ~/drills/s22`. `~/drills/s22/scratch.yaml`: Pod `scratch` (namespace shop) hai container busybox:1.37 dùng chung một `emptyDir` (`sizeLimit: 16Mi`) mount ở `/cache`: `writer` ghi `date >> /cache/log.txt` mỗi 5 giây, `reader` mount `readOnly: true` và `tail -f` tệp đó. Apply, `k logs scratch -c reader`. Rồi `k exec scratch -c writer -- ls /cache` và `k exec scratch -c reader -- touch /cache/x`: vì sao lệnh sau lỗi? Ghi `SCRATCH_RO_ERROR=<thông báo lỗi>` (phần đứng sau `/cache/x:` trong lỗi của touch) vào `~/drills/s22/answers.env`." },
       { id: "t2", text: "Thư mục emptyDir nằm đâu? `k get pod scratch -o jsonpath='{.metadata.uid} {.spec.nodeName}'`, rồi trên node đó `ssh <node> sudo ls -l /var/lib/kubelet/pods/<uid>/volumes/kubernetes.io~empty-dir/cache`. Rồi `k delete pod scratch --now`: thư mục trên node còn không? (Container restart thì thư mục còn; xoá Pod thì mất.)" },
       { id: "t3", text: "Tình huống hỏng: `~/shop/shop-data.yaml` chỉ có PVC `shop-data` (shop, `storageClassName: manual`, `ReadWriteMany`, 2Gi). Apply. `k get pvc`, `k describe pvc shop-data`: STATUS, Events nói gì? Chưa có PV nào, nên chưa ai trả lời được." },
       { id: "t4", text: "Thêm PV `shop-data` vào đầu cùng tệp (khung `sn-pv-pvc`): hostPath `/mnt/shop-data` (`type: DirectoryOrCreate`), 1Gi, `ReadWriteOnce`, `persistentVolumeReclaimPolicy: Retain`, `storageClassName: manual`, `nodeAffinity` required `kubernetes.io/hostname In [cka-w2]`. Apply. PVC có Bound không? `k get pv shop-data` STATUS là gì, `k describe pvc shop-data` báo gì? Sửa PVC về `ReadWriteOnce`, 1Gi: thử `k apply` trước (đọc lỗi), rồi xoá PVC và apply lại. `k get pv,pvc` phải hai dòng Bound trỏ vào nhau." },
       { id: "t5", text: "`~/drills/s22/pvc-probe.yaml`: Pod `pvc-probe` (busybox:1.37, `sleep 3600`, `nodeName: cka-w2`) mount PVC `shop-data` ở `/data`. Ghi UID của chính Pod này vào volume: `uid=$(k get pod pvc-probe -o jsonpath='{.metadata.uid}')`, `k exec pvc-probe -- sh -c \"echo $uid > /data/probe.txt\"`. `k delete pod pvc-probe --now`, apply lại (Pod mới có UID khác: `k get pod pvc-probe -o jsonpath='{.metadata.uid}'`), `k exec pvc-probe -- cat /data/probe.txt`. Ghi `PVC_REUSE_CONTENT=<UID đọc được>` vào `~/drills/s22/answers.env`. Trên cka-w2: `sudo cat /mnt/shop-data/probe.txt`." },
-      { id: "t6", text: "Dọn: xoá `pvc-probe` (và `scratch` nếu còn). `k get pv,pvc` vẫn Bound. Trên Mac: `./labs/lab verify cka s22` phải đạt 4/4. Verify đọc journal của kubelet trên hai worker để biết Pod scratch và hai Pod pvc-probe đã thật sự chạy và mount volume, nên các Pod đã xoá vẫn được tính." },
+      { id: "t6", text: "Tự kiểm: làm nốt bước cuối — Dọn: xoá `pvc-probe` (và `scratch` nếu còn). Rồi kiểm: `k get pv,pvc` — PV `shop-data` (1Gi, RWO, `manual`, Retain, nodeAffinity `cka-w2`) và PVC `shop/shop-data` đều Bound, đúng tên của nhau (`k get pv shop-data -o jsonpath='{.spec.claimRef.name}'`); trên cka-w2 `cat /mnt/shop-data/probe.txt` còn chuỗi bạn ghi; `k -n shop get pod scratch pvc-probe` báo không còn. Pod đã xoá vẫn để lại dấu trong journal của kubelet (xem Cách xử lý) nên bạn chứng minh được chúng đã mount volume." },
     ],
     hints: [
       "PVC Pending: so ba thứ với `k get pv` — STORAGECLASS trùng từng chữ, ACCESS MODES của PVC nằm trong của PV, CAPACITY ≥ yêu cầu. Thiếu một là không bind, và PV vẫn `Available`.",
@@ -248,7 +246,7 @@ ssh cka-w2 'ls -ld /mnt/shop-data; sudo cat /mnt/shop-data/probe.txt'
 # 94ce822d-1f60-4781-8e3b-621203bc8903
 \`\`\`
 
-Pod mới (UID khác) đọc được thứ Pod cũ đã ghi: dữ liệu nằm ở PV, không ở Pod. Pod đã xoá vẫn để lại dấu trong journal của kubelet trên cka-w2, và verify dựa vào đó để biết hai Pod đã thật sự mount \`shop-data\`:
+Pod mới (UID khác) đọc được thứ Pod cũ đã ghi: dữ liệu nằm ở PV, không ở Pod. Pod đã xoá vẫn để lại dấu trong journal của kubelet trên cka-w2, nên bạn chứng minh được hai Pod đã thật sự mount \`shop-data\`:
 
 \`\`\`bash
 ssh cka-w2 "sudo journalctl -u kubelet -o cat | grep 'pod=\\"shop/pvc-probe\\"' | grep -o 'VerifyControllerAttachedVolume started for volume [^(]*' | sort | uniq -c"
@@ -264,9 +262,7 @@ kubelet tạo \`/mnt/shop-data\` (\`DirectoryOrCreate\`, root, 0755) lần đầ
 \`\`\`bash
 k delete pod pvc-probe --now
 k get pv,pvc        # vẫn Bound: xoá Pod không đụng tới PVC
-\`\`\`
-
-Lời giải tự động: \`labs/cka/sessions/s22/apply.sh\` (chạy bài emptyDir, apply \`~/shop/shop-data.yaml\`, ghi, tạo lại Pod, đọc lại, ghi đáp án; không làm bước PVC sai).`,
+\`\`\``,
     exam: {
       patterns: [
         "\"Tạo PV tên X, 1Gi, hostPath /data, accessMode RWX/RWO\" — chép khung từ kubernetes.io (Configure a Pod to Use a PersistentVolume), sửa đúng từng trường đề cho.",
@@ -295,14 +291,9 @@ Lời giải tự động: \`labs/cka/sessions/s22/apply.sh\` (chạy bài empty
       "`k explain pv.spec --recursive | less` khi quên tên trường (`persistentVolumeReclaimPolicy`, `nodeAffinity.required.nodeSelectorTerms`).",
     ],
     outcome: {
-      md: `shop có chỗ cho dữ liệu sống lâu hơn Pod. Trên Mac:
+      md: `shop có chỗ cho dữ liệu sống lâu hơn Pod. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s22
-\`\`\`
-
-Verify kiểm PV và PVC (dung lượng, access mode, lớp, reclaim policy, \`nodeAffinity\`, Bound hai chiều), đọc thẳng \`probe.txt\` trên đĩa của cka-w2 theo đường dẫn trong PV, đọc journal của kubelet trên hai worker để biết Pod scratch có emptyDir và hai Pod pvc-probe (UID khác nhau) đã thật sự chạy và mount volume, so với đáp án của bạn, và kiểm hai Pod nháp đã xoá. Journal nằm trên đĩa của VM nên vẫn đọc được sau khi VM khởi động lại.`,
-      verifyOutput: "lab: kiểm s22\n  (chờ apiserver, nếu đang khởi động: tối đa ~3 phút)\n  ✓ PV shop-data: hostPath, 1Gi, ReadWriteOnce, storageClassName manual, Retain, nodeAffinity ghim cka-w2\n  ✓ PVC shop/shop-data: 1Gi, ReadWriteOnce, storageClassName manual; Bound với PV shop-data\n  ✓ probe.txt trên cka-w2 = UID Pod pvc-probe đã ghi; Pod pvc-probe tạo lại (UID khác) mount lại shop-data; PVC_REUSE_CONTENT khớp\n  ✓ Pod scratch (emptyDir) đã chạy, SCRATCH_RO_ERROR là lỗi ghi vào mount readOnly; Pod nháp scratch, pvc-probe (shop) đã xoá\n  → 4/4 đạt",
+Tự kiểm bằng cách kiểm PV và PVC (dung lượng, access mode, lớp, reclaim policy, \`nodeAffinity\`, Bound hai chiều), đọc thẳng \`probe.txt\` trên đĩa của cka-w2 theo đường dẫn trong PV, đọc journal của kubelet trên hai worker để biết Pod scratch có emptyDir và hai Pod pvc-probe (UID khác nhau) đã thật sự chạy và mount volume, so với đáp án của bạn, và kiểm hai Pod nháp đã xoá. Journal nằm trên đĩa của VM nên vẫn đọc được sau khi VM khởi động lại.`,
       projectDelta: "shop có PV shop-data và PVC shop-data (ghép tay, hostPath trên cka-w2). Buổi sau thay việc ghép tay bằng StorageClass và provisioner động, thứ PostgreSQL ở s24 sẽ dùng.",
     },
     review: [
@@ -371,16 +362,14 @@ Với CSI driver của cloud thì bước 3 là gọi API cloud để tạo đĩ
       { label: "kubernetes.io: Change the Reclaim Policy of a PersistentVolume", href: "https://kubernetes.io/docs/tasks/administer-cluster/change-pv-reclaim-policy/" },
       { label: "rancher/local-path-provisioner v0.0.37: README và manifest", href: "https://github.com/rancher/local-path-provisioner/tree/v0.0.37" },
     ],
-    stateIn: "Đầu ra s22: PV shop-data (hostPath trên cka-w2, manual, Retain) Bound với PVC shop/shop-data; chưa có StorageClass nào (`k get sc`: No resources found). `./labs/lab begin cka s23` kiểm đầu vào bằng verify của s22, tạo ~/drills/s23 và xoá answers.env cũ. Cần Internet trên cka-cp để tải manifest và image.",
-    stateOut: "local-path-provisioner v0.0.37 chạy trong local-path-storage trên cka-cp (helper Pod dùng busybox:1.37); StorageClass local-path (rancher.io/local-path, WaitForFirstConsumer, Delete) là mặc định duy nhất; không còn PVC/PV nháp; PV shop-data vẫn Retain, Bound; ~/drills/s23/answers.env.",
     tasks: [
-      { id: "t1", text: "`./labs/lab begin cka s23`. Trên cka-cp: `k get sc` (chưa có gì). Tải manifest ghim phiên bản: `curl -L -o ~/drills/s23/local-path-storage-v0.0.37.yaml https://raw.githubusercontent.com/rancher/local-path-provisioner/v0.0.37/deploy/local-path-storage.yaml`. Đọc tệp: có những đối tượng nào (`grep '^kind' …`)? StorageClass trong đó có `volumeBindingMode` gì, `reclaimPolicy` gì, có annotation mặc định không?" },
+      { id: "t1", text: "Trên cka-cp: `mkdir -p ~/drills/s23`, `k get sc` (chưa có gì). Tải manifest ghim phiên bản: `curl -L -o ~/drills/s23/local-path-storage-v0.0.37.yaml https://raw.githubusercontent.com/rancher/local-path-provisioner/v0.0.37/deploy/local-path-storage.yaml`. Đọc tệp: có những đối tượng nào (`grep '^kind' …`)? StorageClass trong đó có `volumeBindingMode` gì, `reclaimPolicy` gì, có annotation mặc định không?" },
       { id: "t2", text: "Sửa tệp trước khi apply: Deployment `local-path-provisioner` thêm `nodeSelector: node-role.kubernetes.io/control-plane: \"\"` và toleration `node-role.kubernetes.io/control-plane` (`operator: Exists`, `effect: NoSchedule`); trong ConfigMap `local-path-config`, khoá `helperPod.yaml`, đổi `image: docker.io/library/busybox` thành `docker.io/library/busybox:1.37`. Apply, `k -n local-path-storage rollout status deploy/local-path-provisioner`, `k -n local-path-storage get pod -o wide`: Pod phải ở cka-cp. Đo `free -m` trên cka-cp trước và sau." },
       { id: "t3", text: "Đặt local-path làm StorageClass mặc định: `k patch storageclass local-path -p '{\"metadata\":{\"annotations\":{\"storageclass.kubernetes.io/is-default-class\":\"true\"}}}'`. `k get sc`: cột nào đổi? Rồi tự viết `~/drills/s23/slow-sc.yaml`: StorageClass `slow` (`rancher.io/local-path`, `WaitForFirstConsumer`, `reclaimPolicy: Retain`, **không** mặc định; khung từ trang Storage Classes). Apply, `k get sc` (chỉ `local-path` có `(default)`), rồi `k delete -f ~/drills/s23/slow-sc.yaml`." },
       { id: "t4", text: "`~/drills/s23/wffc-lab.yaml`: PVC `wffc-lab` (shop, RWO, 128Mi, **không** ghi `storageClassName`). Apply. `k get pvc wffc-lab -o jsonpath='{.spec.storageClassName}'` (ai điền?), `k get pvc wffc-lab`, `k describe pvc wffc-lab`. Đợi một phút: vẫn Pending? Ghi `WFFC_REASON=<reason của Event trên PVC>` vào `~/drills/s23/answers.env`." },
       { id: "t5", text: "`~/drills/s23/wffc-pod.yaml`: Pod `wffc-pod` (busybox:1.37, ghi `/data/hello.txt` rồi `sleep 3600`) mount PVC `wffc-lab` ở `/data`. Apply và theo dõi `k get pvc,pv` cùng `k -n local-path-storage get pod -w` (helper Pod). PVC có annotation gì mới (`k get pvc wffc-lab -o yaml | grep selected-node`)? PV sinh ra: hostPath nào, `nodeAffinity` gì, `RECLAIM POLICY` gì? Trên node đó: `sudo ls /opt/local-path-provisioner/`." },
       { id: "t6", text: "`k delete pod wffc-pod --now`, rồi `k delete pvc wffc-lab`. `k get pv`: PV còn không? Thư mục trên node còn không? Ghi `DELETED_PV=<tên PV của vòng này>` vào `~/drills/s23/answers.env`." },
-      { id: "t7", text: "Làm lại t4–t5 (apply lại hai tệp). Lần này **trước khi xoá PVC**: `k patch pv <pv> -p '{\"spec\":{\"persistentVolumeReclaimPolicy\":\"Retain\"}}'`. Xoá Pod rồi PVC. `k get pv --sort-by=.spec.capacity.storage`: PV nháp ở phase nào, `CLAIM` còn ghi gì? Ghi `RETAINED_PV=<tên PV>` và `RETAINED_PHASE=<phase của nó lúc này>`. Dọn: xoá PV Released, xoá thư mục của nó trên node. `k get pv,pvc` chỉ còn shop-data. Trên Mac: `./labs/lab verify cka s23` phải đạt 4/4 (hai PV đã xoá được nhận ra qua journal kubelet: Pod wffc-pod đã mount chúng)." },
+      { id: "t7", text: "Tự kiểm: làm nốt bước cuối — Làm lại t4–t5 (apply lại hai tệp). Lần này **trước khi xoá PVC**: `k patch pv <pv> -p '{\"spec\":{\"persistentVolumeReclaimPolicy\":\"Retain\"}}'`. Xoá Pod rồi PVC. `k get pv --sort-by=.spec.capacity.storage`: PV nháp ở phase nào, `CLAIM` còn ghi gì? Ghi `RETAINED_PV=<tên PV>` và `RETAINED_PHASE=<phase của nó lúc này>`. Dọn: xoá PV Released, xoá thư mục của nó trên node. Rồi kiểm: `k get pv,pvc` chỉ còn `shop-data`; `k get sc` có đúng một lớp mặc định (`local-path (default)`, `WaitForFirstConsumer`, `Delete`); `k -n local-path-storage get deploy local-path-provisioner` Available và Pod chạy trên cka-cp; `k get pod wffc-pod` báo không còn." },
     ],
     hints: [
       "Tải manifest không được: cka-cp cần Internet (`curl -sI https://raw.githubusercontent.com`). Đường dẫn có `v0.0.37` trong URL: đó là cách ghim phiên bản, đừng dùng nhánh `master`.",
@@ -611,9 +600,7 @@ printf 'RETAINED_PV=pvc-e7a85d77-d388-49fa-aa6a-8c312291b27b\\nRETAINED_PHASE=Re
 k delete pv pvc-e7a85d77-d388-49fa-aa6a-8c312291b27b
 ssh cka-w1 sudo rm -rf /opt/local-path-provisioner/pvc-e7a85d77-d388-49fa-aa6a-8c312291b27b_shop_wffc-lab
 k get pv,pvc        # chỉ còn shop-data
-\`\`\`
-
-Lời giải tự động: \`labs/cka/sessions/s23/apply.sh\` (sửa manifest bằng PyYAML thay cho vim, rồi làm đúng các bước trên; chạy lại được).`,
+\`\`\``,
     exam: {
       patterns: [
         "\"Tạo StorageClass X, provisioner Y, WaitForFirstConsumer, đặt làm mặc định\" — YAML từ trang Storage Classes, thêm annotation `storageclass.kubernetes.io/is-default-class: \"true\"`; lớp mặc định cũ phải gỡ annotation (đặt `\"false\"`).",
@@ -642,14 +629,9 @@ Lời giải tự động: \`labs/cka/sessions/s23/apply.sh\` (sửa manifest b�
       "Sau khi xoá PV Retain, dữ liệu vẫn nằm trên node: xoá thư mục bằng tay nếu không cần nữa.",
     ],
     outcome: {
-      md: `Cluster cấp volume theo yêu cầu, như cluster của đề thi. Trên Mac:
+      md: `Cluster cấp volume theo yêu cầu, như cluster của đề thi. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s23
-\`\`\`
-
-Verify kiểm provisioner (phiên bản ghim, Available, chạy trên cka-cp, image helper Pod có tag), StorageClass mặc định duy nhất, đáp án, đã dọn hết PVC/PV nháp mà PV shop-data của s22 vẫn nguyên, và hai PV của vòng Delete/Retain: đúng là PV động mà Pod wffc-pod đã mount (journal kubelet của worker), nay không còn. Sau khi VM khởi động lại, verify chờ Pod provisioner Ready.`,
-      verifyOutput: "lab: kiểm s23\n  (chờ apiserver và local-path-provisioner, nếu đang khởi động: tối đa ~5 phút)\n  ✓ local-path-provisioner (local-path-storage): image ghim phiên bản, Available, Pod chạy trên cka-cp; image helper Pod ghim tag\n  ✓ StorageClass: đúng một mặc định và là local-path (rancher.io/local-path, WaitForFirstConsumer)\n  ✓ answers.env: WFFC_REASON=WaitForFirstConsumer; không còn PVC/PV nháp; PV shop-data vẫn Retain, Bound với shop/shop-data\n  ✓ Vòng Delete và Retain: DELETED_PV, RETAINED_PV là hai PV động Pod wffc-pod đã mount, nay đã xoá; RETAINED_PHASE=Released\n  → 4/4 đạt",
+Tự kiểm bằng cách kiểm provisioner (phiên bản ghim, Available, chạy trên cka-cp, image helper Pod có tag), StorageClass mặc định duy nhất, đáp án, đã dọn hết PVC/PV nháp mà PV shop-data của s22 vẫn nguyên, và hai PV của vòng Delete/Retain: đúng là PV động mà Pod wffc-pod đã mount, nay không còn. Sau khi VM khởi động lại, chờ Pod provisioner Ready.`,
       projectDelta: "Cluster có StorageClass local-path mặc định (WaitForFirstConsumer) do local-path-provisioner cấp. Buổi sau PostgreSQL chạy bằng StatefulSet với volumeClaimTemplates xin volume từ chính lớp này.",
     },
     review: [
@@ -718,16 +700,14 @@ StatefulSet **không** tự biến PostgreSQL thành cụm có bản sao: \`repl
       { label: "kubernetes.io: DNS for Services and Pods (hostname, subdomain)", href: "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/" },
       { label: "Docker Hub: postgres (biến POSTGRES_*, PGDATA)", href: "https://hub.docker.com/_/postgres" },
     ],
-    stateIn: "Đầu ra s23: StorageClass local-path là mặc định duy nhất (WaitForFirstConsumer, provisioner trên cka-cp); PV shop-data Bound; Secret db-cred có DB_USER=shop, DB_PASSWORD, catalog và order đọc hai khoá đó qua secretKeyRef nhưng chưa có DB_URL nên vẫn chạy H2 trong bộ nhớ; cka-w2 mang nhãn role=db, không taint. `./labs/lab begin cka s24` kiểm đầu vào bằng verify của s23, tạo ~/drills/s24 và xoá answers.env cũ. cka-w2 cần Internet để kéo image postgres.",
-    stateOut: "StatefulSet postgres (1 replica, postgres:17.12-alpine3.24, nodeSelector role=db, 100m/128Mi/256Mi, probe pg_isready) và headless Service postgres trong ~/shop/postgres.yaml; postgres-0 trên cka-w2 với PVC data-postgres-0 (local-path, 1Gi), PV của nó Retain; catalog và order có DB_URL=jdbc:postgresql://postgres-0.postgres.shop.svc.cluster.local:5432/shop, sản phẩm và đơn hàng nằm trong PostgreSQL; cka-w2 schedulable, chỉ cka-w2 mang role=db; ~/drills/s24/answers.env.",
     tasks: [
-      { id: "t1", text: "`./labs/lab begin cka s24`. Đo trước: `free -m` trên cka-w2, `k describe quota shop-quota` (còn bao nhiêu `requests.memory`, `pods`?), `k get secret db-cred -o jsonpath='{.data}'` (hai khoá nào?). Đọc phần Tư duy: Pod của StatefulSet có tên gì, PVC tên gì." },
+      { id: "t1", text: "Trên cka-cp, `mkdir -p ~/drills/s24`. Đo trước: `free -m` trên cka-w2, `k describe quota shop-quota` (còn bao nhiêu `requests.memory`, `pods`?), `k get secret db-cred -o jsonpath='{.data}'` (hai khoá nào?). Đọc phần Tư duy: Pod của StatefulSet có tên gì, PVC tên gì." },
       { id: "t2", text: "`~/shop/postgres.yaml`: headless Service `postgres` (`clusterIP: None`, cổng 5432, selector `app: postgres`) và StatefulSet `postgres` (`serviceName: postgres`, 1 replica, image `postgres:17.12-alpine3.24`, `nodeSelector: role: db`, env `POSTGRES_DB=shop`, `POSTGRES_USER`/`POSTGRES_PASSWORD` từ `db-cred` khoá `DB_USER`/`DB_PASSWORD`, `PGDATA=/var/lib/postgresql/data/pgdata`, readiness và liveness `pg_isready -h 127.0.0.1 -U shop -d shop`, requests 100m/128Mi, limits memory 256Mi, `volumeClaimTemplates` tên `data` 1Gi RWO, không ghi lớp, mount ở `/var/lib/postgresql/data`). Apply, `k get pod,pvc -w` cho tới khi `postgres-0` 1/1. PVC nào tự xuất hiện, lớp nào, PV trên node nào? `k logs postgres-0 | tail`." },
       { id: "t3", text: "Vào database: `k exec -it postgres-0 -- psql -U shop -d shop -c '\\l'`. Database `shop` đã có (do `POSTGRES_DB` lúc initdb); nếu bạn bỏ biến đó thì tạo bằng `psql -U shop -d postgres -c 'CREATE DATABASE shop'`. Tên DNS của Pod: `k run tmp --image=busybox:1.37 --rm -it --restart=Never -- nslookup postgres-0.postgres.shop.svc.cluster.local`, rồi `nslookup postgres.shop.svc.cluster.local`: hai tên trả IP gì, có ClusterIP không? Ghi `STS_POD_DNS=<FQDN của postgres-0>` vào `~/drills/s24/answers.env`." },
       { id: "t4", text: "Nối shop vào database: trong `~/shop/catalog.yaml` và `~/shop/order.yaml` thêm env `DB_URL=jdbc:postgresql://postgres-0.postgres.shop.svc.cluster.local:5432/shop` (giữ `DB_USER`/`DB_PASSWORD` từ db-cred). Apply, `k rollout status deploy/catalog deploy/order`. `k logs deploy/order | grep Hikari`: kết nối tới đâu? `k exec postgres-0 -- psql -U shop -d shop -c '\\dt' -c 'select * from products'`. Gọi qua gateway: `k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/products`." },
       { id: "t5", text: "Tạo 3 đơn hàng qua gateway: Job `seed` của s15 làm đúng việc đó (`POST /api/orders` ba lần), nên chạy lại nó: `k replace --force -f ~/shop/seed.yaml`, `k wait job/seed --for=condition=Complete`. Đếm: `k exec postgres-0 -- psql -U shop -d shop -c 'select count(*) from orders'`." },
       { id: "t6", text: "Dữ liệu sống qua restart: `k get pod postgres-0 -o wide` (ghi IP), `k delete pod postgres-0`, `k get pod -w`. Pod mới tên gì, IP gì, PVC nào? Đếm lại orders. `/api/products` qua gateway còn chạy không, có phải restart catalog không? Rồi đặt PV của `data-postgres-0` sang `Retain`: `k patch pv $(k get pvc data-postgres-0 -o jsonpath='{.spec.volumeName}') -p '{\"spec\":{\"persistentVolumeReclaimPolicy\":\"Retain\"}}'` (s25 cần điều này)." },
-      { id: "t7", text: "Đây là lần cuối bạn xoá postgres-0 trong buổi: verify đọc trên Pod hiện tại rằng nó đã đứng Pending (ít nhất 10 giây giữa lúc tạo và lúc được xếp). Thử dời postgres sang cka-w1: `k label node cka-w1 role=db` (giả như cka-w1 là node db mới), `k cordon cka-w2`, `k delete pod postgres-0`. `k get pod postgres-0 -o wide`, `k describe pod postgres-0 | tail -3`: Pod ở đâu, vì sao? Ghi `MOVE_REASON=<câu FailedScheduling>` vào answers.env. Trả lại: `k label node cka-w1 role-`, `k uncordon cka-w2`, chờ `postgres-0` 1/1 trên cka-w2. Trên Mac: `./labs/lab verify cka s24` phải đạt 6/6." },
+      { id: "t7", text: "Tự kiểm: làm nốt bước cuối — Đây là lần cuối bạn xoá postgres-0 trong buổi: Pod sẽ đứng Pending một lúc (ít nhất 10 giây giữa lúc tạo và lúc được xếp) — chính là bằng chứng nó bị ghim. Thử dời postgres sang cka-w1: `k label node cka-w1 role=db` (giả như cka-w1 là node db mới), `k cordon cka-w2`, `k delete pod postgres-0`. `k get pod postgres-0 -o wide`, `k describe pod postgres-0 | tail -3`: Pod ở đâu, vì sao? Ghi `MOVE_REASON=<câu FailedScheduling>` vào answers.env. Trả lại: `k label node cka-w1 role-`, `k uncordon cka-w2`, chờ `postgres-0` 1/1 trên cka-w2. Rồi kiểm: `k get sts postgres` 1/1 và `k get svc postgres` có `CLUSTER-IP None`; `k get pvc data-postgres-0` Bound, PV của nó `Retain`; `k exec postgres-0 -- psql -U shop -d shop -c 'select count(*) from products'` ra 3 và `from orders` ra ít nhất 3; `k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/products` trả sản phẩm; `k get node -L role` chỉ cka-w2 mang `role=db` và không có node nào `SchedulingDisabled`." },
     ],
     hints: [
       "`k create` không sinh được StatefulSet. Chép khung từ trang StatefulSets trên kubernetes.io (ví dụ `web` + `nginx`), hoặc `k create deploy postgres --image=… --dry-run=client -o yaml` rồi đổi `kind`, thêm `serviceName`, `volumeClaimTemplates`, bỏ `strategy`.",
@@ -736,8 +716,8 @@ StatefulSet **không** tự biến PostgreSQL thành cụm có bản sao: \`repl
       "initdb báo `directory \"/var/lib/postgresql/data\" exists but is not empty`: với đĩa có `lost+found` (đĩa cloud, ext4 mới format) thư mục mount không rỗng. Vì thế đặt `PGDATA` vào thư mục con `…/data/pgdata`. local-path tạo thư mục rỗng nên không gặp, nhưng thói quen tốt.",
       "catalog/order CrashLoopBackOff sau khi thêm DB_URL: `k logs <pod> --previous | grep 'Caused by'`. `UnknownHostException` là tên sai hoặc postgres chưa Ready (headless không có bản ghi cho Pod chưa Ready); `password authentication failed` là mật khẩu trong db-cred khác lúc initdb; `database \"shop\" does not exist` là thiếu `POSTGRES_DB`.",
       "Đổi mật khẩu trong Secret sau khi initdb không đổi mật khẩu trong PostgreSQL: biến `POSTGRES_*` chỉ được đọc khi thư mục dữ liệu còn rỗng. Muốn đổi thì `ALTER USER shop PASSWORD …` bằng psql.",
-      "Để `DB_URL` trong Secret `db-cred` (thay vì env thẳng) cũng được, verify chấp nhận; nhưng sửa Secret không đổi template của Deployment, nên phải `k rollout restart deploy/catalog deploy/order` thì Pod mới đọc biến mới (s12).",
-      "`k describe pod postgres-0` khi đang thử dời node: dòng `FailedScheduling` có ba vế cho ba node. Ghi cả câu (verify đòi vế của cka-w1 và vế `were unschedulable` của cka-w2) vào `MOVE_REASON`; câu có dấu nháy nên bọc giá trị bằng nháy kép. Chép câu từ bài này không đủ: verify còn đọc trên Pod `postgres-0` hiện tại rằng nó đã đứng Pending.",
+      "Để `DB_URL` trong Secret `db-cred` (thay vì env thẳng) cũng được; nhưng sửa Secret không đổi template của Deployment, nên phải `k rollout restart deploy/catalog deploy/order` thì Pod mới đọc biến mới (s12).",
+      "`k describe pod postgres-0` khi đang thử dời node: dòng `FailedScheduling` có ba vế cho ba node. Ghi cả câu (câu cần có vế của cka-w1 và vế `were unschedulable` của cka-w2) vào `MOVE_REASON`; câu có dấu nháy nên bọc giá trị bằng nháy kép. Chép câu từ bài này không đủ: bằng chứng thật là chính Pod `postgres-0` đã đứng Pending lúc bạn thử dời.",
     ],
     solution: `Output là của máy soạn bài; tên PV, IP và thời điểm sẽ khác. Context đã ở namespace shop.
 
@@ -963,9 +943,7 @@ k get pod postgres-0 -o jsonpath='{.metadata.creationTimestamp} {.status.conditi
 # 2026-11-18T02:40:22Z 2026-11-18T02:40:38Z      (Pod hiện tại đứng Pending 16 giây; xoá Pod thường: hai mốc trùng nhau)
 \`\`\`
 
-Ba vế cho ba node: cka-w1 có nhãn \`role=db\` nhưng PV của \`data-postgres-0\` chỉ ở cka-w2; cka-cp có taint control plane; cka-w2 đang cordon. Thêm node không cứu được: dữ liệu ở đâu Pod ở đó. Không có bước 7, Pod chỉ Pending với \`didn't match Pod's node affinity/selector\` trên cka-w1 (filter nhãn chạy trước filter volume), và bạn sẽ không thấy lý do thật.
-
-Lời giải tự động: \`labs/cka/sessions/s24/apply.sh\` (sửa hai tệp Deployment bằng PyYAML thay cho vim, rồi làm đúng các bước trên; chạy lại được).`,
+Ba vế cho ba node: cka-w1 có nhãn \`role=db\` nhưng PV của \`data-postgres-0\` chỉ ở cka-w2; cka-cp có taint control plane; cka-w2 đang cordon. Thêm node không cứu được: dữ liệu ở đâu Pod ở đó. Không có bước 7, Pod chỉ Pending với \`didn't match Pod's node affinity/selector\` trên cka-w1 (filter nhãn chạy trước filter volume), và bạn sẽ không thấy lý do thật.`,
     exam: {
       patterns: [
         "\"Tạo StatefulSet X với headless Service Y, mỗi Pod một PVC Z Gi\" — khung từ trang StatefulSets; ba thứ phải khớp: `spec.serviceName` = tên Service, selector = nhãn template, `volumeMounts[].name` = tên trong `volumeClaimTemplates`.",
@@ -994,14 +972,9 @@ Lời giải tự động: \`labs/cka/sessions/s24/apply.sh\` (sửa hai tệp D
       "Xoá StatefulSet không xoá PVC: muốn làm lại sạch thì xoá cả `pvc data-postgres-0` (và PV nếu Retain).",
     ],
     outcome: {
-      md: `shop đọc ghi PostgreSQL thật, dữ liệu sống qua restart. Trên Mac:
+      md: `shop đọc ghi PostgreSQL thật, dữ liệu sống qua restart. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s24
-\`\`\`
-
-Verify kiểm StatefulSet, headless Service và tệp \`~/shop/postgres.yaml\`, PVC và PV (Retain, ghim cka-w2), \`DB_URL\` của catalog và order, đếm bảng bằng \`psql\` trong \`postgres-0\` (3 sản phẩm, ít nhất 3 đơn; \`postgres-0\` phải được tạo sau đơn thứ ba, tức bạn đã xoá nó và dữ liệu vẫn còn), \`/api/products\` qua gateway, node đã trả lại, Pod \`postgres-0\` hiện tại đã đứng Pending lúc thử dời (khoảng cách giữa \`creationTimestamp\` và lúc condition \`PodScheduled\` thành True, vẫn còn sau khi VM khởi động lại vì kubelet giữ nguyên Pod), và hai đáp án. Sau khi VM khởi động lại, verify chờ \`postgres-0\` và các JVM (catalog có thể restart một lần vì lên trước postgres).`,
-      verifyOutput: "lab: kiểm s24\n  (chờ apiserver, postgres-0 và ba Deployment, nếu đang khởi động: tối đa ~13 phút)\n  ✓ StatefulSet postgres 1/1 (postgres:17-alpine, nodeSelector role=db, requests/limits, probe pg_isready, mật khẩu từ db-cred), Pod postgres-0 trên cka-w2; Service postgres headless; ~/shop/postgres.yaml khớp\n  ✓ PVC data-postgres-0 Bound (local-path, 1Gi, RWO), PV của nó Retain và ghim cka-w2\n  ✓ catalog, order: DB_URL=jdbc:postgresql://postgres-0.postgres.shop.svc.cluster.local:5432/shop, DB_USER/DB_PASSWORD từ db-cred, Available; ~/shop/{catalog,order}.yaml khớp\n  ✓ PostgreSQL: products 3 dòng, orders ≥ 3 dòng (psql trong postgres-0); postgres-0 được tạo lại sau đơn thứ ba; gateway /api/products trả 3 sản phẩm\n  ✓ answers.env: MOVE_REASON có “didn't match PersistentVolume's node affinity” và “were unschedulable”; postgres-0 hiện tại đã đứng Pending lúc thử dời; cka-w2 đã uncordon, chỉ cka-w2 mang nhãn role=db\n  ✓ answers.env: STS_POD_DNS=postgres-0.postgres.shop.svc.cluster.local\n  → 6/6 đạt",
+Tự kiểm bằng cách kiểm StatefulSet, headless Service và tệp \`~/shop/postgres.yaml\`, PVC và PV (Retain, ghim cka-w2), \`DB_URL\` của catalog và order, đếm bảng bằng \`psql\` trong \`postgres-0\` (3 sản phẩm, ít nhất 3 đơn; \`postgres-0\` phải được tạo sau đơn thứ ba, tức bạn đã xoá nó và dữ liệu vẫn còn), \`/api/products\` qua gateway, node đã trả lại, Pod \`postgres-0\` hiện tại đã đứng Pending lúc thử dời (khoảng cách giữa \`creationTimestamp\` và lúc condition \`PodScheduled\` thành True), và hai đáp án. Sau khi VM khởi động lại, chờ \`postgres-0\` và các JVM (catalog có thể restart một lần vì lên trước postgres).`,
       projectDelta: "PostgreSQL chạy bằng StatefulSet trên cka-w2, catalog và order dùng nó qua tên postgres-0.postgres. Buổi sau là sự cố: PVC Pending, order mất database và PVC của postgres bị xoá — PV Retain của hôm nay là thứ cứu dữ liệu.",
     },
     review: [
@@ -1088,14 +1061,12 @@ Spring Boot cần kết nối ngay lúc khởi động (\`schema.sql\`), nên l�
       { label: "kubernetes.io: Debug Pods", href: "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/" },
       { label: "kubernetes.io: kubectl logs", href: "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/" },
     ],
-    stateIn: "Đầu ra s24. Trên Mac chạy `./labs/lab begin cka s25`: lệnh kiểm đầu vào rồi **gây sự cố**: \"một đồng nghiệp\" thêm một ứng dụng nháp cần volume, sửa một tệp trong `~/shop/` rồi apply, và \"dọn\" database. `~/shop/order.yaml` được ghi lại bằng một công cụ YAML: comment và cách viết danh sách có thể đổi. Không nói đã làm gì. Bấm giờ 20 phút. Muốn làm lại từ đầu giữa chừng: chạy lại `./labs/lab begin cka s25` (đặt lại sự cố, xoá đáp án cũ). Đừng đọc `labs/cka/breaks/` trước khi làm xong.",
-    stateOut: "Mọi PVC trong shop Bound, không PV Released nào của shop; postgres-0 trên cka-w2 với PVC data-postgres-0 bind vào đúng PV Retain của s24, PostgreSQL giữ đủ dữ liệu như cuối s24; catalog và order đọc ghi bình thường, ~/shop/order.yaml có DB_URL cổng 5432; PVC reports (local-path) Bound và Deployment reports chạy, ~/shop/reports.yaml khớp; ~/drills/s25/answers.env.",
     tasks: [
-      { id: "t1", text: "Toàn cảnh, chưa sửa gì: `k get pod -o wide | grep -v Completed`, `k get pvc,pv`, `k get sts,deploy`. Gọi `k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/products`. Có những triệu chứng nào? Ghi ra trước khi đào." },
+      { id: "t1", text: "Kịch bản (giả sử): một đồng nghiệp vừa thêm một ứng dụng nháp cần volume (`~/shop/reports.yaml`: PVC `reports` xin lớp `fast-ssd` không tồn tại, và Deployment `reports` dùng nó), đổi `DB_URL` trong `~/shop/order.yaml` sang cổng 5433 rồi apply, và \"dọn\" database: xoá StatefulSet `postgres` rồi PVC `data-postgres-0` (PV của nó chuyển sang `Released`, dữ liệu còn trên đĩa cka-w2). `order.yaml` đã bị công cụ YAML ghi lại (comment mất). Bấm giờ 20 phút. Toàn cảnh, chưa sửa gì: `k get pod -o wide | grep -v Completed`, `k get pvc,pv`, `k get sts,deploy`. Gọi `k get --raw /api/v1/namespaces/shop/services/gateway:8080/proxy/api/products`. Có những triệu chứng nào? Ghi ra trước khi đào." },
       { id: "t2", text: "PVC Pending: `k describe pvc` của PVC đó, đọc Events; `k describe pod` của Pod dùng nó (`FailedScheduling` nói gì?). `k get sc`. Sửa `storageClassName` trong tệp của nó ở `~/shop/` cho đúng lớp có thật. Thử `k apply` (đọc lỗi). Trước khi xoá PVC: `k get pvc <pvc> -o jsonpath='{.metadata.finalizers}'`, ghi `PROTECTION_FINALIZER=<finalizer>` vào `~/drills/s25/answers.env`; `k describe pvc <pvc> | grep 'Used By'`. Xoá PVC: nó mất ngay hay đứng Terminating, vì sao (Tư duy)? Apply lại tệp, chờ PVC Bound và Deployment Available (Pod đang Pending tự được xếp khi PVC mới có)." },
       { id: "t3", text: "Database: StatefulSet và PVC của postgres đâu? `k get pv`: PV nào `Released`, CLAIM ghi gì, RECLAIM POLICY gì? `k get pv <pv> -o jsonpath='{.spec.claimRef}'`. Dữ liệu còn không: thư mục của PV nằm ở đâu (`spec.hostPath.path`, `nodeAffinity`), trên node đó `df -h /opt/local-path-provisioner` và `sudo du -sh /opt/local-path-provisioner/*`." },
       { id: "t4", text: "Lấy lại dữ liệu, **đúng thứ tự**: trước tiên cho PV Released giữ chỗ cho `shop/data-postgres-0` (xoá `claimRef.uid` và `claimRef.resourceVersion`, xem Tư duy), `k get pv` phải `Available` với CLAIM vẫn ghi `shop/data-postgres-0`; rồi mới `k apply -f ~/shop/postgres.yaml`. `k get pvc data-postgres-0`: VOLUME có đúng tên PV cũ không? Đếm `orders` bằng psql." },
-      { id: "t5", text: "order: `k get pod -l app=order`, `k logs deploy/order --all-containers --since=10m | grep 'Caused by'`, với Pod CrashLoopBackOff thêm `k logs <pod> --previous`. Câu `Caused by` cuối nói tầng nào hỏng (Tư duy)? Đọc `DB_URL` trong `~/shop/order.yaml`, sửa, apply, `k rollout status deploy/order`. Gọi lại `/api/products` và `GET /api/orders` qua gateway. Trên Mac: `./labs/lab verify cka s25` phải đạt 6/6." },
+      { id: "t5", text: "Tự kiểm: làm nốt bước cuối — order: `k get pod -l app=order`, `k logs deploy/order --all-containers --since=10m | grep 'Caused by'`, với Pod CrashLoopBackOff thêm `k logs <pod> --previous`. Câu `Caused by` cuối nói tầng nào hỏng (Tư duy)? Đọc `DB_URL` trong `~/shop/order.yaml`, sửa, apply, `k rollout status deploy/order`. Gọi lại `/api/products` và `GET /api/orders` qua gateway. Rồi kiểm: `k get pvc` mọi PVC `Bound` và `k get pv` không còn PV `Released` của shop; `k get pvc data-postgres-0 -o jsonpath='{.spec.volumeName}'` đúng tên PV cũ (PV có trước PVC); `k exec postgres-0 -- psql -U shop -d shop -c 'select min(created_at) from orders'` cho đơn hàng cũ nhất có trước PVC hiện tại (dữ liệu của s24, không phải database mới); `k diff -f ~/shop/` rỗng (`order.yaml` có `DB_URL` cổng 5432, `reports.yaml` khớp cluster)." },
     ],
     hints: [
       "Ba lỗi chồng lên nhau và che nhau: lúc chưa có database, order *mới* và catalog đều báo `UnknownHostException`, nên lỗi cổng của order chỉ lộ ra **sau** khi postgres chạy lại. Sửa database trước, đọc log order sau.",
@@ -1104,7 +1075,7 @@ Spring Boot cần kết nối ngay lúc khởi động (\`schema.sql\`), nên l�
       "PV Released mà bạn `k delete pv` là mất dấu dữ liệu (thư mục vẫn trên node, nhưng phải viết tay PV mới trỏ vào nó). Đừng xoá PV: sửa `claimRef`.",
       "Xoá hai trường của claimRef: `k patch pv <pv> --type=json -p '[{\"op\":\"remove\",\"path\":\"/spec/claimRef/uid\"},{\"op\":\"remove\",\"path\":\"/spec/claimRef/resourceVersion\"}]'`. Hoặc `k edit pv <pv>` và xoá hai dòng đó.",
       "Lỡ apply postgres.yaml trước: `k get pvc data-postgres-0` trỏ PV mới (RECLAIM POLICY `Delete`), `psql` báo `relation \"orders\" does not exist`. `k delete sts postgres`, `k delete pvc data-postgres-0` (PV mới bị xoá theo), rồi làm lại t4.",
-      "Nếu ở s24 bạn để `DB_URL` trong Secret `db-cred` (secretKeyRef): sự cố ghi đè env `DB_URL` của order thành giá trị thẳng sai cổng. Sửa bằng giá trị đúng (`…:5432/shop`) hoặc trả lại `secretKeyRef` vào db-cred đều được: verify đọc cả hai.",
+      "Nếu ở s24 bạn để `DB_URL` trong Secret `db-cred` (secretKeyRef): sự cố ghi đè env `DB_URL` của order thành giá trị thẳng sai cổng. Sửa bằng giá trị đúng (`…:5432/shop`) hoặc trả lại `secretKeyRef` vào db-cred đều được: cả hai đều dùng được.",
       "`k logs deploy/order` chọn một Pod bất kỳ của Deployment (có thể là Pod cũ còn chạy). Muốn đúng Pod đang hỏng thì gọi theo tên Pod.",
     ],
     solution: `Quy trình dưới đây là cách tìm ra lỗi, không chỉ lệnh sửa. Output là của máy soạn bài; tên Pod, tên PV và thời điểm sẽ khác.
@@ -1232,9 +1203,7 @@ k get pvc
 # data-postgres-0   Bound   pvc-3d3ef6ae-f7c3-47b0-b059-ffc8fe64e4fc   1Gi     RWO   local-path   …
 # reports           Bound   pvc-0c745895-a850-4dd2-8244-c4989266fa6a   256Mi   RWO   local-path   …
 # shop-data         Bound   shop-data                                  1Gi     RWO   manual       …
-\`\`\`
-
-Lời giải tự động: \`labs/cka/sessions/s25/apply.sh\` (gây đúng sự cố bằng \`breaks/st4-storage/run.sh\` rồi sửa theo các bước trên; sửa tệp bằng PyYAML thay cho vim).`,
+\`\`\``,
     exam: {
       patterns: [
         "\"PVC X đang Pending, sửa để Pod Y chạy\" — `k describe pvc X`: Event chỉ nguyên nhân; sai lớp thì xoá và tạo lại PVC (giữ YAML bằng `k get pvc X -o yaml > x.yaml`, sửa, bỏ `status`/`uid`).",
@@ -1263,14 +1232,9 @@ Lời giải tự động: \`labs/cka/sessions/s25/apply.sh\` (gây đúng sự 
       "Lỗi JDBC: đọc dòng `Caused by` **cuối**, các dòng trên chỉ là Spring bọc lại.",
     ],
     outcome: {
-      md: `Shop có lại database với đủ dữ liệu cũ, và bạn đã đi đúng quy trình PVC → Events → SC/PV → node → log. Trên Mac:
+      md: `Shop có lại database với đủ dữ liệu cũ, và bạn đã đi đúng quy trình PVC → Events → SC/PV → node → log. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s25
-\`\`\`
-
-Verify kiểm mọi PVC Bound và không PV Released; \`data-postgres-0\` bind vào đúng PV cũ (PV có trước PVC, không phải PV vừa cấp); đếm bảng bằng \`psql\` và đơn hàng cũ nhất phải có trước PVC hiện tại (dữ liệu của s24, không phải database mới); \`DB_URL\` của catalog và order, PVC và Deployment \`reports\`, hai tệp trong \`~/shop/\` khớp cluster, và đáp án. Giữa buổi verify không chờ: sự cố còn thì đọc ngay.`,
-      verifyOutput: "lab: kiểm s25\n  (chờ apiserver, postgres-0 và các Deployment, nếu đang khởi động: tối đa ~12 phút)\n  ✓ Mọi PVC trong shop Bound; không PV nào của shop ở Released\n  ✓ postgres-0 Ready trên cka-w2; PVC data-postgres-0 bind vào PV cũ của s24 (Retain), không phải PV mới\n  ✓ PostgreSQL: products 3 dòng, orders ≥ 3 dòng, đơn cũ của s24 còn (psql trong postgres-0)\n  ✓ catalog, order: DB_URL=jdbc:postgresql://postgres-0.postgres.shop.svc.cluster.local:5432/shop, Available, rollout xong; ~/shop/order.yaml khớp\n  ✓ PVC reports Bound với StorageClass có thật; Deployment reports Available (ghi được /reports); ~/shop/reports.yaml khớp\n  ✓ answers.env: PROTECTION_FINALIZER=kubernetes.io/pvc-protection\n  → 6/6 đạt",
+Tự kiểm bằng cách kiểm mọi PVC Bound và không PV Released; \`data-postgres-0\` bind vào đúng PV cũ (PV có trước PVC, không phải PV vừa cấp); đếm bảng bằng \`psql\` và đơn hàng cũ nhất phải có trước PVC hiện tại (dữ liệu của s24, không phải database mới); \`DB_URL\` của catalog và order, PVC và Deployment \`reports\`, hai tệp trong \`~/shop/\` khớp cluster, và đáp án.`,
       projectDelta: "Chặng 4 xong (mốc `st4-done`): PostgreSQL giữ dữ liệu qua restart và qua một lần PVC bị xoá; bạn biết vì sao lưu trữ cục bộ ghim Pod vào node. Chặng 5 mở mạng: Service, DNS, Ingress, Gateway API, NetworkPolicy.",
     },
     review: [

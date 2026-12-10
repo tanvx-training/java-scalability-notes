@@ -5,8 +5,8 @@
 // của từng câu là cách làm của labs/cka/mocks/<id>/files/solve.sh (cùng lệnh; solve.sh chỉ thêm --dry-run | apply
 // để chạy lại được và vòng chờ), mà s52/apply.sh (m1) và s53/apply.sh (m2) chạy và đòi 100/100.
 
-const M1_ALL = "Mọi câu làm trên `cka-cp` (`multipass shell cka-cp`, user ubuntu, `kubectl`/`helm` sẵn), trừ khi câu ghi node khác. Tệp đáp án ghi vào `/opt/m1/` đúng tên câu yêu cầu.";
-const M2_ALL = "Mọi câu làm trên `cka-cp` (`multipass shell cka-cp`, user ubuntu, `kubectl`/`kubeadm` sẵn), trừ khi câu ghi node khác. Tệp đáp án ghi vào `/opt/m2/` đúng tên câu yêu cầu. Cluster dùng chung cho cả 16 câu (đề thật mỗi câu một cluster): sự cố ở một câu có thể làm câu khác chưa làm được — đọc lướt hết đề trước.";
+const M1_ALL = "Mọi câu làm trên `cka-cp` (control plane, user ubuntu, `kubectl`/`helm` sẵn), trừ khi câu ghi node khác. Tệp đáp án ghi vào `/opt/m1/` đúng tên câu yêu cầu.";
+const M2_ALL = "Mọi câu làm trên `cka-cp` (control plane, user ubuntu, `kubectl`/`kubeadm` sẵn), trừ khi câu ghi node khác. Tệp đáp án ghi vào `/opt/m2/` đúng tên câu yêu cầu. Cluster dùng chung cho cả 16 câu (đề thật mỗi câu một cluster): sự cố ở một câu có thể làm câu khác chưa làm được — đọc lướt hết đề trước.";
 
 export const mocks = [
   {
@@ -153,7 +153,7 @@ k -n m1-q4 top pod --sort-by=cpu --no-headers | head -n1 | awk '{print $1}' > /o
 cat /opt/m1/q4-errors.log /opt/m1/q4-top.txt
 \`\`\`
 
-Chấm: mỗi tệp 4 điểm, đúng từng dòng; có đủ dòng ERROR mà lẫn dòng khác (\`--all-containers\`, quên \`grep\`) hay ghi \`m1-q4/<pod>\`, cả dòng của \`top\` thay vì chỉ tên: 2.`,
+Chấm: tệp \`q4-errors.log\` đúng từng dòng (4), tệp \`q4-top.txt\` đúng từng dòng (4). Có đủ dòng ERROR mà lẫn dòng khác (\`--all-containers\`, quên \`grep\`) hay ghi \`m1-q4/<pod>\`, cả dòng của \`top\` thay vì chỉ tên: tệp đó chỉ được 2 thay vì 4.`,
       },
       {
         id: "q5",
@@ -377,10 +377,10 @@ Chấm: m1-old Retain (1), PV m1-data đủ năm trường (2), PVC đúng class
         id: "q12",
         domain: "troubleshooting",
         weight: 8,
-        context: "cka-cp, namespace m1-q12; node cka-w1 (multipass shell cka-w1)",
+        context: "cka-cp, namespace m1-q12; node cka-w1 (ssh cka-w1)",
         text: `Trong \`m1-q12\` có hai Deployment cùng spec: \`dns-probe\` (ghim \`cka-w1\`) và \`dns-probe-w2\` (ghim \`cka-w2\`). Pod của \`dns-probe-w2\` Ready; Pod của \`dns-probe\` không bao giờ Ready vì không phân giải được tên nào. Mọi node đều \`Ready\`.
 
-Tìm nguyên nhân **ở cấp node** trên \`cka-w1\` (vào node bằng \`multipass shell cka-w1\` từ máy Mac) và sửa tận gốc, bền qua lần khởi động lại: sửa đúng tệp cấu hình, không thêm cờ dòng lệnh, không sửa Deployment, không sửa CoreDNS. Sau đó Pod của \`dns-probe\` trên \`cka-w1\` phải Ready.`,
+Tìm nguyên nhân **ở cấp node** trên \`cka-w1\` (vào node bằng \`ssh cka-w1\` từ cka-cp) và sửa tận gốc, bền qua lần khởi động lại: sửa đúng tệp cấu hình, không thêm cờ dòng lệnh, không sửa Deployment, không sửa CoreDNS. Sau đó Pod của \`dns-probe\` trên \`cka-w1\` phải Ready.`,
         solution: `Thời gian mục tiêu: **7 phút**.
 
 Cùng spec, khác node, một bên hỏng: lỗi nằm ở node. \`/etc/resolv.conf\` của Pod do **kubelet của node** viết lúc tạo Pod, \`nameserver\` lấy từ \`clusterDNS\` trong \`/var/lib/kubelet/config.yaml\`. Ở \`cka-w1\` nó trỏ một IP không có Service nào, nên mọi truy vấn hết giờ (\`connection timed out; no servers could be reached\`), còn CoreDNS hoàn toàn khoẻ. kubelet chỉ đọc tệp lúc khởi động, và Pod đang chạy giữ resolv.conf cũ: sửa xong phải restart kubelet **và** tạo lại Pod.
@@ -496,14 +496,14 @@ k get crd -o name | grep 'cert-manager\\.io$' | cut -d/ -f2 > /opt/m1/q15-crds.t
 k explain certificates.spec.subject > /opt/m1/q15-subject.txt
 k get --raw /api/v1/nodes/cka-w2/proxy/configz | python3 -c \\
   'import json,sys; print(json.load(sys.stdin)["kubeletconfig"]["containerRuntimeEndpoint"])' > /opt/m1/q15-cri.txt
-# CNI: trên cka-w2 (multipass shell cka-w2) chạy sudo ls /etc/cni/net.d, hay từ cka-cp:
+# CNI: trên cka-w2 (ssh cka-w2) chạy sudo ls /etc/cni/net.d, hay từ cka-cp:
 k debug node/cka-w2 --image=busybox:1.37 --profile=general -- ls /host/etc/cni/net.d   # in tên Pod debug
 k logs <pod debug>        # 10-calico.conflist, calico-kubeconfig
 echo 10-calico.conflist > /opt/m1/q15-cni.txt
 k delete pod <pod debug>
 \`\`\`
 
-Chấm: đúng tập CRD, không dòng thừa (2) — dán nguyên \`k get crd | grep cert-manager\` (có cột CREATED AT) là 0; tài liệu có đủ các trường con của subject (2); CRI (1; có hay không có \`unix://\` đều được); CNI (1).`,
+Chấm: đúng tập CRD, không dòng thừa (2) — dán nguyên \`k get crd | grep cert-manager\` (có cột CREATED AT) là 0; tài liệu có đủ các trường con của subject (2); CRI (1, có hay không có \`unix://\` đều được); CNI (1).`,
       },
       {
         id: "q16",
@@ -1117,7 +1117,7 @@ Chấm: \`kubeadm join <IP cka-cp>:6443\` (1); token trong lệnh là token th�
         id: "q16",
         domain: "troubleshooting",
         weight: 7,
-        context: "cka-cp, namespace m2-q16; node cka-w2 (multipass shell cka-w2)",
+        context: "cka-cp, namespace m2-q16; node cka-w2 (ssh cka-w2)",
         text: `${M2_ALL}
 
 Pod của Deployment \`toolbox\` trong \`m2-q16\` (ghim \`cka-w2\`) không chạy.
@@ -1131,7 +1131,7 @@ Pod của Deployment \`toolbox\` trong \`m2-q16\` (ghim \`cka-w2\`) không chạ
 \`\`\`bash
 k -n m2-q16 get pod -o wide                                            # ErrImageNeverPull trên cka-w2
 k -n m2-q16 get pod -l app=toolbox -o jsonpath='{.items[0].status.containerStatuses[0].state.waiting.reason}' > /opt/m2/q16-reason.txt
-# trên cka-w2 (multipass shell cka-w2):
+# trên cka-w2 (ssh cka-w2):
 sudo ctr -n k8s.io images import /opt/m2-images/tools.tar
 sudo crictl images | grep m2.lab                                       # m2.lab/tools  1.0
 # lại trên cka-cp: tạo lại Pod cho kubelet thử ngay (không đổi gì của template)

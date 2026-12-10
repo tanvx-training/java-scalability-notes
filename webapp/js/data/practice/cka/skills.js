@@ -14,7 +14,7 @@ const pb = (id) => ({ type: "playbook", id });
 
 export const skills = [
   // ── s01 Multipass, ba VM và ssh ──
-  { id: "lx-multipass-shell", kind: "command", area: "linux", label: "multipass shell cka-cp; multipass exec cka-w1 -- hostname" },
+  { id: "lx-multipass-shell", kind: "command", area: "linux", label: "multipass shell <tên VM>; multipass exec <tên VM> -- hostname" },
   { id: "lx-sudo-i", kind: "command", area: "linux", label: "sudo -i — làm việc bằng root trên node như đề yêu cầu" },
   { id: "lx-ssh-keygen", kind: "command", area: "linux", label: "ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519" },
   { id: "lx-authorized-keys", kind: "path", area: "linux", label: "~/.ssh/authorized_keys (tệp 600, thư mục ~/.ssh 700)" },

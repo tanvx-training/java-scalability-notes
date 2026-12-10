@@ -65,15 +65,13 @@ Hàng cuối cho thấy non-heap của một service shop cỡ 130–140 MiB (32
       { label: "kubernetes.io: Resource Management for Pods and Containers", href: "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/" },
       { label: "kubernetes.io: Pod Quality of Service Classes", href: "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/" },
     ],
-    stateIn: "Đầu ra s16: shop chạy đủ (gateway 2.0 ×2, catalog ×2, order ×1, có probe), chưa có requests/limits, gateway không có JAVA_OPTS; manifest ở ~/shop/. `./labs/lab begin cka s17` kiểm đầu vào bằng verify của s16.",
-    stateOut: "Ba Deployment có requests.cpu, requests.memory, limits.memory ở mọi container (QoS Burstable) và JAVA_OPTS=-XX:MaxRAMPercentage=50, khớp ~/shop/{gateway,catalog,order}.yaml; Deployment nháp oom-lab đã xoá; ~/drills/s17/answers.env.",
     tasks: [
       { id: "t1", text: "Đo trước khi đặt số. `k -n shop get pod -o custom-columns=NAME:.metadata.name,QOS:.status.qosClass` — QoS hiện tại? Với một Pod catalog: `k -n shop exec <pod> -- cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max` (bộ nhớ đang dùng, trần). Gọi `/api/products` vài trăm lần qua ClusterIP của gateway rồi đo lại. Trong cùng Pod: `k -n shop exec <pod> -- sh -c 'java -XX:+PrintFlagsFinal -version | grep -E \" (MaxHeapSize|MaxRAMPercentage) \"'` — heap tối đa mà một JVM mới tính được, từ đâu ra?" },
       { id: "t2", text: "`k set resources` thử trên catalog: `k -n shop set resources deploy/catalog --requests=cpu=200m,memory=256Mi --limits=memory=384Mi`, `k -n shop rollout status deploy/catalog`, đọc lại QoS. Rồi viết vào **tệp**: trong `~/shop/{gateway,catalog,order}.yaml` đặt `resources` cho container chính (gateway 100m/256Mi/384Mi, catalog 200m/256Mi/384Mi, order 100m/256Mi/384Mi — requests.cpu/requests.memory/limits.memory, không `limits.cpu`) **và** cho init container `wait-catalog` của gateway (10m/16Mi/32Mi), thêm biến `JAVA_OPTS` với giá trị `-XX:MaxRAMPercentage=50` cho cả ba. Apply catalog trước, rồi order, gateway; `rollout status` từng cái." },
       { id: "t3", text: "Trong Pod gateway mới: `cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/cpu.max` và `java -XX:MaxRAMPercentage=75 $JAVA_OPTS -XX:+PrintFlagsFinal -version | grep -E \" (MaxHeapSize|MaxRAMPercentage) \"` (đúng thứ tự cờ của ENTRYPOINT: cờ sau thắng). JVM thứ hai này cộng vài chục MiB vào cùng cgroup 384Mi: chạy lúc gateway rảnh, đừng chạy ngay giữa vòng tải. Heap tối đa bây giờ là bao nhiêu MiB?" },
       { id: "t4", text: "Tình huống hỏng: Deployment nháp `oom-lab` (image `shop/catalog:1.0`, 1 replica) với `JAVA_OPTS=-Xmx384m`, requests cpu 50m / memory 384Mi, limit memory 384Mi — tạo trong **một** lần apply (sinh YAML bằng `create deploy $do`, sửa rồi apply). Khi Pod Ready, gọi `k get --raw \"/api/v1/namespaces/shop/pods/<pod>:8080/proxy/internal/alloc?mb=100\"` rồi `…?mb=220`. Đọc `k -n shop get pod -l app=oom-lab` (RESTARTS), `k -n shop describe pod <pod>` (Last State) và `lastState.terminated` bằng jsonpath. Ghi `OOM_REASON=<reason>` và `OOM_EXIT_CODE=<mã>` vào `~/drills/s17/answers.env`. Trên node chạy Pod: `sudo journalctl -k | grep -i 'out of memory'`." },
       { id: "t5", text: "Sửa oom-lab **không tăng limit**: `k -n shop set env deploy/oom-lab JAVA_OPTS=-XX:MaxRAMPercentage=50`, chờ Pod mới, gọi lại alloc 100 rồi 220. Lần này request thứ hai trả lỗi gì, RESTARTS bao nhiêu, `k -n shop logs <pod> | grep -m1 OutOfMemory` in gì? Xoá oom-lab." },
-      { id: "t6", text: "`k describe node cka-w1 | grep -A 8 'Allocated resources'` và phần `Non-terminated Pods` phía trên: cộng tay requests của các Pod trên node, so với số trong bảng. Ghi `QOS_GATEWAY=<QoS của Pod gateway>` vào `answers.env`. Trên Mac: `./labs/lab verify cka s17` phải đạt 7/7." },
+      { id: "t6", text: "Tự kiểm: làm nốt bước cuối — `k describe node cka-w1 | grep -A 8 'Allocated resources'` và phần `Non-terminated Pods` phía trên: cộng tay requests của các Pod trên node, so với số trong bảng. Ghi `QOS_GATEWAY=<QoS của Pod gateway>` vào `answers.env`. Rồi kiểm: `k -n shop get pod -o custom-columns=NAME:.metadata.name,QOS:.status.qosClass` cho `Burstable`; `k -n shop exec deploy/gateway -- sh -c 'echo $JAVA_OPTS'` ra `-XX:MaxRAMPercentage=50`; `k diff -f ~/shop/` rỗng (tệp khớp cluster, kể cả init container `wait-catalog`); `k -n shop get deploy oom-lab` báo không còn." },
     ],
     hints: [
       "`k set resources … -c wait-catalog` sửa được cả init container (đã thử trên lab). Trong tệp, init container nằm ở `initContainers`, cùng khoá `resources` như container chính.",
@@ -230,9 +228,7 @@ k describe node cka-w1 | grep -A 8 'Allocated resources'
 echo QOS_GATEWAY=$(k -n shop get pod -l app=gateway -o jsonpath='{.items[0].status.qosClass}') >> ~/drills/s17/answers.env
 \`\`\`
 
-250m + 200m + 100m = 550m; 256Mi × 2 = 512Mi. Phần trăm tính trên *allocatable*, không trên RAM của VM. Tổng limits được phép vượt 100% (overcommit): kernel chỉ giết khi tiến trình thật sự dùng tới.
-
-Lời giải tự động: \`labs/cka/sessions/s17/apply.sh\` (manifest trong \`labs/cka/sessions/s17/files/\`).`,
+250m + 200m + 100m = 550m; 256Mi × 2 = 512Mi. Phần trăm tính trên *allocatable*, không trên RAM của VM. Tổng limits được phép vượt 100% (overcommit): kernel chỉ giết khi tiến trình thật sự dùng tới.`,
     exam: {
       patterns: [
         "\"Đặt requests/limits cho Deployment X\" — `k set resources deploy/x --requests=… --limits=…` (thêm `-c` khi nhiều container).",
@@ -261,14 +257,9 @@ Lời giải tự động: \`labs/cka/sessions/s17/apply.sh\` (manifest trong \`
       "Không đặt `limits.cpu` cho JVM trừ khi đề bắt: CFS throttling kéo dài khởi động và GC, probe dễ hết giờ.",
     ],
     outcome: {
-      md: `Ba service của shop có requests/limits chọn từ số đo, JVM tính heap theo limit của container. Trên Mac:
+      md: `Ba service của shop có requests/limits chọn từ số đo, JVM tính heap theo limit của container. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s17
-\`\`\`
-
-Verify đọc requests/limits ở mọi container (cả init container), QoS của từng Pod, \`JAVA_OPTS\` và chỗ còn lại cho non-heap, so \`~/shop/*.yaml\` với cluster, kiểm oom-lab đã xoá và ba đáp án.`,
-      verifyOutput: "lab: kiểm s17\n  (chờ apiserver và ba Deployment, nếu đang khởi động: tối đa ~6 phút)\n  ✓ gateway, catalog, order: mọi container (cả init) có requests.cpu, requests.memory, limits.memory ≥ requests\n  ✓ mọi Pod của gateway, catalog, order ở QoS Burstable\n  ✓ JAVA_OPTS của ba Deployment có -XX:MaxRAMPercentage, heap tối đa chừa ≥ 128Mi dưới limits.memory, không -Xmx/-Xms\n  ✓ ~/shop/{gateway,catalog,order}.yaml có resources, khớp Deployment (resources, JAVA_OPTS); Available 2/2/1\n  ✓ answers.env: OOM_REASON=OOMKilled; Deployment oom-lab đã xoá\n  ✓ answers.env: OOM_EXIT_CODE=137 (128 + SIGKILL 9)\n  ✓ answers.env: QOS_GATEWAY=Burstable\n  → 7/7 đạt",
+Tự kiểm bằng cách đọc requests/limits ở mọi container (cả init container), QoS của từng Pod, \`JAVA_OPTS\` và chỗ còn lại cho non-heap, so \`~/shop/*.yaml\` với cluster, kiểm oom-lab đã xoá và ba đáp án.`,
       projectDelta: "shop có requests/limits (QoS Burstable) và JVM đặt MaxRAMPercentage: scheduler biết mỗi Pod cần bao nhiêu, kernel biết trần. Buổi sau đặt hạn mức cho cả namespace.",
     },
     review: [
@@ -328,15 +319,13 @@ Verify đọc requests/limits ở mọi container (cả init container), QoS c�
       { label: "kubernetes.io: Resource Quotas", href: "https://kubernetes.io/docs/concepts/policy/resource-quotas/" },
       { label: "kubernetes.io: Limit Ranges", href: "https://kubernetes.io/docs/concepts/policy/limit-range/" },
     ],
-    stateIn: "Đầu ra s17: ba Deployment có requests/limits (QoS Burstable), JAVA_OPTS=-XX:MaxRAMPercentage=50; namespace shop chưa có quota hay LimitRange. `./labs/lab begin cka s18` kiểm đầu vào bằng verify của s17.",
-    stateOut: "Context của user ubuntu trên cka-cp mặc định namespace shop; ResourceQuota shop-quota (pods 20, requests.cpu 2, requests.memory 3Gi, limits.memory 5Gi) và LimitRange shop-limits (defaultRequest 50m/64Mi, default 128Mi, max 2Gi) khớp ~/shop/{quota,limits}.yaml; shop chạy đủ trong hạn mức; namespace nháp quota-lab đã xoá; ~/drills/s18/answers.env.",
     tasks: [
       { id: "t1", text: "`k config get-contexts` — cột NAMESPACE đang trống. `k config set-context --current --namespace=shop`, chạy lại `get-contexts` và `k get pod` (không `-n`). Từ đây bỏ `-n shop`." },
       { id: "t2", text: "Thử quota trên namespace nháp: `k create ns quota-lab`, `k -n quota-lab create quota pod-cap --hard=pods=2`, `k -n quota-lab create deploy busy --image=busybox:1.37 -- sleep 3600`. Scale `busy` lên 3: lệnh có báo lỗi không? `k -n quota-lab get deploy,rs,pod`, `k -n quota-lab get events --field-selector reason=FailedCreate`. Event gắn vào object loại gì? Ghi `QUOTA_ERROR_KIND=<loại>` vào `~/drills/s18/answers.env`." },
       { id: "t3", text: "Vẫn trong quota-lab: `k -n quota-lab run extra --image=busybox:1.37 -- sleep 3600`. Lỗi in ra ở đâu, loại gì (chữ trong ngoặc sau `Error from server`)? Ghi `POD_QUOTA_ERROR=<loại>`. `k -n quota-lab describe quota`, trả `busy` về 1 replica, rồi `k delete ns quota-lab`." },
       { id: "t4", text: "`~/shop/limits.yaml`: LimitRange `shop-limits`, `type: Container`, `defaultRequest` cpu 50m / memory 64Mi, `default` memory 128Mi, `max` memory 2Gi (không đặt gì cho CPU ngoài defaultRequest: lý do ở gợi ý). Apply, rồi thử: `k run lr-probe --image=busybox:1.37 --dry-run=server -o jsonpath='{.spec.containers[0].resources}' -- true` — Pod nhận gì? Có Pod nào được tạo không?" },
       { id: "t5", text: "`~/shop/quota.yaml`: ResourceQuota `shop-quota` với `pods: \"20\"`, `requests.cpu: \"2\"`, `requests.memory: 3Gi`, `limits.memory: 5Gi` (viết YAML, đừng dùng `create quota`: tệp phải ở `~/shop/`). Apply, `k describe quota,limitrange`. Cộng tay `used` từ requests của các Pod (s17) và so. Bao nhiêu replica catalog nữa thì chạm `requests.memory`?" },
-      { id: "t6", text: "Trên Mac: `./labs/lab verify cka s18` phải đạt 7/7." },
+      { id: "t6", text: "Tự kiểm: `k config view --minify | grep namespace` ra `shop`; `k describe quota shop-quota` (`pods` 20, `requests.cpu` 2, `requests.memory` 3Gi, `limits.memory` 5Gi, cột `Used` nằm dưới `Hard`) và `k describe limitrange shop-limits`; `k run lr-probe --image=busybox:1.37 --dry-run=server -o jsonpath='{.spec.containers[0].resources}' -- true` in requests 50m/64Mi và limit memory 128Mi; `k get ns quota-lab` báo không còn." },
     ],
     hints: [
       "`k scale` thành công không có nghĩa Pod được tạo: quota chặn ở bước ReplicaSet tạo Pod. `READY 2/3` mà không có Pod Pending nào là dấu hiệu.",
@@ -450,9 +439,7 @@ k describe quota,limitrange
 # Container   cpu       -    -    50m              -              -
 \`\`\`
 
-700m = 2×100m (gateway) + 2×200m (catalog) + 100m (order); 1280Mi = 5×256Mi; log-agent chưa khai gì nên tính 0. Init container \`wait-catalog\` (16Mi) không cộng thêm: request của Pod là max(init, tổng container chính). Còn \`3Gi − 1280Mi = 1792Mi\`: bảy replica catalog nữa (256Mi mỗi cái) thì chạm đúng \`requests.memory\`; nhưng \`requests.cpu\` chạm trước, ở replica thứ bảy (700m + 7 × 200m > 2). Cả hai đều xa hơn RAM thật của hai worker: quota là trần hành chính, không thay cho đo \`free -m\`.
-
-Lời giải tự động: \`labs/cka/sessions/s18/apply.sh\` (manifest trong \`labs/cka/sessions/s18/files/\`).`,
+700m = 2×100m (gateway) + 2×200m (catalog) + 100m (order); 1280Mi = 5×256Mi; log-agent chưa khai gì nên tính 0. Init container \`wait-catalog\` (16Mi) không cộng thêm: request của Pod là max(init, tổng container chính). Còn \`3Gi − 1280Mi = 1792Mi\`: bảy replica catalog nữa (256Mi mỗi cái) thì chạm đúng \`requests.memory\`; nhưng \`requests.cpu\` chạm trước, ở replica thứ bảy (700m + 7 × 200m > 2). Cả hai đều xa hơn RAM thật của hai worker: quota là trần hành chính, không thay cho đo \`free -m\`.`,
     exam: {
       patterns: [
         "\"Tạo namespace X với ResourceQuota giới hạn N Pod và M CPU\" — `k create ns x; k create quota q -n x --hard=pods=N,requests.cpu=M`.",
@@ -481,14 +468,9 @@ Lời giải tự động: \`labs/cka/sessions/s18/apply.sh\` (manifest trong \`
       "`--dry-run=server` cho bạn thấy kết quả của admission (mặc định, từ chối) mà không tạo gì.",
     ],
     outcome: {
-      md: `Namespace shop có ngân sách và quy định mặc định; Pod mới không khai gì vẫn mang số. Trên Mac:
+      md: `Namespace shop có ngân sách và quy định mặc định; Pod mới không khai gì vẫn mang số. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s18
-\`\`\`
-
-Verify đọc quota và LimitRange (so với \`~/shop/\`), namespace của context, thử một Pod không khai tài nguyên bằng \`--dry-run=server\`, so \`used\` với \`hard\`, và kiểm hai đáp án cùng namespace nháp đã xoá.`,
-      verifyOutput: "lab: kiểm s18\n  (chờ apiserver và ba Deployment, nếu đang khởi động: tối đa ~6 phút)\n  ✓ ResourceQuota shop-quota: pods, requests.cpu, requests.memory, limits.memory; khớp ~/shop/quota.yaml\n  ✓ LimitRange shop-limits (Container): default.memory, defaultRequest.cpu/memory, max.memory; khớp ~/shop/limits.yaml\n  ✓ kubectl config: namespace của context hiện hành là shop\n  ✓ Pod không khai tài nguyên (--dry-run=server) nhận đúng defaultRequest và default của shop-limits\n  ✓ shop-quota: used ≤ hard mọi khoá; gateway, catalog, order Available 2/2/1\n  ✓ answers.env: QUOTA_ERROR_KIND=ReplicaSet; namespace quota-lab đã xoá\n  ✓ answers.env: POD_QUOTA_ERROR=Forbidden (lỗi khi tạo Pod thẳng vượt quota)\n  → 7/7 đạt",
+Tự kiểm bằng cách đọc quota và LimitRange (so với \`~/shop/\`), namespace của context, thử một Pod không khai tài nguyên bằng \`--dry-run=server\`, so \`used\` với \`hard\`, và kiểm hai đáp án cùng namespace nháp đã xoá.`,
       projectDelta: "shop có ResourceQuota shop-quota và LimitRange shop-limits; context mặc định namespace shop. Buổi sau quyết định Pod chạy trên node nào.",
     },
     review: [
@@ -560,8 +542,6 @@ cka-w1 trượt vì không có nhãn; cka-w2 (có nhãn) và cka-cp trượt vì
       { label: "kubernetes.io: Taints and Tolerations", href: "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/" },
       { label: "kubernetes.io: Pod Priority and Preemption", href: "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/" },
     ],
-    stateIn: "Đầu ra s18: shop chạy đủ trong quota shop-quota và LimitRange shop-limits; context mặc định namespace shop; hai worker chưa có nhãn hay taint nào. `./labs/lab begin cka s19` kiểm đầu vào bằng verify của s18. Manifest nháp của buổi tự viết vào ~/drills/s19/.",
-    stateOut: "cka-w2 mang nhãn role=db, hai worker không taint; catalog có podAntiAffinity preferred theo kubernetes.io/hostname, hai Pod ở hai node; PriorityClass shop-critical (100000) gắn cho gateway; ~/shop/{catalog,gateway,priorityclass}.yaml khớp cluster; db-probe, spread-lab, pinned đã xoá; ~/drills/s19/answers.env.",
     tasks: [
       { id: "t1", text: "`k get node -L role` và `k describe node cka-w1 cka-w2 | grep Taints`. `k label node cka-w2 role=db`, rồi `k taint node cka-w2 dedicated=db:NoSchedule`." },
       { id: "t2", text: "`~/drills/s19/db-probe.yaml`: Pod `db-probe` (busybox:1.37, `sleep 3600`) với `nodeSelector: {role: db}`. Apply. `k get pod db-probe -o wide`, rồi đọc Event `FailedScheduling` (`k describe pod db-probe`). Mỗi vế của câu `0/3 nodes are available: …` nói về node nào? Ghi `PENDING_REASON=<cụm từ chỉ lý do cka-w2 bị loại>` vào `~/drills/s19/answers.env`: chép nguyên cụm từ trong Event, không kèm số node." },
@@ -569,7 +549,7 @@ cka-w1 trượt vì không có nhãn; cka-w2 (có nhãn) và cka-cp trượt vì
       { id: "t4", text: "Deployment nháp `spread-lab` (busybox, `sleep 3600`, 3 replica) với `podAntiAffinity` **required** theo `kubernetes.io/hostname`, chọn chính nhãn `app: spread-lab` (`k explain deploy.spec.template.spec.affinity.podAntiAffinity` khi quên tên trường). Bao nhiêu Pod Running, Pod còn lại vì sao Pending? Xoá spread-lab." },
       { id: "t5", text: "`~/shop/catalog.yaml`: thêm `podAntiAffinity` **preferred** (weight 100, `kubernetes.io/hostname`, `app: catalog`). Apply, `rollout status`, `k get pod -l app=catalog -o wide`: hai Pod phải ở hai node khác nhau (nếu trùng: xoá một Pod và xem Pod thay thế đi đâu)." },
       { id: "t6", text: "Pod `pinned` (busybox, `sleep 3600`) với `nodeName: cka-cp`. Nó có chạy được dù cka-cp có taint không? `k get events --field-selector involvedObject.name=pinned` — thiếu Event nào so với một Pod thường? So với static pod `web-static-cka-w1` của s08 (`ssh cka-w1 ls /etc/kubernetes/manifests`, owner của mirror Pod). Ghi `NODENAME_SKIPS_SCHEDULER=yes` nếu bạn thấy nodeName bỏ qua scheduler, rồi xoá pinned." },
-      { id: "t7", text: "`~/shop/priorityclass.yaml`: PriorityClass `shop-critical`, `value: 100000`, `globalDefault: false`, có `description`. Thêm `priorityClassName: shop-critical` vào Pod template trong `~/shop/gateway.yaml`. Apply cả hai, `rollout status`, `k get pod -l app=gateway -o custom-columns=NAME:.metadata.name,PRIORITY:.spec.priority`. Trên Mac: `./labs/lab verify cka s19` phải đạt 5/5." },
+      { id: "t7", text: "Tự kiểm: làm nốt bước cuối — `~/shop/priorityclass.yaml`: PriorityClass `shop-critical`, `value: 100000`, `globalDefault: false`, có `description`. Thêm `priorityClassName: shop-critical` vào Pod template trong `~/shop/gateway.yaml`. Apply cả hai, `rollout status`. Rồi kiểm: `k get pod -l app=gateway -o custom-columns=NAME:.metadata.name,PRIORITY:.spec.priority` ra 100000; `k get node -L role` (cka-w2 `role=db`) và `k describe node cka-w1 cka-w2 | grep Taints` (không còn taint); `k get pod -l app=catalog -o wide` (hai Pod ở hai node khác nhau); `k diff -f ~/shop/` rỗng; `k get pod db-probe pinned` và `k -n default get deploy spread-lab` báo không còn." },
     ],
     hints: [
       "Toleration phải khớp `key`, `value` (với `operator: Equal`) và `effect` của taint. `operator: Exists` thì không cần `value`.",
@@ -753,9 +733,7 @@ k get pod -l app=gateway -o custom-columns=NAME:.metadata.name,PRIORITY:.spec.pr
 # gateway-55f6b8dc58-ckt2x   100000     shop-critical
 \`\`\`
 
-PriorityClass là object cấp cluster (không namespace). \`spec.priority\` được admission điền từ tên class lúc tạo Pod, và \`value\` của class không sửa được (\`k patch\` trên lab: \`value: Forbidden: may not be changed in an update\`): muốn đổi thì tạo class mới.
-
-Lời giải tự động: \`labs/cka/sessions/s19/apply.sh\` (manifest trong \`labs/cka/sessions/s19/files/\`).`,
+PriorityClass là object cấp cluster (không namespace). \`spec.priority\` được admission điền từ tên class lúc tạo Pod, và \`value\` của class không sửa được (\`k patch\` trên lab: \`value: Forbidden: may not be changed in an update\`): muốn đổi thì tạo class mới.`,
     exam: {
       patterns: [
         "\"Chạy Pod X chỉ trên node có nhãn Y\" — `nodeSelector` hoặc `nodeAffinity` required.",
@@ -785,14 +763,9 @@ Lời giải tự động: \`labs/cka/sessions/s19/apply.sh\` (manifest trong \`
       "Không nhớ tên trường affinity: `k explain pod.spec.affinity --recursive | less`, hoặc chép khung từ kubernetes.io với `:set paste`.",
     ],
     outcome: {
-      md: `Shop biết đặt Pod ở đâu: catalog trải hai worker, gateway được ưu tiên, cka-w2 được đánh dấu cho database. Trên Mac:
+      md: `Shop biết đặt Pod ở đâu: catalog trải hai worker, gateway được ưu tiên, cka-w2 được đánh dấu cho database. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s19
-\`\`\`
-
-Verify đọc nhãn và taint của hai worker, affinity và vị trí của hai Pod catalog, PriorityClass và priority của Pod gateway, so \`~/shop/\` với cluster, kiểm các Pod nháp đã xoá và hai đáp án.`,
-      verifyOutput: "lab: kiểm s19\n  (chờ apiserver và ba Deployment, nếu đang khởi động: tối đa ~6 phút)\n  ✓ cka-w2 có nhãn role=db (chỉ cka-w2); cka-w1, cka-w2 không còn taint, không cordon\n  ✓ catalog: podAntiAffinity preferred theo kubernetes.io/hostname (app=catalog), 2 Pod Ready ở 2 node khác nhau; ~/shop/catalog.yaml khớp\n  ✓ PriorityClass shop-critical (không globalDefault), Pod gateway mang priority của nó; Available 2/2/1; ~/shop/gateway.yaml khớp\n  ✓ answers.env: PENDING_REASON có 'untolerated taint' (Event FailedScheduling của db-probe); Pod db-probe đã xoá\n  ✓ answers.env: NODENAME_SKIPS_SCHEDULER=yes; Pod pinned và Deployment spread-lab đã xoá\n  → 5/5 đạt",
+Tự kiểm bằng cách đọc nhãn và taint của hai worker, affinity và vị trí của hai Pod catalog, PriorityClass và priority của Pod gateway, so \`~/shop/\` với cluster, kiểm các Pod nháp đã xoá và hai đáp án.`,
       projectDelta: "cka-w2 có nhãn role=db (chờ PostgreSQL ở s24); catalog trải hai node, gateway có PriorityClass shop-critical. Buổi sau đo tải thật và co giãn catalog bằng HPA.",
     },
     review: [
@@ -857,15 +830,13 @@ và giữ trong \`[minReplicas, maxReplicas]\`. **Utilization là phần trăm c
       { label: "kubernetes.io: HorizontalPodAutoscaler Walkthrough", href: "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/" },
       { label: "kubernetes-sigs/metrics-server: README (yêu cầu, --kubelet-insecure-tls)", href: "https://github.com/kubernetes-sigs/metrics-server" },
     ],
-    stateIn: "Đầu ra s19: shop có requests CPU (catalog 200m), quota shop-quota còn chỗ, LimitRange shop-limits gán 50m cho container không khai CPU; cka-w2 mang nhãn role=db, catalog trải hai node. Chưa có metrics-server: `kubectl top` báo Metrics API not available. `./labs/lab begin cka s20` kiểm đầu vào bằng verify của s19 và xoá ~/drills/s20/answers.env cũ.",
-    stateOut: "metrics-server v0.9.1 chạy trong kube-system (có --kubelet-insecure-tls), kubectl top có số; HPA catalog autoscaling/v2 (min 2, max 3, CPU 60%, scaleDown 60 giây) trong ~/shop/catalog-hpa.yaml, đã co giãn thật dưới tải và về lại 2; namespace hpa-lab và Pod tải đã xoá; ~/drills/s20/answers.env.",
     tasks: [
       { id: "t1", text: "Trên cka-cp: `k top node` (đọc lỗi). Tải manifest ghim phiên bản: `curl -L -o ~/drills/s20/metrics-server-v0.9.1.yaml https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml`, apply nguyên như vậy. Sau một phút: `k -n kube-system get pod -l k8s-app=metrics-server`, `k get apiservice v1beta1.metrics.k8s.io`, `k -n kube-system logs deploy/metrics-server | head`. Vì sao không có số?" },
       { id: "t2", text: "Sửa tệp manifest: thêm `- --kubelet-insecure-tls` vào `args` của container metrics-server (vim, `:set paste` nếu dán). Apply lại, `k -n kube-system rollout status deploy/metrics-server`. Rồi `k top node`, `k top pod -A --sort-by=cpu`, `k top pod -A --sort-by=memory | head`." },
       { id: "t3", text: "Tình huống hỏng trên namespace nháp: `k create ns hpa-lab`, `k -n hpa-lab create deploy idle --image=busybox:1.37 -- sleep 3600`, `k -n hpa-lab autoscale deploy idle --min=1 --max=2 --cpu=50%`. Sau khoảng 30 giây: `k -n hpa-lab get hpa`, `k -n hpa-lab describe hpa idle`. Ghi `UNKNOWN_REASON=<reason của Event Warning có thông báo missing request for cpu>` vào `~/drills/s20/answers.env`. Sửa bằng `k -n hpa-lab set resources deploy idle --requests=cpu=10m`, chờ TARGETS có số, rồi xoá namespace hpa-lab. Vì sao không làm bài này trong shop?" },
       { id: "t4", text: "Tính chỗ: `k -n shop describe quota shop-quota` và `k describe node cka-w1 cka-w2 | grep -A6 'Allocated resources'`, `free -m` trên hai worker. Thêm một replica catalog tốn bao nhiêu request trong quota? RAM thật bao nhiêu (`k top pod -l app=catalog`)? Buổi này dùng `maxReplicas: 3`." },
       { id: "t5", text: "`k autoscale deploy catalog --min=2 --max=3 --cpu=60%`, `k get hpa catalog -o yaml`. Viết lại thành `~/shop/catalog-hpa.yaml` dạng `autoscaling/v2`: cùng min/max/target, thêm `behavior.scaleDown.stabilizationWindowSeconds: 60` (`k explain hpa.spec.behavior --api-version=autoscaling/v2`). `k apply -f ~/shop/catalog-hpa.yaml`; `k get hpa catalog` phải có số trong TARGETS." },
-      { id: "t6", text: "Mở cửa sổ thứ hai: `k get hpa catalog -w`. Ở cửa sổ đầu sinh tải nhỏ: `k run load --image=busybox:1.37 --restart=Never -- sh -c 'while true; do wget -q -O /dev/null \"http://catalog:8080/internal/burn?ms=100\"; sleep 0.2; done'`. Khi REPLICAS lên 3: `free -m` trên hai worker, `k top pod -l app=catalog`. Rồi xoá Pod load ngay (đừng để tải chạy lâu trên worker 2 GB) và xem bao lâu sau HPA về 2. Ghi `MAX_REPLICAS_SEEN=<số replica cao nhất bạn thấy>`. Trên Mac: `./labs/lab verify cka s20` phải đạt 7/7." },
+      { id: "t6", text: "Tự kiểm: làm nốt bước cuối — Mở cửa sổ thứ hai: `k get hpa catalog -w`. Ở cửa sổ đầu sinh tải nhỏ: `k run load --image=busybox:1.37 --restart=Never -- sh -c 'while true; do wget -q -O /dev/null \"http://catalog:8080/internal/burn?ms=100\"; sleep 0.2; done'`. Khi REPLICAS lên 3: `free -m` trên hai worker, `k top pod -l app=catalog`. Rồi xoá Pod load ngay (đừng để tải chạy lâu trên worker 2 GB) và xem bao lâu sau HPA về 2. Ghi `MAX_REPLICAS_SEEN=<số replica cao nhất bạn thấy>`. Rồi kiểm: `k top nodes` có số (sau khi VM khởi động lại, chờ khoảng một phút cho metrics-server); `k get apiservice v1beta1.metrics.k8s.io` ra `Available True`; `k get hpa catalog` (min 2, max 3, TARGETS có số CPU trên 60%) và `k diff -f ~/shop/catalog-hpa.yaml` rỗng; `k get pod load` và `k get ns hpa-lab` báo không còn." },
     ],
     hints: [
       "`error: Metrics API not available` sau khi đã apply metrics-server: xem APIService (`k get apiservice | grep metrics`) và log của Pod metrics-server trước. `MissingEndpoints` nghĩa là Pod chưa Ready.",
@@ -1022,9 +993,7 @@ k describe hpa catalog | sed -n '/^Events/,$p'
 echo MAX_REPLICAS_SEEN=3 >> ~/drills/s20/answers.env
 \`\`\`
 
-Hai sự kiện cách nhau gần ba phút; sau khi xoá Pod load, catalog về 2 sau khoảng 90 giây. Không có \`behavior\` thì phải chờ thêm năm phút (cửa sổ mặc định 300 giây).
-
-Lời giải tự động: \`labs/cka/sessions/s20/apply.sh\` (cài metrics-server, làm bài hpa-lab, apply HPA; không sinh tải để \`restore\` nhanh, \`MAX_REPLICAS_SEEN\` là số đã đo ở trên).`,
+Hai sự kiện cách nhau gần ba phút; sau khi xoá Pod load, catalog về 2 sau khoảng 90 giây. Không có \`behavior\` thì phải chờ thêm năm phút (cửa sổ mặc định 300 giây).`,
     exam: {
       patterns: [
         "\"Tạo HPA cho Deployment X, min A, max B, CPU C%\" — `k autoscale deploy x --min=A --max=B --cpu=C%`.",
@@ -1053,14 +1022,9 @@ Lời giải tự động: \`labs/cka/sessions/s20/apply.sh\` (cài metrics-serv
       "`k explain hpa.spec.behavior --api-version=autoscaling/v2 --recursive` khi quên tên trường.",
     ],
     outcome: {
-      md: `catalog tự co giãn theo CPU, trong giới hạn hai worker 2 GB chịu được. Trên Mac:
+      md: `catalog tự co giãn theo CPU, trong giới hạn hai worker 2 GB chịu được. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s20
-\`\`\`
-
-Verify kiểm metrics-server (phiên bản ghim, cờ cho kubelet của kubeadm, APIService Available), \`kubectl top nodes\`, HPA so với tệp \`~/shop/catalog-hpa.yaml\` và đang có số CPU, chỗ trong quota cho \`maxReplicas\`, đáp án, và đã dọn Pod tải, namespace nháp. Sau khi VM khởi động lại, verify chờ metrics-server có số (khoảng một phút) trước khi kiểm.`,
-      verifyOutput: "lab: kiểm s20\n  (chờ apiserver, ba Deployment, kubectl top và số CPU của HPA, nếu đang khởi động: tối đa ~10 phút)\n  ✓ metrics-server (kube-system): image ghim phiên bản, có --kubelet-insecure-tls, Available; APIService v1beta1.metrics.k8s.io Available\n  ✓ kubectl top nodes: có số cho cả 3 node\n  ✓ HPA catalog: Deployment catalog, min 2, max 3, CPU Utilization 60%, behavior.scaleDown 60 giây; ~/shop/catalog-hpa.yaml (autoscaling/v2) khớp\n  ✓ HPA catalog đọc được CPU (status.currentMetrics có số, ScalingActive); catalog Available trong khoảng 2..3\n  ✓ shop-quota đủ chỗ cho catalog ở maxReplicas (pods, requests.cpu, requests.memory, limits.memory)\n  ✓ answers.env: MAX_REPLICAS_SEEN=3 (= maxReplicas); không còn Pod lẻ sinh tải trong shop\n  ✓ answers.env: UNKNOWN_REASON=FailedGetResourceMetric (Event của HPA nháp thiếu requests.cpu); namespace hpa-lab đã xoá\n  → 7/7 đạt",
+Tự kiểm bằng cách kiểm metrics-server (phiên bản ghim, cờ cho kubelet của kubeadm, APIService Available), \`kubectl top nodes\`, HPA so với tệp \`~/shop/catalog-hpa.yaml\` và đang có số CPU, chỗ trong quota cho \`maxReplicas\`, đáp án, và đã dọn Pod tải, namespace nháp. Sau khi VM khởi động lại, chờ metrics-server có số (khoảng một phút) trước khi kiểm.`,
       projectDelta: "Mảnh `hpa` của shop xong: catalog có HPA autoscaling/v2 (2–3 replica, CPU 60%), cluster có metrics-server. Buổi sau là sự cố cuối chặng 3: Pod Pending vì nhiều nguyên nhân chồng nhau.",
     },
     review: [
@@ -1134,16 +1098,14 @@ Rolling update che cả hai: Pod cũ vẫn chạy nên shop còn trả lời, \`
       { label: "kubernetes.io: Resource Management for Pods and Containers", href: "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/" },
       { label: "kubernetes.io: Resource Quotas", href: "https://kubernetes.io/docs/concepts/policy/resource-quotas/" },
     ],
-    stateIn: "Đầu ra s20 (metrics-server, HPA catalog 2–3, shop-quota như cuối s18). Trên Mac chạy `./labs/lab begin cka s21`: lệnh kiểm đầu vào rồi **gây sự cố**: \"một đồng nghiệp\" sửa vài tệp trong `~/shop/` rồi apply, động vào node, và chạy một việc nền ở namespace khác. Ba tệp trong `~/shop/` được ghi lại bằng một công cụ YAML: comment và cách viết danh sách có thể đổi. Không nói đã làm gì. Bấm giờ 20 phút. Muốn làm lại từ đầu giữa chừng: chạy lại `./labs/lab begin cka s21` (đặt lại sự cố, xoá đáp án cũ). Đừng đọc `labs/cka/breaks/` trước khi làm xong.",
-    stateOut: "Ba Deployment Available đúng số replica (catalog trong khoảng của HPA), không Pod Pending, không ReplicaSet FailedCreate trong shop; order không nodeSelector; gateway có lại tài nguyên cuối s17; shop-quota như cuối s18; ~/shop/{order,gateway,quota}.yaml khớp cluster; hai worker schedulable; Pod batch-7f và mem-probe ở default đã xoá; ~/drills/s21/answers.env.",
     tasks: [
-      { id: "t1", text: "Toàn cảnh, chưa sửa gì: `k get node`, `k get pod -A -o wide | grep -v Running`, `k -n shop get deploy,rs`. Shop còn trả lời không? Deployment nào có UP-TO-DATE thiếu, ReplicaSet nào `DESIRED 1 CURRENT 0`?" },
+      { id: "t1", text: "Kịch bản (giả sử): một đồng nghiệp vừa sửa vài tệp trong `~/shop/` rồi apply (ba tệp bị công cụ YAML ghi lại, comment mất), động vào một node, và chạy một việc nền ở namespace khác. Kết quả: Pod mới của shop không lên được (Pending, hoặc ReplicaSet báo `FailedCreate`), một worker bị cordon, và một Pod ở `default` ngốn CPU liên tục. Bấm giờ 20 phút. Toàn cảnh, chưa sửa gì: `k get node`, `k get pod -A -o wide | grep -v Running`, `k -n shop get deploy,rs`. Shop còn trả lời không? Deployment nào có UP-TO-DATE thiếu, ReplicaSet nào `DESIRED 1 CURRENT 0`?" },
       { id: "t2", text: "Events toàn cụm: `k get events -A --sort-by=.metadata.creationTimestamp | tail -20`, rồi lọc `k get events -A --field-selector reason=FailedCreate` và `--field-selector reason=FailedScheduling`. Mỗi lỗi thuộc bề mặt nào trong bảng phần Tư duy? Đọc `k -n shop describe quota shop-quota`. Trả quota về giá trị cuối s18 **trong tệp** `~/shop/quota.yaml` rồi apply." },
       { id: "t3", text: "Sau khi quota đúng: Pod mới nào xuất hiện và Pending? `k -n shop describe pod <pod>`: đọc từng vế của `0/3 nodes are available: …` và chỉ ra node nào ứng với vế nào (`k get node --show-labels`, `k describe node | grep -E 'Taints|Unschedulable'`). Sửa từng nguyên nhân ở đúng chỗ (node hay tệp `~/shop/order.yaml`)." },
       { id: "t4", text: "gateway: vì sao ReplicaSet mới vẫn `FailedCreate` dù quota đã đúng? So `requested` trong thông báo với Allocatable của worker (`k describe node cka-w1 | grep -A6 Allocatable`) và với tài nguyên cuối s17 (`k -n shop get pod -l app=gateway -o custom-columns='NAME:.metadata.name,REQ_MEM:.spec.containers[0].resources.requests.memory,LIM_MEM:.spec.containers[0].resources.limits.memory'`). Sửa `~/shop/gateway.yaml`, apply, `rollout status`." },
       { id: "t5", text: "Thử giả thuyết \"1900Mi không vừa node nào\" ở nơi không có quota: Pod `mem-probe` ở namespace `default` (busybox:1.37, `sleep 3600`, `requests.memory: 1900Mi`). Đọc FailedScheduling của nó; ghi `PROBE_REASON=<cụm từ chỉ lý do hai worker bị loại>` vào `~/drills/s21/answers.env` (chép nguyên cụm từ trong Event, không kèm số node), rồi xoá mem-probe." },
       { id: "t6", text: "Có gì làm cụm chậm không? `k top node`, `k top pod -A --sort-by=cpu | head`, `k top pod -A --containers --sort-by=cpu | head -5`. Ghi `HOG_NS=<namespace>` và `HOG_POD=<tên Pod>` của Pod ngốn CPU nhất, rồi xoá nó. Cẩn thận: một JVM của shop vừa rollout (t4) cũng ngốn CPU trong khoảng một phút đầu. Pod cần tìm là Pod *ngoài* `shop` chạy nóng liên tục: xem `top` hai ba lần cách nhau 30 giây; đừng xoá Pod của shop." },
-      { id: "t7", text: "Xác nhận: `k get pod -A | grep -v -E 'Running|Completed'` không còn gì của shop; `k -n shop get deploy` UP-TO-DATE đủ. Ghi thời gian đã dùng. Trên Mac: `./labs/lab verify cka s21` phải đạt 7/7 (chạy lại bao nhiêu lần cũng được)." },
+      { id: "t7", text: "Tự kiểm: `k get pod -A | grep -v -E 'Running|Completed'` không còn gì của shop; `k -n shop get deploy` UP-TO-DATE đủ; `k get node` hai worker `Ready` và không `SchedulingDisabled`; `k -n shop describe quota shop-quota` có `requests.memory` hard 3Gi; `k -n shop get deploy order -o jsonpath='{.spec.template.spec.nodeSelector}'` rỗng; `k diff -f ~/shop/` rỗng; Pod nền ở `default` và `mem-probe` không còn. Ghi thời gian đã dùng." },
     ],
     hints: [
       "Không thấy Pod mới nào dù Deployment đã đổi: lỗi ở bước tạo Pod, xem Event của ReplicaSet (`k -n shop describe rs <rs mới>`), không phải của Pod.",
@@ -1285,7 +1247,7 @@ k -n shop get deploy           # UP-TO-DATE đủ
 k get pod -A | grep -v -E 'Running|Completed'
 \`\`\`
 
-Rồi \`./labs/lab verify cka s21\`. Lời giải tự động \`labs/cka/sessions/s21/apply.sh\` chạy chính kịch bản gây lỗi rồi áp đúng các cách sửa này.`,
+Rồi làm nhiệm vụ Tự kiểm: shop về đúng trạng thái cuối s20, không còn Pod Pending hay ReplicaSet \`FailedCreate\`.`,
     exam: {
       patterns: [
         "\"Pod X Pending, tìm nguyên nhân và sửa\" — `describe pod` → FailedScheduling, đọc từng vế; đối chiếu nhãn, taint, cordon, Allocatable.",
@@ -1314,14 +1276,9 @@ Rồi \`./labs/lab verify cka s21\`. Lời giải tự động \`labs/cka/sessio
       "Sửa ở nguồn: quota, nodeSelector, resources đều sửa trong `~/shop/*.yaml` rồi apply, để lần `k apply -f ~/shop/` sau không đưa lỗi trở lại.",
     ],
     outcome: {
-      md: `Shop về đúng trạng thái cuối s20 sau sự cố lập lịch và tài nguyên. Trên Mac:
+      md: `Shop về đúng trạng thái cuối s20 sau sự cố lập lịch và tài nguyên. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
-\`\`\`bash
-./labs/lab verify cka s21
-\`\`\`
-
-Verify so order, gateway, shop-quota với cuối s20 (và với tệp trong \`~/shop/\`), quét Pod Pending và ReplicaSet FailedCreate trong \`shop\`, kiểm hai worker, kiểm Pod nền và Pod thử ở \`default\` đã xoá, và ba đáp án. Chặng 3 xong: mốc \`st3-done\`.`,
-      verifyOutput: "lab: kiểm s21\n  (chờ apiserver và ba Deployment, nếu đang khởi động: tối đa ~6 phút)\n  ✓ order: không nodeSelector/nodeAffinity, 1/1/1, rollout xong; ~/shop/order.yaml khớp\n  ✓ gateway: tài nguyên như cuối s17 (100m/256Mi/384Mi, init 10m/16Mi/32Mi), 2/2/2, rollout xong; ~/shop/gateway.yaml khớp\n  ✓ shop-quota: pods 20, requests.cpu 2, requests.memory 3Gi, limits.memory 5Gi (như cuối s18); ~/shop/quota.yaml khớp\n  ✓ shop: catalog Available trong khoảng của HPA; không Pod nào Pending, không ReplicaSet FailedCreate\n  ✓ cka-w1, cka-w2: schedulable (không cordon), không taint thừa\n  ✓ answers.env: HOG_NS=default, HOG_POD=batch-7f (Pod ngốn CPU nhất cụm); Pod batch-7f đã xoá\n  ✓ answers.env: PROBE_REASON có 'Insufficient memory' (FailedScheduling của Pod thử mem-probe); mem-probe đã xoá\n  → 7/7 đạt",
+Tự kiểm bằng cách so order, gateway, shop-quota với cuối s20 (và với tệp trong \`~/shop/\`), quét Pod Pending và ReplicaSet FailedCreate trong \`shop\`, kiểm hai worker, kiểm Pod nền và Pod thử ở \`default\` đã xoá, và ba đáp án. Chặng 3 xong: mốc \`st3-done\`.`,
       projectDelta: "shop qua sự cố thứ hai, lần này ở tầng lập lịch và tài nguyên; bạn có quy trình \"Pod có tồn tại không → FailedCreate hay FailedScheduling → từng vế\". Chặng 3 xong (mốc `st3-done`): chặng 4 đưa dữ liệu vào volume và PostgreSQL.",
     },
     review: [
