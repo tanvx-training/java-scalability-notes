@@ -69,35 +69,8 @@ export const program = {
       { id: "ts-net", domain: "troubleshooting", text: "Troubleshoot services and networking" },
     ],
   },
-  env: {
-    tool: "multipass",
-    image: "24.04",
-    // Cluster cài thấp hơn đề một minor để buổi nâng cấp (s42) lên đúng bản thi.
-    k8sInstallMinor: "1.36",
-    k8sTargetMinor: "1.37",
-    vms: [
-      { name: "cka-cp", role: "control plane", cpus: 2, memGB: 3, diskGB: 20 },
-      { name: "cka-w1", role: "worker", cpus: 2, memGB: 2, diskGB: 15 },
-      { name: "cka-w2", role: "worker", cpus: 2, memGB: 2, diskGB: 15 },
-    ],
-    // Chạy từ gốc repo trên máy Mac. <session>, <mock>, <id> là chỗ điền.
-    commands: {
-      up: "./labs/lab up cka",
-      down: "./labs/lab down cka",
-      status: "./labs/lab status cka",
-      shell: "multipass shell cka-cp",
-      begin: "./labs/lab begin cka <session>",
-      check: "./labs/lab check cka <session>",
-      verify: "./labs/lab verify cka <session>",
-      restore: "./labs/lab restore cka <session>",
-      break: "./labs/lab break cka <id>",
-      images: "./labs/lab images cka",
-      mockStart: "./labs/lab mock cka <mock> start",
-      mockScore: "./labs/lab mock cka <mock> score",
-      selftest: "./labs/lab selftest cka",
-      destroy: "./labs/lab destroy cka",
-    },
-  },
+  // Chỉ có nội dung: không dựng lab, không lệnh, không VM.
+  env: { tool: "none" },
   project: {
     summary:
       "Hệ thống \"shop\" gồm ba service Spring Boot viết sẵn — `gateway` (cửa vào, gọi hai service kia), " +

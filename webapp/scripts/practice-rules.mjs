@@ -6,7 +6,9 @@ const nonEmptyStr = (v) => typeof v === "string" && v.trim().length > 0;
 const strList = (v, n) => Array.isArray(v) && v.length >= n && v.every(nonEmptyStr);
 const isObj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
 
-export const ENV_TOOLS = ["multipass", "local"];
+export const ENV_TOOLS = ["multipass", "local", "none"];
+// "none": chương trình chỉ có nội dung, không gắn lab (không VM, không lệnh, không script).
+export const isLabless = (p) => p?.env?.tool === "none";
 export const TASK_KINDS = ["dissect"];
 
 // Hình dạng các trường cấp chương trình: env.tool, labels, book, rules.
@@ -69,6 +71,7 @@ export function sessionContentProblems(p, s) {
 // existsFn(tương đối) → boolean. Trả lỗi dạng đường dẫn thiếu.
 export function sessionLabProblems(p, id, existsFn) {
   const bad = [];
+  if (isLabless(p)) return bad;
   const rel = (f) => `labs/${p.id}/sessions/${id}/${f}`;
   const has = (f) => existsFn(rel(f));
   if (p.env?.tool === "local") {
@@ -118,7 +121,7 @@ export function borrowProblems(p, programsById, milestoneSidsOf) {
       if (lastIdx.has(sp) && i <= lastIdx.get(sp)) bad.push(`${at}: buổi mượn không đi đúng thứ tự tăng của nguồn ${sp}`);
       lastIdx.set(sp, i);
     }
-    const hint = restoreHint(p, s, src);
+    const hint = isLabless(p) || isLabless(src) ? null : restoreHint(p, s, src);
     if (hint) {
       const order = orderedSessions(src).map((x) => x.id);
       const at2 = order.indexOf(hint.session);
@@ -130,6 +133,7 @@ export function borrowProblems(p, programsById, milestoneSidsOf) {
   // An toàn restore (b): đường quay về nguồn qua mọi buổi nguồn không được mượn, kể cả mock.
   for (const sp of sources) {
     const src = programsById.get(sp);
+    if (isLabless(p) || isLabless(src)) continue;
     const order = orderedSessions(src);
     const idx = (sid) => order.findIndex((x) => x.id === sid);
     const msIdx = milestoneSidsOf(sp).map(idx).filter((k) => k >= 0);
@@ -148,7 +152,7 @@ export function borrowProblems(p, programsById, milestoneSidsOf) {
 export function baseProblems(p, programsById, milestonesOf, envText) {
   const bad = [];
   const base = p.env && p.env.base;
-  if (!base) return bad;
+  if (!base || isLabless(p)) return bad;
   const src = programsById.get(base.program);
   if (!src) return [`${p.id}: env.base trỏ chương trình "${base.program}" không có`];
   const from = findSession(src, base.session);
@@ -170,5 +174,30 @@ export function baseProblems(p, programsById, milestonesOf, envText) {
   }
   const want = `LAB_BASE="${base.program} ${base.session}"`;
   if (!String(envText ?? "").split("\n").some((l) => l.trim() === want)) bad.push(`labs/${p.id}/env.sh: thiếu dòng ${want}`);
+  return bad;
+}
+
+// PR15: chương trình `none` không được nhắc lệnh lab (./labs/lab …) trong dữ liệu buổi, đề mock, chặng và project.
+// Mỗi buổi/đề một thông báo, kèm đường dẫn trường (vd. tasks[2].text) để dọn từng chỗ.
+export function labReferenceProblems(p) {
+  if (!isLabless(p)) return [];
+  const RE = /labs\/lab\b/;
+  const bad = [];
+  const walk = (v, path, hits) => {
+    if (typeof v === "string") { if (RE.test(v)) hits.push(path); }
+    else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}[${i}]`, hits));
+    else if (isObj(v)) for (const [k, x] of Object.entries(v)) walk(x, path ? `${path}.${k}` : k, hits);
+  };
+  const scan = (items) => {
+    for (const it of items ?? []) {
+      const hits = [];
+      walk(it, "", hits);
+      if (hits.length) bad.push(`${p.id}/${it.id}: ${hits.length} chỗ nhắc ./labs/lab (${hits.join(", ")})`);
+    }
+  };
+  scan(p.sessions);
+  scan(p.mocks);
+  scan(p.stages);
+  scan(p.project ? [{ id: "project", ...p.project }] : []);
   return bad;
 }

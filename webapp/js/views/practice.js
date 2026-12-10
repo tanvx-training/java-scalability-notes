@@ -17,7 +17,7 @@ import { PROGRAMS, getProgram } from "../data/practice/index.js";
 import {
   RESERVED_SEGMENTS, findSession, findMock, orderedSessions, isPublished, isDone, doneTarget, restoreHint, todayRestoreTarget, baseRestoreFor, doneCount, nextSession, hasExam, skillAreaLabel,
   stageProgress, domainCoverage, projectPieces, reviewFor, weeksLeft, practiceState, sessionKey, taskKey,
-  neighbors, missingRequires, practiceData, workBlockTitle, startStepTitle, hasPracticeBlock, bookDiffRows, isDissect, setDone, setTask, setNote, skillIndex, parseMockResult, addMockResult,
+  neighbors, missingRequires, practiceData, workBlockTitle, startStepTitle, hasPracticeBlock, bookDiffRows, isDissect, setDone, setTask, setNote, skillIndex, parseMockResult, addMockResult, mockRecordFromScores,
 } from "../lib/practice.js";
 
 // Hàm dọn của trang đang mở (timer…), đăng ký qua onCleanup().
@@ -61,6 +61,8 @@ const labCmd = (program, key, values = {}) => {
   return typeof tpl === "string" && tpl ? fill(tpl, values) : null;
 };
 const cmd = (text) => codeNode({ lang: "bash", text });
+// Chương trình chỉ có nội dung (không có lệnh verify) thì không có trạng thái lab để mô tả hay output để so.
+const hasLab = (program) => !!labCmd(program, "verify");
 const BASE_RESTORE_TEXT = "Đưa lab về trạng thái gốc của chương trình (dùng chung VM, trạng thái lab hiện tại bị ghi đè):";
 // Lệnh restore về trạng thái gốc của chương trình (env.base); null nếu không có.
 const baseRestoreCmd = (program, session) => {
@@ -369,7 +371,7 @@ function renderSession(root, program, session) {
   add(skillsBlock(program, session));
 
   if (!isPublished(session)) {
-    add(stateBlock("📥 Trạng thái đầu vào", session.stateIn), stateBlock("📤 Trạng thái đầu ra", session.stateOut));
+    if (hasLab(program)) add(stateBlock("📥 Trạng thái đầu vào", session.stateIn), stateBlock("📤 Trạng thái đầu ra", session.stateOut));
     page.append(emptyState("🚧", "Nội dung buổi này sẽ phát hành ở đợt sau", "Khung buổi đã có; nhiệm vụ, gợi ý và lời giải sẽ bổ sung sau."));
     page.append(sessionNav(program, session));
     pushRecentSession(program, session, idx);
@@ -384,9 +386,11 @@ function renderSession(root, program, session) {
 
   if (session.kind === "mock") {
     // Buổi mock là trang mỏng: dẫn sang danh sách đề, không có khối bài học.
-    add(stateBlock("📥 Trạng thái đầu vào", session.stateIn), stateBlock("📤 Trạng thái đầu ra", session.stateOut));
+    if (hasLab(program)) add(stateBlock("📥 Trạng thái đầu vào", session.stateIn), stateBlock("📤 Trạng thái đầu ra", session.stateOut));
     page.append(block("⏱️ Làm đề mock",
-      h("p", { class: "muted mt0" }, "Buổi này làm trọn một đề thi thử bấm giờ trên cluster lab, rồi dán dòng kết quả vào app để xem điểm theo domain."),
+      h("p", { class: "muted mt0" }, hasLab(program)
+        ? "Buổi này làm trọn một đề thi thử bấm giờ trên cluster lab, rồi dán dòng kết quả vào app để xem điểm theo domain."
+        : "Buổi này làm trọn một đề thi thử bấm giờ trên cluster của bạn, rồi tự chấm từng câu theo lời giải để xem điểm theo domain."),
       h("a", { class: "btn btn-primary", href: `#/practice/${program.id}/mock` }, "Mở danh sách đề mock →")));
     page.append(finishBlock(program, session, state));
     page.append(sessionNav(program, session));
@@ -408,7 +412,7 @@ function renderSession(root, program, session) {
   }
   const baseCmd = baseRestoreCmd(program, session);
   if (baseCmd) page.append(block("🔁 Đưa lab về trạng thái gốc", h("p", { class: "muted mt0" }, BASE_RESTORE_TEXT), cmd(baseCmd)));
-  add(stateBlock("📥 Trạng thái đầu vào", session.stateIn));
+  if (hasLab(program)) add(stateBlock("📥 Trạng thái đầu vào", session.stateIn));
   page.append(tasksBlock(program, session, state));
   page.append(hintsBlock(session));
   add(examBlock(program, session));
@@ -529,7 +533,7 @@ function outcomeBlock(program, session) {
   const o = session.outcome || {};
   const verify = labCmd(program, "verify", { session: session.id });
   return block("✅ Kết quả mong muốn", md(o.md),
-    o.verifyOutput ? [h("p", { class: "small muted mb-1" }, "Output kỳ vọng của ", verify ? h("code", {}, verify) : "bước kiểm", ":"), cmd(o.verifyOutput)] : null,
+    o.verifyOutput && hasLab(program) ? [h("p", { class: "small muted mb-1" }, "Output kỳ vọng của ", verify ? h("code", {}, verify) : "bước kiểm", ":"), cmd(o.verifyOutput)] : null,
     o.projectDelta ? h("p", { class: "small mt-2 mb0" }, h("strong", {}, "Project thay đổi: "), h("span", { html: inlineMd(o.projectDelta) })) : null);
 }
 
@@ -755,6 +759,8 @@ function renderMockPage(root, program, mock) {
       `${program.label} · Mock`));
   const add = (...n) => page.append(...n.filter(Boolean));
 
+  // Không có lệnh chấm của lab: bạn tự chấm từng câu theo lời giải.
+  const selfScore = !labCmd(program, "mockScore");
   const startCmd = mockCmd(program, mock, "start");
   add(block("📋 Trước khi làm",
     h("div", { class: "chip-row mb-3" }, examDomains(program).map((d) => h("span", { class: "badge badge-blue" }, `${d.label} ${d.weight}%`))),
@@ -765,7 +771,7 @@ function renderMockPage(root, program, mock) {
   const startBtn = h("button", { class: "btn btn-primary", type: "button" }, "▶ Bắt đầu đếm giờ");
   startBtn.addEventListener("click", () => {
     startBtn.disabled = true;
-    const cd = createCountdown({ totalSec: mock.durationMin * 60, onEnd: () => toast("Hết giờ. Chấm đề và dán dòng kết quả bên dưới.", "info", 6000) });
+    const cd = createCountdown({ totalSec: mock.durationMin * 60, onEnd: () => toast(selfScore ? "Hết giờ. Tự chấm từng câu bên dưới." : "Hết giờ. Chấm đề và dán dòng kết quả bên dưới.", "info", 6000) });
     clockSlot.append(cd.el);
     cd.start();
     onCleanup(cd.stop);
@@ -776,6 +782,7 @@ function renderMockPage(root, program, mock) {
   const marked = new Set();
   const markCount = h("span", { class: "faint" });
   const solutionSlots = new Map();
+  const scoreInputs = new Map();
   const list = h("div", {}, questions.map((q, i) => {
     const dom = examDomains(program).find((d) => d.id === q.domain);
     const box = h("input", { type: "checkbox" });
@@ -787,6 +794,13 @@ function renderMockPage(root, program, mock) {
     });
     const slot = h("div", {});
     solutionSlots.set(q.id, slot);
+    let scoreRow = null;
+    if (selfScore) {
+      if (q.solution) slot.append(reveal("🔓 Xem lời giải", md(q.solution)));
+      const sc = h("input", { class: "input", type: "number", min: "0", max: String(q.weight), step: "1", placeholder: "0", style: "width:6rem", "aria-label": `Điểm câu ${i + 1}` });
+      scoreInputs.set(q.id, sc);
+      scoreRow = h("label", { class: "small muted flex mt-2" }, "Điểm bạn tự chấm: ", sc, ` / ${q.weight}`);
+    }
     card.append(...[
       h("div", { class: "card-head" }, h("strong", {}, `Câu ${i + 1}`),
         h("span", { class: "chip-row" },
@@ -795,7 +809,7 @@ function renderMockPage(root, program, mock) {
       q.context ? h("p", { class: "small muted mt0" }, `Làm việc trên: ${q.context}`) : null,
       md(q.text),
       h("label", { class: "small muted flex mt-2" }, box, " Đánh dấu để quay lại"),
-      slot].filter(Boolean));
+      slot, scoreRow].filter(Boolean));
     return card;
   }));
   add(h("div", { class: "card-head" }, h("strong", {}, "📝 Danh sách câu"), markCount), list);
@@ -804,20 +818,48 @@ function renderMockPage(root, program, mock) {
   const input = h("input", { class: "input grow", type: "text", placeholder: "devprep-mock:v1:…", "aria-label": "Dòng kết quả mock" });
   const err = h("p", { class: "pr-err small mb0", role: "alert" });
   const out = h("div", { class: "mt-3" });
+  const showSolutions = () => {
+    for (const q of questions) {
+      const slot = solutionSlots.get(q.id);
+      if (slot && q.solution) slot.replaceChildren(reveal("🔓 Lời giải", md(q.solution)));
+    }
+  };
+  const localDate = () => {
+    const d = new Date();
+    const p2 = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  };
+  const submitScores = () => {
+    const scores = {};
+    for (const q of questions) {
+      const raw = scoreInputs.get(q.id).value.trim();
+      if (raw === "") continue;
+      scores[q.id] = Number(raw);
+    }
+    let rec;
+    try { rec = mockRecordFromScores(program, mock, scores, localDate()); } catch (e) {
+      if (!(e instanceof RangeError)) throw e;
+      err.textContent = e.message;
+      return;
+    }
+    err.textContent = "";
+    if (!addMockResult(rec)) toast("Điểm này đã lưu trước đó (cùng ngày, cùng điểm), không lưu thêm lần nữa.", "info", 4000);
+    out.replaceChildren(h("strong", {}, "Điểm lần này"), scoreTable(program, rec));
+  };
   const submit = () => {
     const r = parseMockResult(input.value, program);
     err.textContent = r.ok ? "" : r.error;
     if (!r.ok) return;
     if (!addMockResult(r.record)) toast("Dòng kết quả này đã lưu trước đó, không lưu thêm lần nữa.", "info", 4000);
     out.replaceChildren(h("strong", {}, "Điểm lần này"), scoreTable(program, r.record));
-    for (const q of questions) {
-      const slot = solutionSlots.get(q.id);
-      if (slot && q.solution) slot.replaceChildren(reveal("🔓 Lời giải", md(q.solution)));
-    }
+    showSolutions();
     input.value = "";
   };
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
-  add(block("📥 Kết quả",
+  add(selfScore ? block("📥 Tự chấm",
+    h("p", { class: "muted small mt0" }, "Làm xong, mở lời giải từng câu, đối chiếu rồi nhập điểm bạn tự chấm (số nguyên từ 0 đến điểm tối đa của câu; câu để trống tính 0):"),
+    h("div", { class: "flex mt-2" }, h("button", { class: "btn btn-primary", type: "button", onclick: submitScores }, "Lưu điểm")),
+    err, out) : block("📥 Kết quả",
     h("p", { class: "muted small mt0" }, "Sau khi làm xong, chấm đề rồi dán dòng kết quả in ra:"), mockCmd(program, mock, "score"),
     h("div", { class: "flex mt-2" }, input, h("button", { class: "btn btn-primary", type: "button", onclick: submit }, "Lưu kết quả")),
     err, out));

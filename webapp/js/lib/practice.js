@@ -257,6 +257,34 @@ export function parseMockResult(line, program) {
   return { ok: true, record: { program: programId, mock: mockId, date, total, byDomain } };
 }
 
+// Bản ghi mock từ điểm tự chấm từng câu: scores = { [id câu]: điểm nguyên 0…weight }; câu bỏ trống tính 0.
+// Cùng hình dạng với parseMockResult(formatMockLine(...)).record. Điểm hoặc ngày sai thì ném RangeError.
+export function mockRecordFromScores(program, mock, scores, date) {
+  if (!validDate(date)) throw new RangeError(`Ngày không hợp lệ: ${date}.`);
+  const qs = (mock && mock.questions) || [];
+  const given = scores || {};
+  for (const id of Object.keys(given)) {
+    if (!qs.some((q) => q.id === id)) throw new RangeError(`Không có câu ${id}.`);
+  }
+  const byDomain = {};
+  for (const d of (program.exam && program.exam.domains) || []) byDomain[d.id] = { got: 0, max: 0 };
+  for (const q of qs) {
+    const v = byDomain[q.domain];
+    if (!v) throw new RangeError(`Domain lạ: ${q.domain}.`);
+    const got = q.id in given ? given[q.id] : 0;
+    if (typeof got !== "number" || !Number.isInteger(got) || got < 0 || got > q.weight) {
+      throw new RangeError(`Điểm câu ${q.id} phải là số nguyên từ 0 đến ${q.weight}.`);
+    }
+    v.got += got;
+    v.max += q.weight;
+  }
+  const vals = Object.values(byDomain);
+  const got = vals.reduce((a, v) => a + v.got, 0);
+  const max = vals.reduce((a, v) => a + v.max, 0);
+  const total = max > 0 ? Math.round((got / max) * 100) : 0;
+  return { program: program.id, mock: mock.id, date, total, byDomain };
+}
+
 // ---- Chuẩn hoá trạng thái đã lưu ----
 // localStorage có thể chứa giá trị sai hình dạng (tệp nhập tay hay của app khác qua importAll): null, mảng,
 // chuỗi, số… Mọi lần đọc đều qua đây để trang Thực hành không bao giờ văng lỗi vì dữ liệu lưu.

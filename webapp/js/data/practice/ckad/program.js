@@ -61,33 +61,8 @@ export const program = {
       { id: "nw-ingress", domain: "networking", text: "Use Ingress rules to expose applications" },
     ],
   },
-  env: {
-    tool: "multipass",
-    image: "24.04",
-    // Dùng chung ba VM với CKA; trạng thái gốc = CKA sau buổi s42 (cluster 1.37).
-    vms: [
-      { name: "cka-cp", role: "control plane", cpus: 2, memGB: 3, diskGB: 20 },
-      { name: "cka-w1", role: "worker", cpus: 2, memGB: 2, diskGB: 15 },
-      { name: "cka-w2", role: "worker", cpus: 2, memGB: 2, diskGB: 15 },
-    ],
-    base: { program: "cka", session: "s42" },
-    // Chạy từ gốc repo trên máy Mac. <session>, <mock>, <id> là chỗ điền. Không có `destroy`: VM thuộc về CKA.
-    commands: {
-      up: "./labs/lab up ckad",
-      down: "./labs/lab down ckad",
-      status: "./labs/lab status ckad",
-      shell: "multipass shell cka-cp",
-      begin: "./labs/lab begin ckad <session>",
-      check: "./labs/lab check ckad <session>",
-      verify: "./labs/lab verify ckad <session>",
-      restore: "./labs/lab restore ckad <session>",
-      break: "./labs/lab break ckad <id>",
-      images: "./labs/lab images ckad",
-      mockStart: "./labs/lab mock ckad <mock> start",
-      mockScore: "./labs/lab mock ckad <mock> score",
-      selftest: "./labs/lab selftest ckad",
-    },
-  },
+  // Chỉ có nội dung: không dựng lab, không lệnh, không VM.
+  env: { tool: "none" },
   project: {
     summary:
       "Hệ thống \"shop\" quen thuộc từ CKA — `gateway`, `catalog`, `order` viết bằng Spring Boot cùng một PostgreSQL — nay nhìn bằng mắt " +
