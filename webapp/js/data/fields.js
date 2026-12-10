@@ -196,21 +196,25 @@ export const FIELDS = {
 export const FIELD_ORDER = ["kubernetes", "sysprog", "java", "modern-java", "effective-java", "wgjd", "under-hood", "jcip", "ocnj", "jpa", "ddia", "pg-internals", "kafka", "modern-concurrency", "spring-start", "spring-security", "senior-java", "flashsale"];
 export const DEFAULT_FIELD = "kubernetes";
 
-// Thứ tự, nhãn và icon của từng module trong sidebar.
-// Lấy nguyên từ index.html cũ để người dùng Kubernetes không thấy khác đi.
+// Thứ tự, nhãn và nhóm của từng module. Thanh bên dạng cây đọc bảng này:
+// - nhóm có mục `global: true` thành phần "Của tôi" (không thuộc lĩnh vực nào);
+// - các mục còn lại là lá dưới nút lĩnh vực đang mở, theo đúng thứ tự ở đây,
+//   và `title` của nhóm là nhãn nhóm module ở trang Tổng quan.
+// Thêm module mới: thêm một mục vào đúng nhóm — cây và trang Tổng quan tự có.
 export const NAV_GROUPS = [
   // Nhóm global: mục có `global: true` hiện ở MỌI lĩnh vực (module thuộc GLOBAL_MODULES),
   // navFor() giữ lại chúng dù không nằm trong FIELDS[].modules.
-  { title: "Kế hoạch", items: [
+  { title: "Của tôi", items: [
+      { id: "home",       label: "Tổng quan",       icon: "🌳", href: "#/", global: true },
       { id: "planner",    label: "Kế hoạch tuần",   icon: "🗓️", href: "#/planner", global: true },
       { id: "practice",   label: "Thực hành",       icon: "🛠️", href: "#/practice", global: true } ] },
-  { title: "Tổng quan", items: [
-      { id: "dashboard",  label: "Bảng điều khiển", icon: "🏠", href: "#/" },
+  { title: "Định hướng", items: [
+      { id: "dashboard",  label: "Tổng quan lĩnh vực", icon: "🏠", href: "#/dashboard" },
       { id: "guide",      label: "Hướng dẫn học",   icon: "🧭", href: "#/guide" },
       { id: "certs",      label: "Chứng chỉ K8s",   icon: "🎓", href: "#/certs" },
       { id: "roadmap",    label: "Lộ trình học",    icon: "🗺️", href: "#/roadmap" },
       { id: "tracker",    label: "Ma trận năng lực", icon: "📊", href: "#/tracker" } ] },
-  { title: "Học & tham khảo", items: [
+  { title: "Học", items: [
       { id: "docs",       label: "Tài liệu",        icon: "📚", href: "#/docs" },
       { id: "commands",   label: "Thực hành nhanh", icon: "⚡", href: "#/commands" } ] },
   { title: "Luyện tập", items: [
@@ -226,9 +230,10 @@ export function isField(id) {
 }
 
 // Module toàn cục: có ở MỌI lĩnh vực, không cần dữ liệu riêng. "settings" vào từ
-// chân sidebar; "planner" (Kế hoạch tuần, lịch 104 tuần) và "practice" (Thực hành) là mục nav `global: true`.
+// chân sidebar; "home" (Tổng quan — cây kiến thức, `#/`), "planner" (Kế hoạch tuần,
+// lịch 104 tuần) và "practice" (Thực hành) là mục nav `global: true`.
 // Không khai trong FIELDS[].modules để bất biến #5/#7 không phải biết tới nó.
-export const GLOBAL_MODULES = ["planner", "practice", "settings"];
+export const GLOBAL_MODULES = ["home", "planner", "practice", "settings"];
 
 export function moduleAllowed(fieldId, moduleId) {
   if (!isField(fieldId)) return false;

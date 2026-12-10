@@ -22,9 +22,9 @@ export function setCurrentField(id) {
   return true;
 }
 
-// Chuyển lĩnh vực rồi điều hướng (mặc định về bảng điều khiển). Nếu hash không đổi
-// thì tự phát hashchange để app.js render lại và đồng bộ sidebar.
-export function goToField(id, hash = "#/") {
+// Chuyển lĩnh vực rồi điều hướng (mặc định về trang tổng quan của lĩnh vực). Nếu
+// hash không đổi thì tự phát hashchange để app.js render lại và đồng bộ sidebar.
+export function goToField(id, hash = "#/dashboard") {
   setCurrentField(id);
   if (location.hash === hash || (hash === "#/" && (location.hash === "" || location.hash === "#"))) {
     window.dispatchEvent(new HashChangeEvent("hashchange"));

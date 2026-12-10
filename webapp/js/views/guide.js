@@ -131,7 +131,7 @@ function pathPosition(fieldKey) {
     return h("p", { class: "muted small", style: "margin:-8px 0 18px" },
       "🧭 ", h("strong", {}, SPINE.label), " — đi qua cả ba con đường theo thời gian: ",
       SPINE.stages.map((s, i) => [i ? " → " : null,
-        s.path ? h("a", { href: "#/", onclick: (e) => { e.preventDefault(); goToField(PATHS[s.path].fields[0]); } }, `${PATHS[s.path].icon} ${PATHS[s.path].label}`)
+        s.path ? h("a", { href: "#/dashboard", onclick: (e) => { e.preventDefault(); goToField(PATHS[s.path].fields[0]); } }, `${PATHS[s.path].icon} ${PATHS[s.path].label}`)
                : h("span", { class: "faint" }, "DevOps")]));
   }
   const pos = positionOfField(fieldKey);

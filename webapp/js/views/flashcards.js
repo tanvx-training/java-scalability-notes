@@ -233,7 +233,7 @@ function renderSession(root, cards) {
           class: "btn btn-primary",
           onclick: () => { root.innerHTML = ""; renderSetup(root); },
         }, "Phiên mới"),
-        h("a", { class: "btn", href: "#/" }, "Về bảng điều khiển"))
+        h("a", { class: "btn", href: "#/dashboard" }, "Về tổng quan lĩnh vực"))
     );
   }
 

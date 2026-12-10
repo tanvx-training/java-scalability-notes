@@ -1,23 +1,30 @@
-// Bảng điều khiển — điểm vào của một lĩnh vực: con đường đang đi, đang học tới đâu,
-// bước tiếp theo theo Hướng dẫn học, số liệu tiến độ, khu vực học tập, lĩnh vực khác.
+// Tổng quan lĩnh vực (`#/dashboard`) — điểm vào của một lĩnh vực: vị trí trong cây,
+// con đường đang đi, bước tiếp theo theo Hướng dẫn học, số liệu tiến độ, khu vực học tập.
+// Các lĩnh vực khác nằm ở cây kiến thức (trang Tổng quan `#/` và thanh bên).
 
 import { h, sectionTitle, statCard, fmtRelative } from "../lib/ui.js";
-import { FIELDS, FIELD_ORDER, moduleAllowed } from "../data/fields.js";
+import { FIELDS, moduleAllowed } from "../data/fields.js";
 import { PATHS, SPINE, positionOfField } from "../data/paths.js";
 import { getDocs, getMatrices, getTracks } from "../data/index.js";
 import { labs } from "../data/kubernetes/labs.js";
 import { currentField, goToField } from "../lib/field.js";
 import { recentItems, streakInfo } from "../lib/activity.js";
-import { roadmapStats, docsStats, flashStats, quizStats, examStats, matrixStats, interviewStats, fieldSummary, trackStats } from "../lib/stats.js";
+import { roadmapStats, docsStats, flashStats, quizStats, examStats, matrixStats, interviewStats, trackStats } from "../lib/stats.js";
 import { fieldProgress } from "../lib/guides.js";
 import { planSummary, fmtRange } from "../lib/plan.js";
 import { programsOfField } from "../data/practice/index.js";
 import { practiceState, nextSession, orderedSessions } from "../lib/practice.js";
+import { fieldPct, crumbOf } from "../lib/tree.js";
 
-// Tiến độ đại diện: lộ trình nếu có, không thì tài liệu đã đọc.
-function fieldPct(id) {
-  const rm = roadmapStats(id);
-  return rm.total ? rm.pct : docsStats(id).pct;
+// Breadcrumb theo cây: Tổng quan / Con đường / chặng · lĩnh vực.
+function treeCrumb(fieldKey) {
+  const c = crumbOf(fieldKey);
+  const f = FIELDS[fieldKey];
+  const step = c.step && c.step.includes("/") ? `${c.step.split("/")[0]} · ` : c.step ? `${c.step} · ` : "";
+  return h("nav", { class: "breadcrumb", "aria-label": "Vị trí trong cây" },
+    h("a", { href: "#/" }, "Tổng quan"), " / ",
+    c.pathLabel ? [h("span", {}, c.pathLabel), " / "] : null,
+    h("span", { "aria-current": "page" }, `${step}${f.short ?? f.label}`));
 }
 
 export function render(root) {
@@ -38,6 +45,7 @@ export function render(root) {
 
   // ---- Hero theo lĩnh vực ----
   page.append(
+    treeCrumb(fieldKey),
     h("div", { class: "hero" },
       h("div", { class: "hero-ico", "aria-hidden": "true" }, field.icon),
       h("h1", {}, h("span", {}, field.icon), field.label),
@@ -128,24 +136,6 @@ export function render(root) {
   ].filter(Boolean);
   page.append(sectionTitle("Khu vực học tập", areas.length), h("div", { class: "grid grid-2" }, areas));
 
-  // ---- Các lĩnh vực khác (bấm để chuyển) ----
-  const others = FIELD_ORDER.filter((id) => id !== fieldKey);
-  page.append(sectionTitle("Lĩnh vực khác", others.length,
-    h("span", { class: "faint" }, "Bấm để chuyển · hoặc dùng bộ chọn ở thanh bên")));
-  const grid = h("div", { class: "grid grid-auto-sm" });
-  for (const id of others) {
-    const f = FIELDS[id];
-    const pct = fieldPct(id);
-    const sum = fieldSummary(id);
-    grid.append(h("button", { class: "card card-link field-card", type: "button", onclick: () => goToField(id) },
-      h("span", { class: "f-ico" }, f.icon),
-      h("span", { class: "f-txt" },
-        h("strong", {}, f.label),
-        h("small", {}, sum.text),
-        h("span", { class: `progress thin${pct >= 100 ? " green" : ""}` }, h("span", { style: `width:${pct}%` })))));
-  }
-  page.append(grid);
-
   root.append(page);
 }
 
@@ -160,7 +150,7 @@ function pathCard(fieldKey) {
     const pct = fieldPct(id);
     return h("a", {
       class: `path-node${id === fieldKey ? " hl" : ""}${pct >= 100 ? " done" : ""}${extraCls}`,
-      href: "#/", title: f.desc,
+      href: "#/dashboard", title: f.desc,
       onclick: (e) => { e.preventDefault(); goToField(id); },
     }, `${f.icon} ${f.label}`, h("small", {}, `${pct}%`));
   };
@@ -211,8 +201,8 @@ function spineCard() {
     h("div", { class: "spine-stages" }, stages));
 }
 
-// Thẻ 🗓️ Tuần này — có ở mọi lĩnh vực vì kế hoạch là toàn cục.
-function planCard() {
+// Thẻ 🗓️ Tuần này — có ở mọi lĩnh vực vì kế hoạch là toàn cục; trang Tổng quan dùng lại.
+export function planCard() {
   const ps = planSummary();
   if (!ps.started) {
     return h("a", { class: "card card-link plan-dash mb-4", href: "#/planner" },

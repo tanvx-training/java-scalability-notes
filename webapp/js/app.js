@@ -1,14 +1,17 @@
-// DevPrep — shell của ứng dụng: router theo hash, theme, sidebar mobile, bộ chọn
-// lĩnh vực hai tầng (con đường → lĩnh vực), tìm kiếm toàn cục, phím tắt.
+// DevPrep — shell của ứng dụng: router theo hash, theme, sidebar mobile, thanh bên
+// dạng cây (Con đường › Lĩnh vực › Module), tìm kiếm toàn cục, phím tắt.
+// `#/` là Tổng quan toàn cục; `#/dashboard` là tổng quan của lĩnh vực đang học.
 
 import { store } from "./lib/store.js";
-import { currentField, setCurrentField } from "./lib/field.js";
+import { currentField, setCurrentField, goToField } from "./lib/field.js";
 import { h, openOverlay, hasOpenOverlay } from "./lib/ui.js";
 import { openSearch } from "./lib/search.js";
-import { roadmapStats, docsStats, fieldSummary, trackStats } from "./lib/stats.js";
-import { FIELDS, FIELD_ORDER, navFor, moduleAllowed } from "./data/fields.js";
-import { PATHS, PATH_ORDER, SPINE, positionOfField } from "./data/paths.js";
-import { fieldOfDoc, fieldOfTrack, fieldOfMatrixModule, getTracks } from "./data/index.js";
+import { pathTree, spineNode, globalItems, fieldModules } from "./lib/tree.js";
+import { planSummary } from "./lib/plan.js";
+import { FIELDS, moduleAllowed } from "./data/fields.js";
+import { pathOfField } from "./data/paths.js";
+import { fieldOfDoc, fieldOfTrack, fieldOfMatrixModule } from "./data/index.js";
+import * as home from "./views/home.js";
 import * as dashboard from "./views/dashboard.js";
 import * as certs from "./views/certs.js";
 import * as roadmap from "./views/roadmap.js";
@@ -24,9 +27,10 @@ import * as settings from "./views/settings.js";
 import * as guide from "./views/guide.js";
 import * as planner from "./views/planner.js";
 import * as practice from "./views/practice.js";
-import { fieldOfProgram } from "./data/practice/index.js";
+import { fieldOfProgram, PROGRAMS } from "./data/practice/index.js";
 
 const routes = {
+  home,
   dashboard,
   certs,
   roadmap,
@@ -74,23 +78,10 @@ document.getElementById("menu-btn").addEventListener("click", () => {
 });
 backdrop.addEventListener("click", closeSidebar);
 
-// ---------- Lĩnh vực ----------
+// ---------- Thanh bên dạng cây ----------
+// Của tôi (module toàn cục) · Con đường › Lĩnh vực › Module · Trục xuyên suốt.
+// Lĩnh vực đang học là nút đang mở: module của nó hiện thành lá ngay dưới nó.
 
-export function switchField(id) {
-  if (!setCurrentField(id)) return;
-  renderSidebar();
-  // Hash hiện tại có thể trỏ tới bản ghi của lĩnh vực khác (vd #/roadmap/cka).
-  // Giữ nguyên thì navigate() sẽ suy ngược lĩnh vực từ nó và huỷ lựa chọn vừa
-  // rồi của người dùng. Bỏ tham số: giữ lại view nếu lĩnh vực mới có module đó,
-  // không thì về bảng điều khiển.
-  const { name } = parseHash();
-  const target = moduleAllowed(id, name) ? name : "dashboard";
-  const nextHash = target === "dashboard" ? "#/" : `#/${target}`;
-  if (location.hash !== nextHash) location.hash = nextHash; // hashchange -> navigate()
-  else navigate();                                          // hash không đổi -> gọi thẳng
-}
-
-const fieldSwitch = document.getElementById("field-switch");
 const navEl = document.getElementById("nav");
 const refLink = document.getElementById("ref-link");
 
@@ -106,124 +97,122 @@ function renderFooterLink() {
   refLink.hidden = false;
 }
 
-// Dòng phụ dưới tên lĩnh vực: con đường và vị trí trên đó.
-function pathLine(fieldId) {
-  if (fieldId === SPINE.field) return `🧭 ${SPINE.label}`;
-  const pos = positionOfField(fieldId);
-  if (!pos) return "";
-  const p = PATHS[pos.path];
-  return pos.isFoundation ? `${p.icon} ${p.label} · nền tuỳ chọn` : `${p.icon} ${p.label} · bước ${pos.index + 1}/${pos.total}`;
-}
+// Con đường nào đang mở trong thanh bên. Người dùng tự mở/đóng (lưu lại); khi
+// lĩnh vực hiện tại đổi, con đường chứa nó tự mở để thấy nút đang học.
+let lastField = null;
+function navOpen() { return store.get("nav.open", {}); }
+function setNavOpen(pid, on) { store.set("nav.open", { ...navOpen(), [pid]: on }); }
 
-function renderFieldSwitch() {
-  const cur = currentField();
-  const f = FIELDS[cur];
-  fieldSwitch.innerHTML = "";
-  const btn = h("button", { class: "field-btn", type: "button", "aria-haspopup": "dialog", title: "Đổi lĩnh vực học" },
-    h("span", { class: "field-ico" }, f.icon),
-    h("span", { class: "field-txt" },
-      h("strong", {}, f.label),
-      h("small", { class: "path-line" }, pathLine(cur))),
-    h("span", { class: "chev-down" }, "▾"));
-  btn.addEventListener("click", openFieldPicker);
-  fieldSwitch.append(btn);
-}
-
-// Tiến độ đại diện của một lĩnh vực: lộ trình nếu có, không thì tài liệu đã đọc.
-function fieldPct(id) {
-  const rm = roadmapStats(id);
-  if (rm.total) return rm.pct;
-  return docsStats(id).pct;
-}
-
-// Bảng chọn lĩnh vực hai tầng: con đường → lĩnh vực theo thứ tự học; nền tuỳ chọn
-// và trục Senior Java hiện tách riêng.
-export function openFieldPicker() {
-  const cur = currentField();
-  let ov;
-  const body = h("div", { class: "overlay-body" });
-
-  const item = (id, tag) => {
-    const f = FIELDS[id];
-    const pct = fieldPct(id);
-    const el = h("button", { class: `picker-item${id === cur ? " on" : ""}`, type: "button" },
-      h("span", { class: "p-ico" }, f.icon),
-      h("span", { class: "p-txt" },
-        h("strong", {}, f.label),
-        h("small", {}, fieldSummary(id).text),
-        tag ? h("span", { class: "p-tag" }, tag) : null,
-        h("div", { class: `progress thin${pct >= 100 ? " green" : ""}` }, h("span", { style: `width:${pct}%` }))));
-    el.addEventListener("click", () => { ov.close(); switchField(id); });
-    return el;
-  };
-
-  for (const pid of PATH_ORDER) {
-    const p = PATHS[pid];
-    const all = [...p.fields, ...p.foundation];
-    const avg = all.length ? Math.round(all.reduce((a, id) => a + fieldPct(id), 0) / all.length) : 0;
-    const flow = h("div", { class: "picker-flow" });
-    p.fields.forEach((id, i) => {
-      if (i) flow.append(h("span", { class: "arrow" }, "→"));
-      flow.append(item(id));
-    });
-    const section = h("div", { class: "picker-section" },
-      h("div", { class: "picker-head" },
-        h("span", { class: "p-ico" }, p.icon),
-        h("div", { class: "grow" }, h("strong", {}, p.label), h("span", { class: "desc" }, p.desc)),
-        h("div", { class: "progress thin", title: `Tiến độ trung bình ${avg}%` }, h("span", { style: `width:${avg}%` }))),
-      flow);
-    if (p.foundation.length) {
-      section.append(h("div", { class: "picker-flow mt-2" }, p.foundation.map((id) => item(id, "nền tuỳ chọn"))));
-    }
-    body.append(section);
+// Phần đầu ghi chú bên phải mục "Của tôi".
+function globalMeta(id) {
+  if (id === "planner") {
+    const ps = planSummary();
+    return ps.started && !ps.finished ? `${ps.n}/${ps.total}` : "";
   }
+  if (id === "practice") return `${PROGRAMS.length} chương trình`;
+  return "";
+}
 
-  // Trục xuyên suốt
-  const spineField = FIELDS[SPINE.field];
-  const stages = h("div", { class: "chip-row mt-2" },
-    SPINE.stages.map((s) => {
-      const t = getTracks(SPINE.field).find((x) => x.id === s.track);
-      const st = t ? trackStats(t) : null;
-      const p = s.path ? PATHS[s.path] : null;
-      return h("span", { class: "badge", title: s.note ?? "" }, `${t?.label ?? s.track} → ${p ? `${p.icon} ${p.label}` : "DevOps"}${st ? ` · ${st.pct}%` : ""}`);
-    }));
-  body.append(h("div", { class: "picker-section" },
-    h("div", { class: "picker-head" },
-      h("span", { class: "p-ico" }, spineField.icon),
-      h("div", { class: "grow" }, h("strong", {}, SPINE.label), h("span", { class: "desc" }, SPINE.desc))),
-    h("div", { class: "picker-flow" }, item(SPINE.field)),
-    stages));
+const chevron = () => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "tree-chev");
+  svg.innerHTML = '<path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+  return svg;
+};
 
-  ov = openOverlay({ title: "Chọn con đường và lĩnh vực học", body });
+// Lá module dưới nút lĩnh vực đang học.
+function moduleLeaves(fieldId) {
+  return h("ul", { class: "tree-mods" },
+    fieldModules(fieldId).map((m) =>
+      h("li", {}, h("a", { class: "nav-link tree-mod", href: m.href, "data-route": m.id }, m.label))));
+}
+
+// Một nút lĩnh vực trên tuyến của con đường. up/dn: đoạn tuyến trên/dưới nút đã đi qua chưa.
+function fieldRow(f, next, cur) {
+  const on = f.id === cur;
+  const reached = (x) => x && !x.optional && x.status !== "todo";
+  const rail = `--up:${reached(f) ? "var(--tone)" : "var(--border)"};--dn:${!next ? "transparent" : reached(next) ? "var(--tone)" : "var(--border)"}`;
+  return h("li", { class: `tree-field is-${f.optional ? "optional" : f.status}${on ? " current" : ""}`, style: rail },
+    h("a", {
+      class: "tree-field-link", href: "#/dashboard", title: `${f.label} · ${f.pct}%`,
+      "aria-current": on ? "true" : null,
+      onclick: (e) => { e.preventDefault(); goToField(f.id); },
+    },
+      h("span", { class: "tree-rail", "aria-hidden": "true" }, h("i", { class: "tree-node" })),
+      h("span", { class: "tree-num" }, f.num),
+      h("span", { class: "tree-name" }, f.label)),
+    on ? moduleLeaves(f.id) : null);
 }
 
 function renderNav() {
   const cur = currentField();
-  navEl.innerHTML = "";
-  for (const group of navFor(cur)) {
-    const g = document.createElement("div");
-    g.className = "nav-group";
-    const t = document.createElement("div");
-    t.className = "nav-title";
-    t.textContent = group.title;
-    g.append(t);
-    for (const item of group.items) {
-      const a = document.createElement("a");
-      a.className = "nav-link";
-      a.href = item.href;
-      a.dataset.route = item.id;
-      const ico = document.createElement("span");
-      ico.className = "nav-ico";
-      ico.textContent = item.icon;
-      a.append(ico, document.createTextNode(" " + item.label));
-      g.append(a);
-    }
-    navEl.append(g);
+  const open = navOpen();
+  const curPath = pathOfField(cur);
+  if (cur !== lastField) {
+    if (curPath && open[curPath] === false) setNavOpen(curPath, true);
+    lastField = cur;
   }
+  const isOpen = (pid) => navOpen()[pid] ?? pid === curPath;
+
+  navEl.innerHTML = "";
+
+  navEl.append(h("div", { class: "nav-group" },
+    h("div", { class: "nav-title" }, "Của tôi"),
+    globalItems().map((i) => h("a", { class: "nav-link", href: i.href, "data-route": i.id },
+      h("span", { class: "grow" }, i.label),
+      globalMeta(i.id) ? h("span", { class: "nav-meta" }, globalMeta(i.id)) : null))));
+
+  const paths = h("div", { class: "nav-group" }, h("div", { class: "nav-title" }, "Con đường"));
+  for (const p of pathTree()) {
+    const expanded = isOpen(p.id);
+    const hasCur = p.fields.some((f) => f.id === cur);
+    const curF = p.fields.find((f) => f.id === cur);
+    // Đang học trong con đường nhiều chặng: vị trí "06/11"; còn lại: tiến độ trung bình.
+    const meta = hasCur && p.steps > 1 ? (curF.optional ? "nền" : `${curF.num}/${String(p.steps).padStart(2, "0")}`) : `${p.pct}%`;
+    const lead = p.fields[0] && p.fields[0].status !== "todo" ? "var(--tone)" : "var(--border)";
+    const block = h("div", { class: `tree-path tone-${p.tone}${expanded ? " open" : ""}`, style: `--lead:${lead}` });
+    const btn = h("button", { class: "tree-path-btn", type: "button", "aria-expanded": String(expanded) },
+      h("span", { class: "path-badge", "aria-hidden": "true" }, String(p.steps)),
+      h("span", { class: "grow" }, p.label),
+      h("span", { class: "nav-meta" }, meta),
+      chevron());
+    btn.addEventListener("click", () => { setNavOpen(p.id, !expanded); renderNav(); markActive(); });
+    block.append(btn);
+    if (expanded) {
+      block.append(h("ul", { class: "tree-fields" },
+        p.fields.map((f, i) => fieldRow(f, p.fields[i + 1], cur))));
+    }
+    paths.append(block);
+  }
+
+  // Trục xuyên suốt — nút riêng, vòng tròn thay vì ô vuông của con đường.
+  const sp = spineNode();
+  const spOn = cur === sp.id;
+  paths.append(h("div", { class: `tree-path tree-spine${spOn ? " open" : ""}` },
+    h("a", {
+      class: "tree-path-btn", href: "#/dashboard", title: sp.desc, "aria-current": spOn ? "true" : null,
+      onclick: (e) => { e.preventDefault(); goToField(sp.id); },
+    },
+      h("span", { class: "path-badge spine", "aria-hidden": "true" }, String(sp.stages)),
+      h("span", { class: "grow" }, sp.label),
+      h("span", { class: "nav-meta" }, `${sp.pct}%`)),
+    spOn ? moduleLeaves(sp.id) : null));
+  navEl.append(paths);
+}
+
+// Đánh dấu mục đang mở (module của lĩnh vực hiện tại, hoặc mục toàn cục).
+let activeRoute = null;
+function markActive() {
+  navEl.querySelectorAll(".nav-link").forEach((a) => {
+    const on = a.dataset.route === activeRoute;
+    a.classList.toggle("active", on);
+    if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
 }
 
 function renderSidebar() {
-  renderFieldSwitch();
   renderNav();
   renderFooterLink();
 }
@@ -269,7 +258,7 @@ document.addEventListener("keydown", (e) => {
 function parseHash() {
   const hash = location.hash.replace(/^#\/?/, "");
   const segments = hash.split("/").filter(Boolean).map(decodeURIComponent);
-  return { name: segments[0] || "dashboard", params: segments.slice(1) };
+  return { name: segments[0] || "home", params: segments.slice(1) };
 }
 
 let currentView = null;
@@ -287,8 +276,8 @@ function navigate() {
   // Sidebar luôn đồng bộ với lĩnh vực hiện tại — tìm kiếm/bộ chọn có thể đã đổi nó.
   renderSidebar();
 
-  // Route không thuộc lĩnh vực đang chọn → về bảng điều khiển.
-  let routeName = routes[name] ? name : "dashboard";
+  // Route lạ → Tổng quan; module lĩnh vực đang chọn không có → tổng quan lĩnh vực.
+  let routeName = routes[name] ? name : "home";
   if (!moduleAllowed(currentField(), routeName)) routeName = "dashboard";
   const view = routes[routeName];
 
@@ -297,9 +286,8 @@ function navigate() {
   }
   currentView = view;
 
-  document.querySelectorAll(".nav-link").forEach((a) => {
-    a.classList.toggle("active", a.dataset.route === routeName);
-  });
+  activeRoute = routeName;
+  markActive();
   document.getElementById("settings-link")?.classList.toggle("active", routeName === "settings");
   document.getElementById("read-progress").hidden = true;
   main.dataset.route = routeName;
