@@ -1224,7 +1224,7 @@ Rule cho \`k scale\`: \`{apiGroups: [apps], resources: [deployments/scale], verb
       md: `dev và ops làm lại được việc của mình với đúng danh tính và đúng quyền. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
 Tự kiểm chạy lại bốn nhóm phép thử của s35 (quyền của dev và ops hỏi bằng chính hai kubeconfig, SA order, \`~/shop/rbac.yaml\` khớp cluster với binding gắn đúng **Group**), cộng kubeconfig của dev như cuối s34 (server như \`admin.conf\`, CA cluster, cert + key nhúng đúng \`CN=dev, O=shop-dev\`, không \`insecure-skip-tls-verify\`, namespace shop, quyền 600) và đáp án \`FORBIDDEN_MISSING\` (so khoan dung hoa thường, dấu cách). Thêm ClusterRoleBinding mới thay vì sửa \`shop-ops\`, hay sửa cluster mà không sửa tệp, đều làm \`rbac.yaml\` lệch.`,
-      projectDelta: "Chặng 6 xong: shop có danh tính riêng cho dev, ops và order, quyền theo vai nằm trong ~/shop/rbac.yaml, và bạn đọc được mọi lỗi truy cập theo ba cửa kết nối/TLS, xác thực, uỷ quyền. Mốc snapshot st6-done.",
+      projectDelta: "Chặng 6 xong: shop có danh tính riêng cho dev, ops và order, quyền theo vai nằm trong ~/shop/rbac.yaml, và bạn đọc được mọi lỗi truy cập theo ba cửa kết nối/TLS, xác thực, uỷ quyền.",
     },
     review: [
       { q: "`Unable to connect to the server: tls: failed to verify certificate: x509: … doesn't contain any IP SANs` với kubeconfig vừa chạy hôm qua. Bạn kiểm gì đầu tiên?", a: "`server` trong kubeconfig (`k config view --minify`): request chưa tới apiserver, client không tin cert của bên kia. So IP/cổng với `admin.conf`; `openssl s_client` xem cert của ai (ở đây kubelet cổng 10250, cert tự ký chỉ có `DNS:cka-cp`). Không dùng `--insecure-skip-tls-verify`." },

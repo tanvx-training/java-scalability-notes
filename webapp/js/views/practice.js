@@ -204,10 +204,11 @@ function todayBlock(program, state, next) {
   ];
   const step3 = h("a", { class: "btn btn-primary", href: `#/practice/${program.id}/${next.id}` }, `Bắt đầu buổi ${idx} →`);
 
+  const steps = [];
+  if (step1.length || note) steps.push([startStepTitle(program), step1, note]);
+  steps.push(["Ôn nhanh buổi trước (5 phút)", step2], ["Vào buổi", [step3]]);
   box.append(h("div", { class: "stepper" },
-    step("1", startStepTitle(program), step1, note),
-    step("2", "Ôn nhanh buổi trước (5 phút)", step2),
-    step("3", "Vào buổi", [step3])));
+    steps.map(([title, body, extra], i) => step(String(i + 1), title, body, extra))));
   return box;
 }
 
@@ -385,18 +386,12 @@ function renderSession(root, program, session) {
   }
 
   if (session.kind === "mock") {
-    // Buổi mock là trang mỏng: dẫn sang danh sách đề, không có khối bài học.
-    if (hasLab(program)) add(stateBlock("📥 Trạng thái đầu vào", session.stateIn), stateBlock("📤 Trạng thái đầu ra", session.stateOut));
+    // Buổi mock: thêm liên kết sang danh sách đề, rồi hiện đủ khối bài học như buổi thường.
     page.append(block("⏱️ Làm đề mock",
       h("p", { class: "muted mt0" }, hasLab(program)
         ? "Buổi này làm trọn một đề thi thử bấm giờ trên cluster lab, rồi dán dòng kết quả vào app để xem điểm theo domain."
         : "Buổi này làm trọn một đề thi thử bấm giờ trên cluster của bạn, rồi tự chấm từng câu theo lời giải để xem điểm theo domain."),
       h("a", { class: "btn btn-primary", href: `#/practice/${program.id}/mock` }, "Mở danh sách đề mock →")));
-    page.append(finishBlock(program, session, state));
-    page.append(sessionNav(program, session));
-    pushRecentSession(program, session, idx);
-    root.append(page);
-    return;
   }
 
   if (session.foundation) {
@@ -566,7 +561,7 @@ function finishBlock(program, session, state) {
 
   return h("div", { class: "card mb-4" },
     h("div", { class: "card-head" }, h("strong", {}, "Hoàn thành & ghi chú")),
-    h("p", { class: "muted small mt0" }, "Bấm sau khi ", verify ? h("code", {}, verify) : "bước kiểm", " đạt."), doneBtn,
+    h("p", { class: "muted small mt0" }, "Bấm sau khi ", verify ? h("code", {}, verify) : "Tự kiểm", " đạt."), doneBtn,
     h("label", { class: "small muted mt-3", style: "display:block", for: "pr-note" }, "Ghi chú của tôi (hiện ở bước ôn của buổi kế tiếp)"),
     (area.id = "pr-note", area));
 }

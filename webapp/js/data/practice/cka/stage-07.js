@@ -328,7 +328,7 @@ k apply -f ~/shop/ --dry-run=server >/dev/null && echo được
     exam: {
       patterns: [
         "\"Cài chart X bản Y từ repo Z vào namespace N, đặt value V\" — `helm repo add`, `helm search repo X --versions`, `helm install <release> <repo>/X --version Y -n N --create-namespace --set V` (hay `-f`), kiểm bằng `helm list -n N` và `helm get values`.",
-        "\"Nâng release R lên bản chart mới / đổi value\" — `helm upgrade R <chart> --version … --reuse-values --set …`; xem `helm history R`.",
+        "\"Nâng release R lên bản chart mới / đổi value\" — `helm upgrade R <chart> --version … --reset-then-reuse-values --set …` (`--reuse-values` giữ cả values mặc định của chart cũ nên bản chart mới không có tác dụng với `image.tag` mặc định); xem `helm history R`.",
         "\"Liệt kê release đang lỗi / tìm release ở mọi namespace\" — `helm list -A --failed` (Helm 3 còn `-a`).",
         "\"In manifest sẽ được tạo mà không cài\" — `helm template <release> <chart> --version … -f …`, hay `helm install … --dry-run`.",
       ],
@@ -1351,7 +1351,7 @@ k -n demo get pod -l app.kubernetes.io/name=demo-podinfo
 
 Revision kẹt vẫn ghi \`pending-upgrade\` trong history: Helm không sửa revision cũ, chỉ thêm revision mới. Các revision \`pending-upgrade\` cũ hơn (nếu có) là dấu của những lần dựng lại kịch bản trước.
 
-Đường khác, đo trên cùng lab: xoá Secret \`sh.helm.release.v1.demo.v<N>\` của revision kẹt làm \`helm status\` báo revision trước \`deployed\` ngay, nhưng Deployment vẫn mang \`ghcr.io/stefanprodan/podinfo:6.99.0\` (\`helm get manifest\` nói 6.16.0, cluster nói 6.99.0) cho tới lần \`helm upgrade … --reuse-values\` kế tiếp. Rollback làm cả hai việc trong một lệnh.
+Đường khác, đo trên cùng lab: xoá Secret \`sh.helm.release.v1.demo.v<N>\` của revision kẹt làm \`helm status\` báo revision trước \`deployed\` ngay, nhưng Deployment vẫn mang \`ghcr.io/stefanprodan/podinfo:6.99.0\` (\`helm get manifest\` nói 6.16.0, cluster nói 6.99.0) cho tới lần \`helm upgrade … --reuse-values\` kế tiếp (cùng bản chart 6.16.0 nên \`--reuse-values\` an toàn ở đây). Rollback làm cả hai việc trong một lệnh.
 
 **6. demo-canary: pending-install**
 

@@ -322,7 +322,7 @@ curl -sS --max-time 3 -o /dev/null -w '%{http_code}\\n' -H 'Host: drill.ckad.loc
 # 404
 k delete ns ckad-drill13
 \`\`\`
-Đo trên cka-cp với đúng các lệnh này. \`expose --port 80\` không khai \`--target-port\` thì \`targetPort\` mặc định bằng \`port\`: EndpointSlice ở cổng 80, nơi không ai nghe, nên curl bị từ chối ngay (mã 7). Endpoints có mà vẫn refused là dấu hiệu của \`targetPort\`, không phải selector. \`*\` cuối path trong \`--rule\` cho \`pathType: Prefix\`, nên \`/app/x\` tới \`web\`; \`/other\` không khớp rule nào nên ingress-nginx trả 404 từ backend mặc định. (\`set resources\` sau \`create deploy\` làm Deployment rollout thêm một lần; \`rollout status\` chờ bản cũ xong.) Deployment chỉ có 1 replica: IP thứ hai trong EndpointSlice là Pod cũ còn đang kết thúc sau rollout của \`set resources\`, không phải replica thứ hai. Pod đầu tiên chạy một lúc không có requests/limits cho tới khi \`set resources\` thay nó. Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này. \`expose --port 80\` không khai \`--target-port\` thì \`targetPort\` mặc định bằng \`port\`: EndpointSlice ở cổng 80, nơi không ai nghe, nên curl bị từ chối ngay (mã 7). Endpoints có mà vẫn refused là dấu hiệu của \`targetPort\`, không phải selector. \`*\` cuối path trong \`--rule\` cho \`pathType: Prefix\`, nên \`/app/x\` tới \`web\`; \`/other\` không khớp rule nào nên ingress-nginx trả 404 từ backend mặc định. (\`set resources\` sau \`create deploy\` làm Deployment rollout thêm một lần; \`rollout status\` chờ bản cũ xong.) Deployment chỉ có 1 replica: IP thứ hai trong EndpointSlice là Pod cũ còn đang kết thúc sau rollout của \`set resources\`, không phải replica thứ hai. Pod đầu tiên chạy một lúc không có requests/limits cho tới khi \`set resources\` thay nó.`,
         },
         {
           text: "Trong 6 phút, AND hay OR trong `from`: namespace `ckad-drill13a` có Pod `srv` (agnhost `serve-hostname --port 8080`, nhãn `app=srv`) và Pod `c1` (nhãn `role=client`); namespace `ckad-drill13b` có `c2` (`role=client`) và `c3` (`role=other`). Viết policy `srv-in` cho `srv` với một phần tử `from` gồm cả `namespaceSelector` (ckad-drill13b) và `podSelector` (`role=client`). Đoán ai vào được, thử từ ba Pod. Tách thành hai phần tử, đoán lại, thử lại. Xoá hai namespace.",
@@ -372,7 +372,7 @@ k apply -f drill-and.yaml; sleep 5; try
 k delete ns ckad-drill13a ckad-drill13b
 rm drill-and.yaml
 \`\`\`
-Đo trên cka-cp với đúng các lệnh này. Một phần tử có cả hai selector là AND: chỉ \`c2\` (\`role=client\` **và** ở \`ckad-drill13b\`) vào được. Lệnh \`sed\` biến \`podSelector\` thành phần tử thứ hai của \`from\` (thêm \`- \`): giờ là OR. \`c3\` vào được vì nó ở \`ckad-drill13b\` (phần tử 1). \`c1\` vào được vì \`podSelector\` đứng một mình chỉ chọn Pod **cùng namespace với policy**, tức \`role=client\` ở \`ckad-drill13a\` (phần tử 2). Chỉ một dấu \`-\` mà đổi hẳn ý nghĩa. Đây là chỗ \`api-from-front\` của buổi này viết AND. Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này. Một phần tử có cả hai selector là AND: chỉ \`c2\` (\`role=client\` **và** ở \`ckad-drill13b\`) vào được. Lệnh \`sed\` biến \`podSelector\` thành phần tử thứ hai của \`from\` (thêm \`- \`): giờ là OR. \`c3\` vào được vì nó ở \`ckad-drill13b\` (phần tử 1). \`c1\` vào được vì \`podSelector\` đứng một mình chỉ chọn Pod **cùng namespace với policy**, tức \`role=client\` ở \`ckad-drill13a\` (phần tử 2). Chỉ một dấu \`-\` mà đổi hẳn ý nghĩa. Đây là chỗ \`api-from-front\` của buổi này viết AND.`,
         },
       ],
     },

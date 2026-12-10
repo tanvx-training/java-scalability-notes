@@ -374,7 +374,7 @@ k explain deploy.spec.strategy.rollingUpdate.maxSurge | grep FIELD
 k delete ns ckad-drill14a
 # namespace "ckad-drill14a" deleted
 \`\`\`
-Đo trên cka-cp với đúng các lệnh này. \`set resources --local\` không gọi API: nó sửa YAML từ stdin rồi in ra, nên ghép được giữa \`$do\` và \`apply\` cho Pod và Job (cả CronJob ở drill 2). \`expose pod\` lấy nhãn của Pod làm selector; EndpointSlice ở cổng 9376 là dấu targetPort đã đúng. Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này. \`set resources --local\` không gọi API: nó sửa YAML từ stdin rồi in ra, nên ghép được giữa \`$do\` và \`apply\` cho Pod và Job (cả CronJob ở drill 2). \`expose pod\` lấy nhãn của Pod làm selector; EndpointSlice ở cổng 9376 là dấu targetPort đã đúng.`,
         },
         {
           text: "Trong 8 phút, namespace mới `ckad-drill14b`: (1) dùng context `speed` cho một lệnh mà không chuyển sang nó, rồi kiểm current-context và namespace của context hiện tại; (2) Role `reader` (get, list, watch trên pods, services) gắn cho user `jane`, kiểm `can-i` một quyền có và một quyền không; (3) CronJob `tick` (busybox `date`, mỗi 5 phút, có resources) và chạy tay một lần bằng Job `tick-now`; (4) tìm trường dọn Job đã xong bằng `explain` và `grep`. Xoá namespace.",
@@ -415,7 +415,7 @@ k explain job.spec | grep -A1 ttlSecondsAfterFinished
 k delete ns ckad-drill14b
 # namespace "ckad-drill14b" deleted
 \`\`\`
-Đo trên cka-cp với đúng các lệnh này, sau khi d14 đã giải (context \`speed\` có sẵn). \`--context=speed\` dùng cluster, user và namespace của \`speed\` cho đúng một lệnh: \`get pod s01\` không có \`-n\` mà vẫn tìm thấy Pod ở \`ckad-speed\`, còn \`current-context\` và namespace \`shop\` của context admin không đổi. \`--minify\` chỉ giữ context hiện tại, nên \`{..namespace}\` in đúng namespace mặc định của bạn. \`create job --from=cronjob/…\` chép \`jobTemplate\`, kể cả resources (đo trên Pod). \`grep -A1\` in thêm một dòng sau mỗi dòng khớp, nên mô tả nhiều dòng có tên trường bị in nối nhau. Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này, sau khi d14 đã giải (context \`speed\` có sẵn). \`--context=speed\` dùng cluster, user và namespace của \`speed\` cho đúng một lệnh: \`get pod s01\` không có \`-n\` mà vẫn tìm thấy Pod ở \`ckad-speed\`, còn \`current-context\` và namespace \`shop\` của context admin không đổi. \`--minify\` chỉ giữ context hiện tại, nên \`{..namespace}\` in đúng namespace mặc định của bạn. \`create job --from=cronjob/…\` chép \`jobTemplate\`, kể cả resources (đo trên Pod). \`grep -A1\` in thêm một dòng sau mỗi dòng khớp, nên mô tả nhiều dòng có tên trường bị in nối nhau.`,
         },
       ],
     },
@@ -725,7 +725,7 @@ k -n $ns patch quota baseline -p '{"spec":{"hard":{"pods":"4"}}}'
 k -n $ns rollout status deploy/web --timeout=120s
 \`\`\`
 
-- *Bẫy:* \`k delete quota baseline\` làm rollout xong nhưng bỏ hàng rào của namespace; hạ \`replicas\` xuống 1 làm app yếu đi. Không đếm Pod đang Running mà đếm cả Pod đang kết thúc: quota đo *đối tượng*, không đo Pod đang chạy.
+- *Bẫy:* \`k delete quota baseline\` làm rollout xong nhưng bỏ hàng rào của namespace; hạ \`replicas\` xuống 1 làm app yếu đi. Quota không chỉ đếm Pod đang Running mà cả Pod đang kết thúc: nó đo *đối tượng*, không đo Pod đang chạy.
 
 **Sự cố policy chặn**
 

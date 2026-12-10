@@ -674,7 +674,7 @@ journalctl -u kubelet -n 50 --no-pager -o cat                              # b�
 | \`activating (auto-restart)\`, \`status=1/FAILURE\` | Tiến trình chết ngay khi khởi động, systemd khởi động lại sau \`RestartSec=10\` | Vài dòng **cuối cùng trước mỗi lần thoát**: \`journalctl -u kubelet -n 20\`; thường là lỗi đọc cấu hình hoặc flag sai |
 | \`inactive (dead)\`, có thể kèm \`disabled\` | Không ai khởi động nó | \`systemctl is-enabled kubelet\`; journal có dòng \`Stopped kubelet…\` cho biết lúc nào |
 
-**Bài tập nền (5 phút, làm trên cka-cp trước khi \`begin\`):** \`journalctl -u kubelet -n 5 --no-pager\`, chỉ ra mức, tệp nguồn và thông điệp của từng dòng; rồi \`systemctl show kubelet -p NRestarts,ActiveEnterTimestamp\` — số lần systemd đã khởi động lại kubelet.
+**Bài tập nền (5 phút, làm trên cka-cp trước khi làm nhiệm vụ):** \`journalctl -u kubelet -n 5 --no-pager\`, chỉ ra mức, tệp nguồn và thông điệp của từng dòng; rồi \`systemctl show kubelet -p NRestarts,ActiveEnterTimestamp\` — số lần systemd đã khởi động lại kubelet.
 
 Đọc thêm: quy trình đầy đủ ở [CKA Study Guide, chương 22](#/docs/ckabook-22).`,
     },

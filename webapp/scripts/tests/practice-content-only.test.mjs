@@ -242,3 +242,39 @@ test("view: lịch sử mock đã lưu từ dòng devprep-mock vẫn hiện", as
   V.render(root, ["cka", "mock"]);
   assert.ok(root.textContent.includes("2026-11-01"), root.textContent.slice(0, 300));
 });
+
+test("view: buổi mock hiện đủ khối bài học (d17 có nhiệm vụ và kết quả), vẫn có liên kết sang đề", async () => {
+  const { PROGRAMS } = await import("../../js/data/practice/index.js");
+  const ckad = PROGRAMS.find((x) => x.id === "ckad");
+  const d17 = ckad.sessions.find((s) => s.id === "d17");
+  assert.equal(d17.kind, "mock");
+  const { root } = await renderView(["ckad", "d17"]);
+  const t = root.textContent;
+  assert.ok(t.includes("Lượt 1"), "nhiệm vụ d17");
+  assert.ok(t.includes("Tư duy"), "tư duy");
+  assert.ok(t.includes("Làm đề mock"), "khối liên kết");
+  assert.ok(root.all((e) => e.tagName === "a" && e.attrs.href === "#/practice/ckad/mock").length >= 1);
+  for (const [pid, sid] of [["cka", "s52"], ["cka", "s53"], ["ckad", "d16"]]) {
+    const r = await renderView([pid, sid]);
+    const prog = PROGRAMS.find((x) => x.id === pid);
+    const s = prog.sessions.find((x) => x.id === sid);
+    assert.ok(r.root.textContent.includes("Tư duy"), `${pid}/${sid}`);
+    assert.ok(r.root.textContent.includes((s.tasks[0].title || s.tasks[0].text).slice(0, 12)), `${pid}/${sid} task`);
+  }
+});
+
+test("view: trang chủ chương trình none không có bước Khởi động lab, ssia vẫn có", async () => {
+  const { PROGRAMS } = await import("../../js/data/practice/index.js");
+  for (const id of ["cka", "ckad"]) {
+    const { root } = await renderView([id]);
+    const t = root.textContent;
+    assert.ok(!t.includes("Khởi động lab"), id);
+    assert.ok(t.includes("Ôn nhanh buổi trước") && t.includes("Vào buổi"), id);
+    const dots = root.all((e) => e.attrs.class === "step-dot").map((e) => e.textContent.trim());
+    assert.deepEqual(dots, ["1", "2"], `${id} đánh số lại`);
+  }
+  const { root } = await renderView(["ssia"]);
+  assert.ok(root.textContent.includes("Chuẩn bị workspace"), "bước khởi động của ssia (nhãn riêng)");
+  const dots = root.all((e) => e.attrs.class === "step-dot").map((e) => e.textContent.trim());
+  assert.deepEqual(dots, ["1", "2", "3"]);
+});

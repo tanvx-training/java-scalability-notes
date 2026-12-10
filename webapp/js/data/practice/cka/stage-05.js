@@ -2536,7 +2536,7 @@ Bốn lỗi của sự cố: Service \`catalog\` selector \`app: catalogue\` (En
       md: `shop phục vụ lại qua cả ba cửa, mọi luồng nội bộ đúng như cuối s31. Cách tự kiểm nằm ở nhiệm vụ cuối (Tự kiểm).
 
 Tự kiểm bằng cách chạy lại **mọi phép thử của s31** (cùng các luồng thử thật từ Pod thật, từ namespace tạm và từ máy Mac), cộng: \`FIRST_BROKEN_HOP\` là chặng hỏng đầu tiên của \`shop.local:30080/api/products\` và không còn Pod netshoot (cả container tạm netshoot của \`kubectl debug\` đang chạy).`,
-      projectDelta: "Chặng 5 xong: shop có mạng Pod (Calico), Service đặt tên cổng, DNS nội bộ có bản ghi riêng, ba cửa vào (NodePort, Ingress với TLS, Gateway API với canary 90/10) và NetworkPolicy đóng mặc định; bạn đã sửa một sự cố mạng nhiều tầng trên chính nó. Mốc snapshot st5-done.",
+      projectDelta: "Chặng 5 xong: shop có mạng Pod (Calico), Service đặt tên cổng, DNS nội bộ có bản ghi riêng, ba cửa vào (NodePort, Ingress với TLS, Gateway API với canary 90/10) và NetworkPolicy đóng mặc định; bạn đã sửa một sự cố mạng nhiều tầng trên chính nó.",
     },
     review: [
       { q: "`/api/products` qua Ingress trả `{\"error\":\"không kết nối được catalog\"}` 503. Chặng nào đã đi được, chặng nào hỏng?", a: "Body là JSON của gateway (Spring), nên Mac → NodePort → controller → Service gateway → Pod gateway đều đi được. Chặng hỏng là gateway → catalog: kiểm Service catalog (endpoints, selector, targetPort), Pod catalog Ready, NetworkPolicy của gateway (egress) và catalog (ingress), DNS từ gateway." },

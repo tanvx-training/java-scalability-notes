@@ -331,7 +331,7 @@ k -n ckad-sec exec drill-web -- id
 # uid=65534(nobody) gid=65534(nobody) groups=65534(nobody)
 k -n ckad-sec delete pod drill-web
 \`\`\`
-Đo trên cka-cp với đúng các lệnh này (sau \`psa-web-fixed.yaml\` của lời giải): PSA **nhận** Pod, vì restricted chỉ đòi \`runAsNonRoot: true\` chứ không đòi một uid cụ thể; kubelet mới là bên phát hiện image chạy root (\`USER\` của agnhost trống) và không chạy container: \`CreateContainerConfigError\` 2 giây sau khi tạo (lúc máy bận, 5 giây sau vẫn còn \`ContainerCreating\`: chờ rồi \`get\` lại). Thêm \`runAsUser: 65534\` (khác 0) thì chạy: Ready 3 giây sau \`replace\`, \`id\` cho \`uid=65534(nobody)\`. Hai lớp kiểm khác nhau: admission đọc manifest, kubelet đọc image. Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này (sau \`psa-web-fixed.yaml\` của lời giải): PSA **nhận** Pod, vì restricted chỉ đòi \`runAsNonRoot: true\` chứ không đòi một uid cụ thể; kubelet mới là bên phát hiện image chạy root (\`USER\` của agnhost trống) và không chạy container: \`CreateContainerConfigError\` 2 giây sau khi tạo (lúc máy bận, 5 giây sau vẫn còn \`ContainerCreating\`: chờ rồi \`get\` lại). Thêm \`runAsUser: 65534\` (khác 0) thì chạy: Ready 3 giây sau \`replace\`, \`id\` cho \`uid=65534(nobody)\`. Hai lớp kiểm khác nhau: admission đọc manifest, kubelet đọc image.`,
         },
         {
           text: "Trong 4 phút, namespace `ckad`: so `CapEff` của ba Pod busybox:1.37 `sleep 3600` (resources nhỏ): `cap-a` không securityContext, `cap-b` `privileged: true`, `cap-c` `drop: [ALL]` (không add). Trong mỗi Pod chạy `grep CapEff /proc/1/status` và `ping -c1 <IP Pod hello>`. Pod nào ping được và vì sao? Xoá ba Pod.",
@@ -746,7 +746,7 @@ curl -sk -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T2" $API/api/
 k -n ckad delete rolebinding,role drill-get
 k -n ckad delete sa drill-sa
 \`\`\`
-Đo trên cka-cp với đúng các lệnh này: \`200\` (được \`get\` theo tên), \`403\` (danh sách là verb \`list\`, Role không có: authorization từ chối), \`401\` (token có \`aud: ["drill"]\`, apiserver chỉ nhận audience của nó: authentication từ chối, chưa tới RBAC). \`401\` là "không biết bạn là ai", \`403\` là "biết, nhưng không được". \`get\` và \`list\` là hai verb khác nhau: app chỉ đọc một ConfigMap theo tên thì \`get\` (thêm \`resourceNames\`) là đủ. Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này: \`200\` (được \`get\` theo tên), \`403\` (danh sách là verb \`list\`, Role không có: authorization từ chối), \`401\` (token có \`aud: ["drill"]\`, apiserver chỉ nhận audience của nó: authentication từ chối, chưa tới RBAC). \`401\` là "không biết bạn là ai", \`403\` là "biết, nhưng không được". \`get\` và \`list\` là hai verb khác nhau: app chỉ đọc một ConfigMap theo tên thì \`get\` (thêm \`resourceNames\`) là đủ.`,
         },
         {
           text: "Trong 4 phút, namespace `ckad-adm`: đoán trước rồi kiểm bằng `apply --dry-run=server` plugin nào từ chối (a) bản sao của `rejected/privileged.yaml` tên `drill-both` có thêm `limits.cpu: 200m`, (b) bản sao của `rejected/third-pod.yaml` tên `drill-nores` bỏ hẳn khối `resources`. Vì sao (b) không bị LimitRanger chặn? Xoá hai tệp nháp.",
@@ -763,7 +763,7 @@ k -n ckad-adm get limitrange adm-limits -o jsonpath='{.spec.limits[0]}'; echo
 # {"default":{"cpu":"100m"},"defaultRequest":{"cpu":"100m"},"max":{"cpu":"100m"},"type":"Container"}
 rm drill-both.yaml drill-nores.yaml
 \`\`\`
-Đo trên cka-cp với đúng các lệnh này: (a) vi phạm cả LimitRanger lẫn PodSecurity nhưng chỉ được báo LimitRanger, vì trong pha validating LimitRanger đứng trước PodSecurity, và ResourceQuota luôn cuối; sửa limits xong bạn mới thấy lỗi PodSecurity. (b) không khai resources: pha mutating của LimitRanger điền \`default\`/\`defaultRequest\`; LimitRange chỉ khai \`max\` nên apiserver lấy \`max\` làm mặc định (100m, xem jsonpath), Pod qua LimitRanger rồi gặp quota. Đọc lỗi admission là đọc lớp đầu tiên đã chặn, không phải mọi lớp. Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này: (a) vi phạm cả LimitRanger lẫn PodSecurity nhưng chỉ được báo LimitRanger, vì trong pha validating LimitRanger đứng trước PodSecurity, và ResourceQuota luôn cuối; sửa limits xong bạn mới thấy lỗi PodSecurity. (b) không khai resources: pha mutating của LimitRanger điền \`default\`/\`defaultRequest\`; LimitRange chỉ khai \`max\` nên apiserver lấy \`max\` làm mặc định (100m, xem jsonpath), Pod qua LimitRanger rồi gặp quota. Đọc lỗi admission là đọc lớp đầu tiên đã chặn, không phải mọi lớp.`,
         },
       ],
     },
@@ -1140,7 +1140,7 @@ echo "sau $((SECONDS-t))s: dir=$(k -n ckad-drill exec sub -- cat /cfg-dir/level)
 k delete ns ckad-drill
 rm drill-sub.yaml
 \`\`\`
-Đo trên cka-cp với đúng các lệnh này: bản mount cả volume đổi sau 73 giây (kubelet đồng bộ volume ConfigMap theo chu kỳ, cộng độ trễ cache, nên thường 1–2 phút), bản \`subPath\` vẫn \`INFO\`: \`subPath\` là bind mount một tệp cụ thể lúc container khởi động, kubelet cập nhật tệp mới trong \`..data\` nhưng bind mount vẫn trỏ tệp cũ. \`apply\` in thêm một Warning \`missing the kubectl.kubernetes.io/last-applied-configuration annotation\` vì \`demo\` tạo bằng \`create\`, vô hại. Muốn app thấy cấu hình mới qua \`subPath\` hay biến môi trường thì phải tạo lại Pod (với Deployment: \`rollout restart\`). Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này: bản mount cả volume đổi sau 73 giây (kubelet đồng bộ volume ConfigMap theo chu kỳ, cộng độ trễ cache, nên thường 1–2 phút), bản \`subPath\` vẫn \`INFO\`: \`subPath\` là bind mount một tệp cụ thể lúc container khởi động, kubelet cập nhật tệp mới trong \`..data\` nhưng bind mount vẫn trỏ tệp cũ. \`apply\` in thêm một Warning \`missing the kubectl.kubernetes.io/last-applied-configuration annotation\` vì \`demo\` tạo bằng \`create\`, vô hại. Muốn app thấy cấu hình mới qua \`subPath\` hay biến môi trường thì phải tạo lại Pod (với Deployment: \`rollout restart\`).`,
         },
         {
           text: "Trong 4 phút, namespace mới `ckad-drill2`: quota `q` với `requests.cpu=100m,requests.memory=32Mi,limits.cpu=200m,limits.memory=128Mi`. Chạy `k run a --image=busybox:1.37 -- sleep 3600` (đoán trước kết quả), thêm LimitRange mặc định 10m/16Mi – 50m/32Mi, rồi chạy ba Pod `a`, `b`, `c`. Pod nào bị từ chối, vì tài nguyên nào? Xoá namespace.",
@@ -1177,7 +1177,7 @@ k -n ckad-drill2 get quota q
 k delete ns ckad-drill2
 rm drill-lr.yaml
 \`\`\`
-Đo trên cka-cp với đúng các lệnh này: không có LimitRange thì Pod không khai resources bị quota từ chối ngay (\`must specify …\`), dù quota còn trống. Có LimitRange thì mỗi Pod được điền request 16Mi, nên \`a\` và \`b\` dùng hết 32Mi và \`c\` bị từ chối vì \`requests.memory\`, tài nguyên duy nhất đứng sau \`requested:\` (CPU và limits còn chỗ nên không được nêu). Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này: không có LimitRange thì Pod không khai resources bị quota từ chối ngay (\`must specify …\`), dù quota còn trống. Có LimitRange thì mỗi Pod được điền request 16Mi, nên \`a\` và \`b\` dùng hết 32Mi và \`c\` bị từ chối vì \`requests.memory\`, tài nguyên duy nhất đứng sau \`requested:\` (CPU và limits còn chỗ nên không được nêu).`,
         },
       ],
     },
@@ -1537,7 +1537,7 @@ k -n ckad-drill12 get events --field-selector involvedObject.name=quick --sort-b
 k delete ns ckad-drill12
 rm drill-quick.yaml
 \`\`\`
-Đo trên cka-cp với đúng các lệnh này: Secret mất thì controller thấy "trạng thái thật khác spec" và cấp lại trong khoảng 1 giây (\`revision\` 1 → 2, CertificateRequest \`quick-2\`, khoá mới); \`notAfter\` trùng giây vì hai lần cấp cùng một giây. Đó là vòng reconcile: bạn không ra lệnh "cấp lại", bạn chỉ làm lệch trạng thái. \`renewalTime\` = \`notAfter\` − 8h. Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này: Secret mất thì controller thấy "trạng thái thật khác spec" và cấp lại trong khoảng 1 giây (\`revision\` 1 → 2, CertificateRequest \`quick-2\`, khoá mới); \`notAfter\` trùng giây vì hai lần cấp cùng một giây. Đó là vòng reconcile: bạn không ra lệnh "cấp lại", bạn chỉ làm lệch trạng thái. \`renewalTime\` = \`notAfter\` − 8h.`,
         },
         {
           text: "Trong 4 phút: tìm kind và shortName của nhóm `shop.example.com`. Namespace mới `ckad-drill12b`: tạo ShopFeature `promo` với `owner: growth`, `rolloutPercent: -5` (thiếu `enabled`) và đọc lời từ chối; sửa thành `enabled: true` bỏ `rolloutPercent`, tạo lại, đọc `spec` và `status`. Xoá namespace.",
@@ -1576,7 +1576,7 @@ k -n ckad-drill12b describe sf promo | tail -n 3
 k delete ns ckad-drill12b
 rm drill-sf.yaml
 \`\`\`
-Đo trên cka-cp với đúng các lệnh này: apiserver gom mọi lỗi schema vào một lời (\`minimum\` và \`required\` cùng lúc) và không lưu gì; bản sửa được điền \`rolloutPercent: 0\` từ \`default\`; \`status\` rỗng và không event vì không có controller. Tất cả xảy ra trước khi có bất kỳ controller nào, nên CR của operator chưa cài cũng bị kiểm y như vậy. Lab không chấm drill này.`,
+Đo trên cka-cp với đúng các lệnh này: apiserver gom mọi lỗi schema vào một lời (\`minimum\` và \`required\` cùng lúc) và không lưu gì; bản sửa được điền \`rolloutPercent: 0\` từ \`default\`; \`status\` rỗng và không event vì không có controller. Tất cả xảy ra trước khi có bất kỳ controller nào, nên CR của operator chưa cài cũng bị kiểm y như vậy.`,
         },
       ],
     },

@@ -119,8 +119,8 @@ export const program = {
     {
       id: "st0",
       title: "Môi trường và kỹ năng nền",
-      goal: "Có 3 VM lab và đủ tay nghề vim, tmux, bash, Linux quản trị, Linux network và container thuần để không bị chậm ở phòng thi vì thứ không phải Kubernetes.",
-      projectMilestone: "3 VM sẵn sàng, bộ lệnh lab chạy được",
+      goal: "Có 3 VM cho riêng bạn và đủ tay nghề vim, tmux, bash, Linux quản trị, Linux network và container thuần để không bị chậm ở phòng thi vì thứ không phải Kubernetes.",
+      projectMilestone: "3 VM sẵn sàng, kubectl chạy được trên cluster của bạn",
       sessions: ["s01", "s02", "s03", "s04", "s05"],
     },
     {
@@ -189,7 +189,7 @@ export const program = {
     {
       id: "st10",
       title: "Mock",
-      goal: "Làm hai đề thi thử đầy đủ 120 phút trên chính cluster lab, chấm điểm theo domain.",
+      goal: "Làm hai đề thi thử đầy đủ 120 phút trên chính cluster của bạn, chấm điểm theo domain.",
       projectMilestone: "Điểm theo domain",
       sessions: ["s52", "s53"],
     },

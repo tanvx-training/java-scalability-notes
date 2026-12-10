@@ -737,7 +737,20 @@ Tự kiểm bằng cách đọc ba node: kubelet \`v1.37.x\` cùng một bản, 
 | \`--cert\` | \`--cert-file\` | \`/etc/kubernetes/pki/etcd/server.crt\` |
 | \`--key\` | \`--key-file\` | \`/etc/kubernetes/pki/etcd/server.key\` |
 
-(Đề thi đôi khi dùng \`healthcheck-client.crt/.key\` hay \`apiserver-etcd-client.crt/.key\`; cặp nào do CA của etcd ký đều được.) Từ etcd 3.6, **\`etcdctl\` chỉ còn \`snapshot save\`**: \`status\` và \`restore\` chuyển sang \`etcdutl\`, công cụ làm việc thẳng với tệp, không cần endpoint hay cert (đo trên 3.7.0: \`etcdctl snapshot --help\` chỉ liệt kê \`save\`). Lab cài \`etcdctl\` và \`etcdutl\` **v3.7.0** (đúng bản server của image \`registry.k8s.io/etcd:3.7.0-0\` mà kubeadm 1.37.2 chạy) từ release chính thức trên GitHub, kiểm sha256 trong \`SHA256SUMS\`, vào \`/usr/local/bin\` như máy thi có sẵn. Không có binary trên host thì vẫn chụp được bằng \`sudo crictl exec <id etcd> etcdctl …\` (image có \`etcdctl\`), nhưng tệp snapshot khi đó nằm trong container: học lệnh host, đề thi chấm tệp trên node.
+(Đề thi đôi khi dùng \`healthcheck-client.crt/.key\` hay \`apiserver-etcd-client.crt/.key\`; cặp nào do CA của etcd ký đều được.) Từ etcd 3.6, **\`etcdctl\` chỉ còn \`snapshot save\`**: \`status\` và \`restore\` chuyển sang \`etcdutl\`, công cụ làm việc thẳng với tệp, không cần endpoint hay cert (đo trên 3.7.0: \`etcdctl snapshot --help\` chỉ liệt kê \`save\`). Bạn cài \`etcdctl\` và \`etcdutl\` **v3.7.0** (đúng bản server của image \`registry.k8s.io/etcd:3.7.0-0\` mà kubeadm 1.37.2 chạy) từ release chính thức trên GitHub, kiểm sha256 theo \`SHA256SUMS\` của release, vào \`/usr/local/bin\` như máy thi có sẵn (trên cka-cp, user \`ubuntu\`):
+
+\`\`\`bash
+V=3.7.0
+SHA=e61a0954fe6a3003ee20f45e773e12e15c58323ea485deb8a55d065170cdafe8   # etcd-v3.7.0-linux-arm64.tar.gz
+d=$(mktemp -d)
+curl -fsSL -o $d/etcd.tgz https://github.com/etcd-io/etcd/releases/download/v$V/etcd-v$V-linux-arm64.tar.gz
+echo "$SHA  $d/etcd.tgz" | sha256sum -c
+tar -xzf $d/etcd.tgz -C $d --strip-components=1 etcd-v$V-linux-arm64/etcdctl etcd-v$V-linux-arm64/etcdutl
+sudo install -m 0755 $d/etcdctl $d/etcdutl /usr/local/bin/
+etcdctl version | head -1; etcdutl version | head -1
+\`\`\`
+
+ Không có binary trên host thì vẫn chụp được bằng \`sudo crictl exec <id etcd> etcdctl …\` (image có \`etcdctl\`), nhưng tệp snapshot khi đó nằm trong container: học lệnh host, đề thi chấm tệp trên node.
 
 **Restore là chép ra một cuốn sổ mới, không ghi đè cuốn đang dùng.** \`etcdutl snapshot restore /opt/backup/etcd.db --data-dir /var/lib/etcd-restore\` tạo một data-dir mới (99 MB, so với 221 MB của \`/var/lib/etcd\` đang chạy, đo; chủ yếu vì \`/var/lib/etcd\` có nhiều tệp WAL, mỗi tệp cấp sẵn 64 MB, và tệp \`.snap\`, còn thư mục restore chỉ có db 39 MB cộng một WAL). Rồi bảo kubelet chạy etcd trên thư mục đó bằng manifest static pod. Có **ba** chỗ trỏ tới data-dir, và chúng phải khớp nhau:
 
@@ -766,7 +779,7 @@ Trang kubernetes.io cho cách ngắn nhất: chỉ đổi \`hostPath\` (containe
     tasks: [
       {
         id: "t1",
-        text: "`ssh cka-cp`, `sudo mkdir -p /opt/backup`, `mkdir -p ~/drills/s43`; cài `etcdctl` và `etcdutl` v3.7.0 (bản ghim, kiểm sha256) vào `/usr/local/bin` nếu chưa có. Mở trang \"Operating etcd clusters for Kubernetes\" (kubernetes.io, ô tìm: `etcd backup`): tìm được trong 30 giây không? `etcdctl version`, `etcdutl version`. Đọc `sudo grep -E 'listen-client|cert-file|key-file|trusted-ca|data-dir' /etc/kubernetes/manifests/etcd.yaml` và ghi ra bốn giá trị `--endpoints`, `--cacert`, `--cert`, `--key` cho etcdctl (cờ etcd nào ứng với cờ etcdctl nào?). `sudo etcdctl … member list -w table`, `endpoint status -w table`.",
+        text: "`ssh cka-cp`, `sudo mkdir -p /opt/backup`, `mkdir -p ~/drills/s43`; cài `etcdctl` và `etcdutl` v3.7.0 (bản ghim, kiểm sha256) vào `/usr/local/bin` nếu chưa có, bằng khối lệnh ở phần Cách xử lý. Mở trang \"Operating etcd clusters for Kubernetes\" (kubernetes.io, ô tìm: `etcd backup`): tìm được trong 30 giây không? `etcdctl version`, `etcdutl version`. Đọc `sudo grep -E 'listen-client|cert-file|key-file|trusted-ca|data-dir' /etc/kubernetes/manifests/etcd.yaml` và ghi ra bốn giá trị `--endpoints`, `--cacert`, `--cert`, `--key` cho etcdctl (cờ etcd nào ứng với cờ etcdctl nào?). `sudo etcdctl … member list -w table`, `endpoint status -w table`.",
       },
       {
         id: "t2",

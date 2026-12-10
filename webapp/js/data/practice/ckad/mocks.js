@@ -491,7 +491,7 @@ k -n ckad-m1-q10 exec deploy/vault -- touch /x
 
 \`id\` phải ra \`uid=10001\`; \`touch /x\` phải báo \`Read-only file system\`.
 
-Chấm: \`runAsNonRoot: true\` và \`runAsUser: 10001\` (2), \`readOnlyRootFilesystem: true\` (2), \`capabilities.drop: ["ALL"]\` (2), Pod mới Running (1).`,
+Chấm: \`runAsNonRoot: true\` và \`runAsUser: 10001\` (2), \`readOnlyRootFilesystem: true\` (2), \`capabilities.drop: ["ALL"]\` (1), \`allowPrivilegeEscalation: false\` (1), Pod mới Running (1).`,
       },
       {
         id: "q11",

@@ -98,7 +98,7 @@ export const program = {
     {
       id: "st-b1",
       title: "Nền: VM, Linux và container",
-      goal: "Có ba VM lab, tay nghề vim, tmux, bash, Linux quản trị và network, và công cụ container thuần mà các buổi CKAD sau cần.",
+      goal: "Có ba VM của riêng bạn, tay nghề vim, tmux, bash, Linux quản trị và network, và công cụ container thuần mà các buổi CKAD sau cần.",
       projectMilestone: "3 VM sẵn sàng, containerd/crictl dùng được",
       sessions: ["cka-s01", "cka-s02", "cka-s03", "cka-s04", "cka-s05"],
     },
@@ -161,7 +161,7 @@ export const program = {
     {
       id: "st-d7",
       title: "Mock",
-      goal: "Làm hai đề thi thử đầy đủ 120 phút trên chính cluster lab, chấm điểm theo domain.",
+      goal: "Làm hai đề thi thử đầy đủ 120 phút trên chính cluster của bạn, chấm điểm theo domain.",
       projectMilestone: "Điểm theo domain",
       sessions: ["d16", "d17"],
     },
