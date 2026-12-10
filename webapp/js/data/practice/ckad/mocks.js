@@ -1165,7 +1165,7 @@ replicaCount: 2
 ui:
   message: "v2"
 EOF
-helm upgrade web podinfo/podinfo --version 6.17.0 -n ckad-m2-q06 --reuse-values -f /opt/ckad-m2/q6/values.yaml
+helm upgrade web podinfo/podinfo --version 6.17.0 -n ckad-m2-q06 --reset-then-reuse-values -f /opt/ckad-m2/q6/values.yaml
 k -n ckad-m2-q06 rollout status deploy/web-podinfo
 helm -n ckad-m2-q06 history web
 helm rollback web 1 -n ckad-m2-q06

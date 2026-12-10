@@ -507,11 +507,12 @@ Như đọc stack trace trong Java: dòng cuối cùng (\`Caused by\`) mới là
     tasks: [
       { id: "t1", text: `Điều kiện đầu: bạn đã xong d01–d14, \`kubectl\` chạy được trên một cluster bạn dùng thoải mái (cần quyền tạo namespace) và CNI của cluster có thực thi NetworkPolicy (nếu không, sự cố policy sẽ không chặn gì: bạn vẫn đọc được policy bằng \`describe\`, nhưng bước gọi thử sẽ không hỏng). Làm các bước dưới đây trước, rồi đừng đọc lại chúng khi đang tìm lỗi.
 
-**Dựng sự cố (làm trước, đừng đọc kỹ nếu muốn tự tìm).** Khối đầu dựng app nền ở cả sáu namespace; sáu khối sau gây mỗi namespace một lỗi theo thứ tự cố định. Nếu muốn không biết trước, chạy khối app nền và sáu khối lỗi bằng cách dán liền mà không đọc, hoặc nhờ người khác đổi thứ tự các khối lỗi cho bạn (xem mẹo cuối trang).
+**Dựng sự cố (làm trước, đừng đọc kỹ nếu muốn tự tìm).** Dán nguyên hai khối dưới đây vào terminal mà không đọc phần thân của chúng. Khối đầu dựng app nền ở cả sáu namespace; khối thứ hai định nghĩa sáu lỗi \`f1\`…\`f6\`, **trộn ngẫu nhiên** chúng vào sáu namespace và ghi ánh xạ vào tệp riêng \`~/drills/d15/.map\` (không in ra màn hình). Mỗi lần dựng lại cho một ánh xạ mới, nên làm lần hai không còn là bài kiểm trí nhớ.
 
 \`\`\`bash
-alias k=kubectl
+k() { kubectl "$@"; }
 mkdir -p ~/ckad/d15 ~/drills/d15 && cd ~/ckad/d15
+k delete ns ckad-inc-1 ckad-inc-2 ckad-inc-3 ckad-inc-4 ckad-inc-5 ckad-inc-6 --ignore-not-found >/dev/null
 key=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \\n')
 cat > app.yaml <<'EOF'
 apiVersion: v1
@@ -623,26 +624,30 @@ done
 for n in 1 2 3 4 5 6; do k -n ckad-inc-$n rollout status deploy/web --timeout=120s >/dev/null; done
 \`\`\`
 
-Rồi gây lỗi, mỗi khối một namespace (mỗi lệnh chạy xong im lặng; không in gì về lỗi):
+Rồi trộn và gây lỗi (không in gì; đừng \`cat\` tệp \`.map\` cho tới khi sửa xong):
 
 \`\`\`bash
-# ckad-inc-1
-k -n ckad-inc-1 patch resourcequota baseline --type=merge -p '{"spec":{"hard":{"pods":"2"}}}' >/dev/null
-until [ "$(k -n ckad-inc-1 get resourcequota baseline -o jsonpath='{.status.hard.pods}')" = 2 ]; do sleep 1; done
-k -n ckad-inc-1 set env deploy/web BUILD=7f3a >/dev/null
-# ckad-inc-2
-k -n ckad-inc-2 patch networkpolicy baseline --type=json -p '[{"op":"add","path":"/spec/ingress","value":[]}]' >/dev/null
-# ckad-inc-3
-k -n ckad-inc-3 set image deploy/web web=registry.k8s.io/e2e-test-images/agnhost:2.67.9 >/dev/null
-# ckad-inc-4
-k -n ckad-inc-4 patch svc web -p '{"spec":{"selector":{"app":"wep"}}}' >/dev/null
-# ckad-inc-5
-k -n ckad-inc-5 patch deploy web --type=json -p '[{"op":"test","path":"/spec/template/spec/containers/0/env/0/name","value":"API_KEY"},{"op":"replace","path":"/spec/template/spec/containers/0/env/0/valueFrom/secretKeyRef/key","value":"api_key"}]' >/dev/null
-# ckad-inc-6
-k -n ckad-inc-6 patch deploy web --type=json -p '[{"op":"test","path":"/spec/template/spec/containers/0/name","value":"web"},{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/port","value":8081}]' >/dev/null
+f1() { k -n "$1" patch resourcequota baseline --type=merge -p '{"spec":{"hard":{"pods":"2"}}}'
+  until [ "$(k -n "$1" get resourcequota baseline -o jsonpath='{.status.hard.pods}')" = 2 ]; do sleep 1; done
+  k -n "$1" set env deploy/web BUILD=7f3a; }
+f2() { k -n "$1" patch networkpolicy baseline --type=json -p '[{"op":"add","path":"/spec/ingress","value":[]}]'; }
+f3() { k -n "$1" set image deploy/web web=registry.k8s.io/e2e-test-images/agnhost:2.67.9; }
+f4() { k -n "$1" patch svc web -p '{"spec":{"selector":{"app":"wep"}}}'; }
+f5() { k -n "$1" patch deploy web --type=json -p '[{"op":"test","path":"/spec/template/spec/containers/0/env/0/name","value":"API_KEY"},{"op":"replace","path":"/spec/template/spec/containers/0/env/0/valueFrom/secretKeyRef/key","value":"api_key"}]'; }
+f6() { k -n "$1" patch deploy web --type=json -p '[{"op":"test","path":"/spec/template/spec/containers/0/name","value":"web"},{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/port","value":8081}]'; }
+perm=$(awk 'BEGIN { srand(); for (i = 1; i <= 6; i++) a[i] = i
+  for (i = 6; i > 1; i--) { j = int(rand() * i) + 1; t = a[i]; a[i] = a[j]; a[j] = t }
+  for (i = 1; i <= 6; i++) print a[i] }')
+: > ~/drills/d15/.map
+i=0
+for x in $perm; do
+  i=$((i + 1))
+  echo "ckad-inc-$i $(echo quota netpol image selector secret probe | cut -d' ' -f$x)" >> ~/drills/d15/.map
+  "f$x" "ckad-inc-$i" >/dev/null
+done
 \`\`\`
 
-Ba nhận xét để bạn không tự lộ đáp án: (1) dòng \`# ckad-inc-N\` chỉ là nhãn của khối, không phải đề; (2) đợi khoảng 20 giây cho các rollout hỏng kẹt hẳn; (3) sau khi đọc xong khối này, đừng mở lại nó cho tới lúc chữa bài.` },
+Ba nhận xét để bạn không tự lộ đáp án: (1) tên \`f1\`…\`f6\` là số thứ tự ngẫu nhiên, không liên quan loại lỗi; (2) đợi khoảng 20 giây cho các rollout hỏng kẹt hẳn; (3) chạy lại cả hai khối (sau khi dọn ở t7) sẽ cho một ánh xạ khác.` },
       { id: "t2", text: `Đề: sáu namespace \`ckad-inc-1\` … \`ckad-inc-6\`, mỗi namespace một sự cố, sáu loại khác nhau (thuộc \`image\`, \`probe\`, \`selector\`, \`secret\`, \`quota\`, \`netpol\`). Mục tiêu 8 phút cho mỗi namespace (khoảng 4 phút tìm, 4 phút sửa), cả bộ 50 phút. Bấm đồng hồ từ namespace đầu tiên. Cách sửa phải **tận gốc**:
 - \`web\` rollout xong, 2/2 Ready và Service \`web\` có 2 endpoint;
 - một Pod tạm trong chính namespace đó gọi được \`http://web/\`;
@@ -682,8 +687,8 @@ for n in 1 2 3 4 5 6; do
 done
 \`\`\`
 
-Mỗi namespace phải cho: \`2/2\`, hai địa chỉ endpoint, \`hard.pods\` ≥ 3, \`probe port=8080\`, hai dòng \`API_KEY\` giống nhau, và một tên Pod \`web-…\` từ lệnh \`curl\`. Rồi đối chiếu \`answers.env\` của t4 với phần "Sổ tay sáu sự cố" ở lời giải: ghi lại loại lỗi nào bạn nhận ra chậm nhất và bước triage nào lẽ ra đã chỉ ra nó sớm hơn.` },
-      { id: "t7", text: `Dọn: \`for n in 1 2 3 4 5 6; do k delete ns ckad-inc-$n --wait=false; done\`. Làm lần hai khi có thời gian (tuỳ chọn): dựng lại, và hoán đổi các khối gây lỗi giữa các namespace (ví dụ khối \`ckad-inc-3\` chạy cho \`ckad-inc-5\`: đổi \`-n ckad-inc-3\` thành \`-n ckad-inc-5\` và ngược lại) để ánh xạ mới không còn là thứ bạn nhớ. Mục tiêu lần hai: cả bộ dưới 40 phút.` },
+Mỗi namespace phải cho: \`2/2\`, hai địa chỉ endpoint, \`hard.pods\` ≥ 3, \`probe port=8080\`, hai dòng \`API_KEY\` giống nhau, và một tên Pod \`web-…\` từ lệnh \`curl\`. Rồi so đáp án của bạn với \`cat ~/drills/d15/.map\` (mỗi dòng \`<namespace> <loại>\`): ghi lại loại lỗi nào bạn nhận ra chậm nhất và bước triage nào lẽ ra đã chỉ ra nó sớm hơn.` },
+      { id: "t7", text: `Dọn: \`for n in 1 2 3 4 5 6; do k delete ns ckad-inc-$n --wait=false; done\`, rồi \`rm ~/drills/d15/.map\` khi đã đối chiếu xong. Làm lần hai khi có thời gian (tuỳ chọn): chạy lại hai khối ở t1 để có ánh xạ mới (khối đầu tự xoá namespace cũ). Mục tiêu lần hai: cả bộ dưới 40 phút.` },
     ],
     hints: [
       `Ở bước 1, nhìn vào cột \`READY\` và \`STATUS\` của Pod, cột \`CURRENT\` của ReplicaSet và cột \`ENDPOINTS\` của \`get ep\`: bốn cột đó đã tách được phần lớn sáu lỗi trước khi bạn mở \`describe\`.`,
@@ -693,13 +698,11 @@ Mỗi namespace phải cho: \`2/2\`, hai địa chỉ endpoint, \`hard.pods\` �
       `Service không có endpoint (\`ENDPOINTS <none>\`) mà Pod Ready: so \`k describe svc web\` (dòng \`Selector\`) với \`k get pod --show-labels\`. Pod Ready, Service có endpoint mà \`curl\` hết giờ chứ không bị từ chối: nghĩ tới NetworkPolicy (\`k describe netpol\`).`,
       `Mỗi lần sửa xong, chạy lại \`k rollout status deploy/web\`, đừng chỉ nhìn \`STATUS\` của Pod: Pod cũ vẫn Ready nên lỗi chưa hết vẫn trông "xanh".`,
     ],
-    solution: `Mỗi đoạn dưới đây là lời giải của một loại lỗi, theo thứ tự \`ckad-inc-1\` … \`ckad-inc-6\`. **Đọc sau khi đã tự tìm.**
-
-**Ánh xạ trong phần Dựng sự cố:** \`ckad-inc-1\` quota, \`ckad-inc-2\` netpol, \`ckad-inc-3\` image, \`ckad-inc-4\` selector, \`ckad-inc-5\` secret, \`ckad-inc-6\` probe. Nếu bạn đã hoán đổi các khối ở lần hai, ánh xạ theo cách hoán đổi của bạn.
+    solution: `Mỗi đoạn dưới đây là lời giải của một loại lỗi, xếp theo loại chứ không theo namespace (ánh xạ của bạn nằm ở \`~/drills/d15/.map\`; trong lệnh dưới đây, \`$ns\` là namespace đang xử lý). **Đọc sau khi đã tự tìm.**
 
 Các lệnh dưới đây giả định \`alias k=kubectl\`.
 
-**Sổ tay sáu sự cố**
+**Sổ tay sáu sự cố** (khoá theo triệu chứng)
 
 | Lỗi | \`get pod\` | Dấu hiệu quyết định | Cách sửa tận gốc | Bẫy |
 |---|---|---|---|---|
@@ -710,7 +713,7 @@ Các lệnh dưới đây giả định \`alias k=kubectl\`.
 | secret | 2 Pod cũ Ready; Pod mới \`CreateContainerConfigError\` | event \`couldn't find key … in Secret\` | trỏ lại key có thật | thêm key giả vào Secret, bỏ env |
 | probe | 2 Pod cũ Ready; Pod mới \`Running 0/1\` | event \`Readiness probe failed … connection refused\` | đặt lại cổng probe | xoá probe |
 
-**ckad-inc-1: quota chặn rollout**
+**Sự cố quota chặn rollout**
 
 - *Tình huống:* app \`web\` đang chạy tốt, một lần đổi env tạo rollout, và rollout đứng im.
 - *Triệu chứng:* \`k get pod\` chỉ có hai Pod cũ Running 1/1, không có Pod mới nào (không có gì để \`describe pod\`). \`k get rs\` có ReplicaSet mới với \`DESIRED 1 CURRENT 0\`. \`k rollout status\` đứng; sau hai phút báo \`ProgressDeadlineExceeded\`.
@@ -718,13 +721,13 @@ Các lệnh dưới đây giả định \`alias k=kubectl\`.
 - *Sửa tận gốc:* nâng giới hạn có chừa chỗ cho surge và một Pod debug:
 
 \`\`\`bash
-k -n ckad-inc-1 patch quota baseline -p '{"spec":{"hard":{"pods":"4"}}}'
-k -n ckad-inc-1 rollout status deploy/web --timeout=120s
+k -n $ns patch quota baseline -p '{"spec":{"hard":{"pods":"4"}}}'
+k -n $ns rollout status deploy/web --timeout=120s
 \`\`\`
 
 - *Bẫy:* \`k delete quota baseline\` làm rollout xong nhưng bỏ hàng rào của namespace; hạ \`replicas\` xuống 1 làm app yếu đi. Không đếm Pod đang Running mà đếm cả Pod đang kết thúc: quota đo *đối tượng*, không đo Pod đang chạy.
 
-**ckad-inc-2: policy chặn**
+**Sự cố policy chặn**
 
 - *Tình huống:* mọi thứ Ready, Service có endpoint, nhưng không Pod nào gọi được \`web\`.
 - *Triệu chứng:* \`get pod\` 2/2 Running, \`get ep web\` có hai địa chỉ, rollout xong. \`curl -m 3 http://web/\` từ Pod khác **hết giờ** (không phải \`Connection refused\`: gói tin bị bỏ, không bị từ chối).
@@ -732,7 +735,7 @@ k -n ckad-inc-1 rollout status deploy/web --timeout=120s
 - *Sửa tận gốc:* cho phép đúng nguồn cần (Pod cùng namespace) vào đúng Pod \`app=web\`:
 
 \`\`\`bash
-k -n ckad-inc-2 apply -f - <<'EOF'
+k -n $ns apply -f - <<'EOF'
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -751,7 +754,7 @@ EOF
 
 - *Bẫy:* tưởng Service hỏng và sửa Service (Service vẫn đúng). Xoá policy cũng cho gọi được, nhưng bỏ luôn cô lập; lưu ý Pod phải chọn bằng \`podSelector\` trong cùng \`from\`: viết \`ingress: [{}]\` mở cho cả cluster. Nếu CNI không thực thi NetworkPolicy thì sự cố này không hiện: \`describe netpol\` vẫn cho thấy rule rỗng, nhưng \`curl\` sẽ thành công.
 
-**ckad-inc-3: image sai**
+**Sự cố image sai**
 
 - *Tình huống:* sau một lần cập nhật image, rollout đứng.
 - *Triệu chứng:* \`get pod\`: hai Pod cũ Running 1/1 và một Pod mới \`ErrImagePull\`, sau đó \`ImagePullBackOff\`, \`0/1\`. Service vẫn trả lời (từ Pod cũ).
@@ -759,13 +762,13 @@ EOF
 - *Sửa tận gốc:* đặt lại image đúng (hay \`rollout undo\` nếu bản trước đúng):
 
 \`\`\`bash
-k -n ckad-inc-3 set image deploy/web web=registry.k8s.io/e2e-test-images/agnhost:2.67.0
-k -n ckad-inc-3 rollout status deploy/web --timeout=120s
+k -n $ns set image deploy/web web=registry.k8s.io/e2e-test-images/agnhost:2.67.0
+k -n $ns rollout status deploy/web --timeout=120s
 \`\`\`
 
 - *Bẫy:* xoá Pod mới (ReplicaSet tạo lại y hệt và hỏng y hệt). Gõ nhầm tên container khi \`set image\` (\`web=\` là tên container, không phải tên Deployment).
 
-**ckad-inc-4: selector lệch**
+**Sự cố selector lệch**
 
 - *Tình huống:* Pod khoẻ, rollout xong, nhưng Service không dẫn traffic tới đâu.
 - *Triệu chứng:* \`get pod\` 2/2, \`rollout status\` xong. \`k get ep web\` hiện \`<none>\` hoặc \`get endpointslices\` không có địa chỉ; \`curl\` bị từ chối ngay (\`Connection refused\`), khác với hết giờ của policy.
@@ -773,28 +776,28 @@ k -n ckad-inc-3 rollout status deploy/web --timeout=120s
 - *Sửa tận gốc:* sửa **Service**, vì Deployment mới là nguồn của nhãn:
 
 \`\`\`bash
-k -n ckad-inc-4 patch svc web -p '{"spec":{"selector":{"app":"web"}}}'
-k -n ckad-inc-4 get ep web
+k -n $ns patch svc web -p '{"spec":{"selector":{"app":"web"}}}'
+k -n $ns get ep web
 \`\`\`
 
 - *Bẫy:* gắn nhãn \`app=wep\` lên Pod (chạy được nhưng sai nguồn; rollout kế tiếp mất nhãn đó) hay sửa template Deployment (bắt đầu một rollout mới không cần thiết).
 
-**ckad-inc-5: Secret thiếu key**
+**Sự cố Secret thiếu key**
 
 - *Tình huống:* sau một thay đổi cấu hình, Pod mới không khởi động.
 - *Triệu chứng:* hai Pod cũ Running; Pod mới \`CreateContainerConfigError\`. Container chưa tạo xong nên không có log.
-- *Chẩn đoán:* \`k describe pod <pod mới>\`: \`Error: couldn't find key api_key in Secret ckad-inc-5/web-cred\`. \`k -n ckad-inc-5 describe secret web-cred\` liệt kê các key có thật (không in giá trị): chỉ có \`api-key\`. Env trong Deployment tham chiếu \`api_key\`: gạch dưới thay vì gạch ngang.
+- *Chẩn đoán:* \`k describe pod <pod mới>\`: \`Error: couldn't find key api_key in Secret <ns>/web-cred\`. \`k -n $ns describe secret web-cred\` liệt kê các key có thật (không in giá trị): chỉ có \`api-key\`. Env trong Deployment tham chiếu \`api_key\`: gạch dưới thay vì gạch ngang.
 - *Sửa tận gốc:* trỏ env về key có thật, để \`API_KEY\` trong container bằng đúng giá trị của Secret:
 
 \`\`\`bash
-k -n ckad-inc-5 patch deploy web --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/env/0/valueFrom/secretKeyRef/key","value":"api-key"}]'
-k -n ckad-inc-5 rollout status deploy/web --timeout=120s
-k -n ckad-inc-5 exec deploy/web -- printenv API_KEY
+k -n $ns patch deploy web --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/env/0/valueFrom/secretKeyRef/key","value":"api-key"}]'
+k -n $ns rollout status deploy/web --timeout=120s
+k -n $ns exec deploy/web -- printenv API_KEY
 \`\`\`
 
 - *Bẫy:* thêm key \`api_key\` giả vào Secret (lệch giá trị gốc), bỏ env khỏi Deployment (app chạy nhưng thiếu cấu hình). Đọc giá trị Secret chỉ để kiểm, đừng dán vào lệnh sửa.
 
-**ckad-inc-6: probe sai cổng**
+**Sự cố probe sai cổng**
 
 - *Tình huống:* sau một thay đổi probe, Pod mới chạy mà không nhận traffic và rollout kẹt.
 - *Triệu chứng:* hai Pod cũ Ready; Pod mới \`Running\` nhưng \`0/1\`, không bao giờ Ready. \`rollout status\` đứng.
@@ -802,8 +805,8 @@ k -n ckad-inc-5 exec deploy/web -- printenv API_KEY
 - *Sửa tận gốc:* đặt lại cổng probe, giữ nguyên probe:
 
 \`\`\`bash
-k -n ckad-inc-6 patch deploy web --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/port","value":8080}]'
-k -n ckad-inc-6 rollout status deploy/web --timeout=120s
+k -n $ns patch deploy web --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/port","value":8080}]'
+k -n $ns rollout status deploy/web --timeout=120s
 \`\`\`
 
 - *Bẫy:* xoá readinessProbe (Pod Ready ngay, bỏ cổng kiểm tra), hay đổi \`args\` của app sang 8081 (lệch với Service \`targetPort: 8080\` và làm hỏng Service).
@@ -822,13 +825,13 @@ k -n ckad-inc-6 rollout status deploy/web --timeout=120s
       `Triage theo bảng, không theo cảm giác: bước 1 (\`get pod,rs,svc,ep,quota,netpol\`) thường đã chỉ ra nhóm lỗi trước khi bạn mở \`describe\`.`,
       `Sau mỗi lần sửa chạy \`k rollout status deploy/<tên>\`: Pod cũ còn phục vụ nên \`get pod\` toàn xanh dù rollout vẫn kẹt.`,
       `Tách "chưa chạy" khỏi "chạy mà không Ready": \`ErrImagePull\` và \`CreateContainerConfigError\` không có log; \`Running 0/1\` thì \`logs\` thấy app khoẻ và \`describe\` có dòng probe thất bại.`,
-      `Làm lần hai trên ánh xạ khác để rèn nhận diện triệu chứng thay vì nhớ namespace nào có lỗi nào; đổi các khối \`-n ckad-inc-N\` giữa các sự cố trong phần Dựng sự cố.`,
+      "Làm lần hai bằng cách chạy lại khối trộn ở t1: ánh xạ mới rèn nhận diện triệu chứng thay vì nhớ namespace nào có lỗi nào.",
       "Quá 10 phút ở một sự cố thì quay lại bước 1 và đọc lại từng cột: lỗi gần như luôn đã hiện ở đó từ đầu.",
     ],
     outcome: {
-      md: `Bạn có sáu namespace \`ckad-inc-1\` … \`ckad-inc-6\` đều khoẻ: \`web\` 2/2 Ready, Service có 2 endpoint, \`API_KEY\` bằng giá trị gốc của Secret, quota \`baseline\` còn với \`hard.pods\` ≥ 3, readinessProbe còn trỏ cổng 8080 và NetworkPolicy \`baseline\` cho Pod cùng namespace gọi \`web\`. \`~/drills/d15/answers.env\` có \`INC_1\` … \`INC_6\` khớp ánh xạ (hoặc ánh xạ bạn đã hoán đổi), và bạn có một sổ tay thứ tự triage riêng.
+      md: `Bạn có sáu namespace \`ckad-inc-1\` … \`ckad-inc-6\` đều khoẻ: \`web\` 2/2 Ready, Service có 2 endpoint, \`API_KEY\` bằng giá trị gốc của Secret, quota \`baseline\` còn với \`hard.pods\` ≥ 3, readinessProbe còn trỏ cổng 8080 và NetworkPolicy \`baseline\` cho Pod cùng namespace gọi \`web\`. \`~/drills/d15/answers.env\` có \`INC_1\` … \`INC_6\` khớp \`~/drills/d15/.map\`, và bạn có một sổ tay thứ tự triage riêng.
 
-Lỗi hay gặp để tự kiểm: nâng \`hard.pods\` mà quên chờ quota controller cập nhật \`status\` (chờ vài giây rồi mới \`rollout status\`); sửa Service ở \`ckad-inc-4\` bằng \`kubectl edit\` rồi lưu sai thụt lề (kiểm \`get ep web\` có địa chỉ); \`patch --type=json\` với \`op: replace\` trên đường dẫn không tồn tại báo lỗi (đường dẫn \`env/0\` đúng khi \`API_KEY\` là env đầu tiên).`,
+Lỗi hay gặp để tự kiểm: nâng \`hard.pods\` mà quên chờ quota controller cập nhật \`status\` (chờ vài giây rồi mới \`rollout status\`); sửa Service trong sự cố selector bằng \`kubectl edit\` rồi lưu sai thụt lề (kiểm \`get ep web\` có địa chỉ); \`patch --type=json\` với \`op: replace\` trên đường dẫn không tồn tại báo lỗi (đường dẫn \`env/0\` đúng khi \`API_KEY\` là env đầu tiên).`,
       projectDelta: `Ứng dụng mẫu không đổi. Buổi này dùng sáu bản sao nhỏ của app web trong các namespace \`ckad-inc-*\` để luyện chẩn đoán, và để lại một thứ tự triage cố định dùng cho đề mock d16, d17.`,
     },
     review: [
