@@ -117,7 +117,11 @@ Bỏ \`-CAfile\` thì dòng cuối là \`Verify return code: 21 (unable to verif
       },
       {
         id: "t6",
-        text: "Tự kiểm: làm nốt bước cuối — Tình huống hỏng: `cp ~/users/dev-csr.yaml ~/drills/s33/dev-draft.yaml`, đổi `name: dev-draft`. (a) Xoá khối `usages` rồi apply: lỗi gì? (b) Trả `usages`, đổi `signerName: example.com/shop-client`, apply, `k certificate approve dev-draft`, chờ 10 giây: `k get csr dev-draft` (CONDITION?) và `k get csr dev-draft -o jsonpath='{.status.certificate}'`. (c) Thử thêm `O=system:masters` vào subject của một CSR `kube-apiserver-client`: chuyện gì xảy ra? Xoá `dev-draft`. Rồi kiểm: `openssl verify -CAfile /etc/kubernetes/pki/ca.crt ~/users/dev.crt ~/users/ops.crt` ra `OK`; `openssl x509 -in ~/users/dev.crt -noout -subject -ext extendedKeyUsage -enddate` có đúng một `CN=dev` và một `O=shop-dev`, `TLS Web Client Authentication`, còn hạn ít nhất 30 ngày (làm tương tự cho `ops`); public key của cert khớp key (`sha256sum` hai đầu); `k get csr dev ops` đều `Approved,Issued` với signer `kubernetes.io/kube-apiserver-client`; `k get csr dev-draft` báo không còn; `APISERVER_SANS` khớp SAN thật của `apiserver.crt`.",
+        text: "Tình huống hỏng: `cp ~/users/dev-csr.yaml ~/drills/s33/dev-draft.yaml`, đổi `name: dev-draft`. (a) Xoá khối `usages` rồi apply: lỗi gì? (b) Trả `usages`, đổi `signerName: example.com/shop-client`, apply, `k certificate approve dev-draft`, chờ 10 giây: `k get csr dev-draft` (CONDITION?) và `k get csr dev-draft -o jsonpath='{.status.certificate}'`. (c) Thử thêm `O=system:masters` vào subject của một CSR `kube-apiserver-client`: chuyện gì xảy ra? Xoá `dev-draft`.",
+      },
+      {
+        id: "t7",
+        text: "Tự kiểm: `openssl verify -CAfile /etc/kubernetes/pki/ca.crt ~/users/dev.crt ~/users/ops.crt` ra `OK`; `openssl x509 -in ~/users/dev.crt -noout -subject -ext extendedKeyUsage -enddate` có đúng một `CN=dev` và một `O=shop-dev`, `TLS Web Client Authentication`, còn hạn ít nhất 30 ngày (làm tương tự cho `ops`); public key của cert khớp key (`sha256sum` hai đầu); `k get csr dev ops` đều `Approved,Issued` với signer `kubernetes.io/kube-apiserver-client`.",
       },
     ],
     hints: [
@@ -373,7 +377,7 @@ contexts:  dev@kubernetes ──► cluster: kubernetes ──► server: https:
     tasks: [
       {
         id: "t1",
-        text: "Trên cka-cp, `mkdir -p ~/drills/s34` và có sẵn `~/drills/s34/stranger.kubeconfig` (một kubeconfig lạ ba context; nếu chưa có, tự tạo bằng `k config set-cluster/set-credentials/set-context --kubeconfig …` với ba context khác nhau). Trên cka-cp: `k config view` (vì sao thấy `DATA+OMITTED`?), `k config get-contexts`, `k config current-context`, `k config view --minify` và `--minify --raw`. Ghi lại `sha256sum ~/.kube/config` để cuối buổi so. Ba danh sách và con trỏ nằm ở đâu trong tệp?",
+        text: "Trên cka-cp, `mkdir -p ~/drills/s34` và có sẵn `~/drills/s34/stranger.kubeconfig` (một kubeconfig lạ ba context; nếu chưa có, tự tạo bằng `k config set-cluster/set-credentials/set-context --kubeconfig …` với ba context khác nhau). Trên cka-cp: `k config view` (vì sao thấy `DATA+OMITTED`?), `k config get-contexts`, `k config current-context`, `k config view --minify` và `--minify --raw`. Ghi lại `sha256sum ~/.kube/config` để cuối buổi so. Ba danh sách và con trỏ nằm ở đâu trong tệp?\n\n**Dựng sự cố (làm trước, đừng đọc kỹ nếu muốn tự tìm):** Tệp bài tập cho t6:\n```bash\nmkdir -p ~/drills/s34 && cat > ~/drills/s34/stranger.kubeconfig <<'EOF'\napiVersion: v1\nkind: Config\npreferences: {}\nclusters:\n- name: prod\n  cluster:\n    server: https://k8s-prod.shop.example:6443\n    certificate-authority: /etc/shop/pki/prod-ca.crt\n- name: staging\n  cluster:\n    server: https://10.20.30.40:6443\n    certificate-authority: /etc/shop/pki/staging-ca.crt\nusers:\n- name: prod-admin\n  user:\n    client-certificate: /etc/shop/pki/prod-admin.crt\n    client-key: /etc/shop/pki/prod-admin.key\n- name: auditor\n  user:\n    token: lab-s34-not-a-real-token\n- name: dev\n  user:\n    client-certificate: /etc/shop/pki/dev.crt\n    client-key: /etc/shop/pki/dev.key\ncontexts:\n- name: prod\n  context:\n    cluster: prod\n    user: prod-admin\n    namespace: default\n- name: dev\n  context:\n    cluster: staging\n    user: dev\n    namespace: shop\n- name: audit\n  context:\n    cluster: staging\n    user: auditor\n    namespace: billing\ncurrent-context: audit\nEOF\nchmod 600 ~/drills/s34/stranger.kubeconfig\n```",
       },
       {
         id: "t2",
@@ -393,7 +397,11 @@ contexts:  dev@kubernetes ──► cluster: kubernetes ──► server: https:
       },
       {
         id: "t6",
-        text: "Tự kiểm: làm nốt bước cuối — Kubeconfig lạ: `~/drills/s34/stranger.kubeconfig` (đừng sửa nó). Chỉ bằng `k config … --kubeconfig ~/drills/s34/stranger.kubeconfig`, trả lời: context hiện tại trỏ tới server nào, bằng user nào, namespace mặc định nào? Ghi `STRANGER_SERVER=`, `STRANGER_USER=`, `STRANGER_NS=` vào `~/drills/s34/answers.env`. Rồi kiểm: `k --kubeconfig ~/dev.kubeconfig config view --minify` (đúng một cluster, một user, một context; `server` khớp `sudo grep server /etc/kubernetes/admin.conf`; không có `insecure-skip-tls-verify`); `ls -l ~/dev.kubeconfig ~/ops.kubeconfig` quyền `600`, chủ `ubuntu`; `k --kubeconfig ~/dev.kubeconfig auth whoami` ra `dev` và group `shop-dev` (ops: `ops`, `shop-ops`); `get pods` bằng hai tệp phải `Forbidden` có `User \"dev\"` hoặc `\"ops\"` (không phải `Unauthorized`); `sha256sum ~/.kube/config` không đổi và `k auth whoami` vẫn là `kubernetes-admin`.",
+        text: "Kubeconfig lạ: `~/drills/s34/stranger.kubeconfig` (đừng sửa nó). Chỉ bằng `k config … --kubeconfig ~/drills/s34/stranger.kubeconfig`, trả lời: context hiện tại trỏ tới server nào, bằng user nào, namespace mặc định nào? Ghi `STRANGER_SERVER=`, `STRANGER_USER=`, `STRANGER_NS=` vào `~/drills/s34/answers.env`.",
+      },
+      {
+        id: "t7",
+        text: "Tự kiểm: `k --kubeconfig ~/dev.kubeconfig config view --minify` (đúng một cluster, một user, một context; `server` khớp `sudo grep server /etc/kubernetes/admin.conf`; không có `insecure-skip-tls-verify`); `ls -l ~/dev.kubeconfig ~/ops.kubeconfig` quyền `600`, chủ `ubuntu`; `k --kubeconfig ~/dev.kubeconfig auth whoami` ra `dev` và group `shop-dev` (ops: `ops`, `shop-ops`); `get pods` bằng hai tệp phải `Forbidden` có `User \"dev\"` hoặc `\"ops\"` (không phải `Unauthorized`).",
       },
     ],
     hints: [
@@ -674,7 +682,11 @@ Tự kiểm bằng cách đọc \`~/dev.kubeconfig\`, \`~/ops.kubeconfig\` bằn
       },
       {
         id: "t7",
-        text: "Tự kiểm bằng chính hai kubeconfig (không `--as`): làm nốt bước cuối — Tình huống hỏng: `k -n default create rolebinding dev-draft --clusterrole=view --group=shop-dev $do > ~/drills/s35/dev-draft.yaml`, đổi `kind: Group` thành `kind: User`, apply. `k auth can-i list pods -n default --as dev --as-group shop-dev` và `… --as shop-dev`: kết quả nói gì? `k -n default get rolebinding dev-draft -o wide` (cột USERS hay GROUPS?). Xoá `dev-draft`. Rồi kiểm: `k --kubeconfig ~/dev.kubeconfig auth can-i create deployments -n shop` ra `yes`, còn `get nodes`, `get secrets -n shop`, `create rolebindings -n shop`, `list pods -n kube-system` đều `no`; `k --kubeconfig ~/ops.kubeconfig auth can-i get nodes` và `list pods -A` ra `yes`, còn `delete deployments -n shop`, `get secrets -A`, `create clusterrolebindings` đều `no`; `k -n shop get deploy order -o jsonpath='{.spec.template.spec.serviceAccountName}'` ra `order`; `k diff -f ~/shop/rbac.yaml` rỗng (đủ bảy object, binding gắn đúng **Group**); `k -n default get rolebinding dev-draft` báo không còn.",
+        text: "Tình huống hỏng: `k -n default create rolebinding dev-draft --clusterrole=view --group=shop-dev $do > ~/drills/s35/dev-draft.yaml`, đổi `kind: Group` thành `kind: User`, apply. `k auth can-i list pods -n default --as dev --as-group shop-dev` và `… --as shop-dev`: kết quả nói gì? `k -n default get rolebinding dev-draft -o wide` (cột USERS hay GROUPS?). Xoá `dev-draft`.",
+      },
+      {
+        id: "t8",
+        text: "Tự kiểm bằng chính hai kubeconfig (không `--as`): `k --kubeconfig ~/dev.kubeconfig auth can-i create deployments -n shop` ra `yes`, còn `get nodes`, `get secrets -n shop`, `create rolebindings -n shop`, `list pods -n kube-system` đều `no`; `k --kubeconfig ~/ops.kubeconfig auth can-i get nodes` và `list pods -A` ra `yes`, còn `delete deployments -n shop`, `get secrets -A`, `create clusterrolebindings` đều `no`; `k -n shop get deploy order -o jsonpath='{.spec.template.spec.serviceAccountName}'` ra `order`; `k diff -f ~/shop/rbac.yaml` rỗng (đủ bảy object, binding gắn đúng **Group**).",
       },
     ],
     hints: [
@@ -1044,7 +1056,7 @@ Biến thể TLS của sự cố hôm nay: \`server\` trỏ cổng 10250 của c
     tasks: [
       {
         id: "t1",
-        text: "Kịch bản (giả sử): một đồng nghiệp vừa \"sửa lại quyền truy cập\" (sửa `~/dev.kubeconfig` và `~/shop/rbac.yaml` rồi apply, công cụ YAML ghi lại nên comment mất). Kết quả: cả dev lẫn ops đều không làm được việc của mình. Bấm giờ 20 phút. Trên cka-cp, `mkdir -p ~/drills/s36`; chưa sửa gì: `k --kubeconfig ~/dev.kubeconfig get pods`, `k --kubeconfig ~/ops.kubeconfig get nodes`. Mỗi lỗi dừng ở cửa nào (kết nối, TLS, xác thực, uỷ quyền)? Ghi ra trước khi đọc tiếp.",
+        text: "Kịch bản (giả sử): một đồng nghiệp vừa \"sửa lại quyền truy cập\" (sửa `~/dev.kubeconfig` và `~/shop/rbac.yaml` rồi apply, công cụ YAML ghi lại nên comment mất). Kết quả: cả dev lẫn ops đều không làm được việc của mình. Bấm giờ 20 phút. Trên cka-cp, `mkdir -p ~/drills/s36`; chưa sửa gì: `k --kubeconfig ~/dev.kubeconfig get pods`, `k --kubeconfig ~/ops.kubeconfig get nodes`. Mỗi lỗi dừng ở cửa nào (kết nối, TLS, xác thực, uỷ quyền)? Ghi ra trước khi đọc tiếp.\n\n**Dựng sự cố (làm trước, đừng đọc kỹ nếu muốn tự tìm):**\n```bash\n# ~/dev.kubeconfig: đổi server sang cổng 10250 (kubelet), nhúng cert + key của ops thay cho của dev\nCL=$(kubectl config view --kubeconfig ~/dev.kubeconfig -o jsonpath='{.clusters[0].name}'); US=$(kubectl config view --kubeconfig ~/dev.kubeconfig -o jsonpath='{.users[0].name}')\nkubectl config set-cluster $CL --server=https://<IP cka-cp>:10250 --kubeconfig ~/dev.kubeconfig\nkubectl config set-credentials $US --client-certificate=$HOME/users/ops.crt --client-key=$HOME/users/ops.key --embed-certs --kubeconfig ~/dev.kubeconfig\n# ClusterRoleBinding shop-ops: subject Group -> User (sửa cả tệp chứa nó trong ~/shop/ rồi apply)\nkubectl patch clusterrolebinding shop-ops --type=json -p '[{\"op\":\"replace\",\"path\":\"/subjects\",\"value\":[{\"apiGroup\":\"rbac.authorization.k8s.io\",\"kind\":\"User\",\"name\":\"shop-ops\"}]}]'\n# thông báo cho t5:\nmkdir -p ~/drills/s36 && cat > ~/drills/s36/forbidden.txt <<'EOF'\n$ kubectl --kubeconfig ~/dev.kubeconfig -n shop scale deploy order --replicas=2\nError from server (Forbidden): deployments.apps \"order\" is forbidden: User \"dev\" cannot patch resource \"deployments/scale\" in API group \"apps\" in the namespace \"shop\"\nEOF\n```",
       },
       {
         id: "t2",
@@ -1064,7 +1076,11 @@ Biến thể TLS của sự cố hôm nay: \`server\` trỏ cổng 10250 của c
       },
       {
         id: "t6",
-        text: "Tự kiểm: làm nốt bước cuối — API group: `k api-resources | grep -E '^(NAME|deployments|networkpolicies|poddisruptionbudgets|cronjobs) '`. Vì sao `networkpolicies` có hai dòng, và Role cho NetworkPolicy của s31 phải ghi `apiGroups` nào? `k explain networkpolicy | head -3`. Rồi kiểm: `k --kubeconfig ~/dev.kubeconfig auth whoami` ra `dev` với group `shop-dev` và `k --kubeconfig ~/dev.kubeconfig -n shop get pods` chạy được; `k --kubeconfig ~/ops.kubeconfig get nodes` chạy được; `grep -c insecure-skip-tls-verify ~/dev.kubeconfig` không bật; `k describe clusterrolebinding shop-ops` có subject kind `Group` tên `shop-ops` và `k diff -f ~/shop/rbac.yaml` rỗng (sửa tệp, không chỉ cluster); `answers.env` có `FORBIDDEN_MISSING=patch,deployments/scale,apps`.",
+        text: "API group: `k api-resources | grep -E '^(NAME|deployments|networkpolicies|poddisruptionbudgets|cronjobs) '`. Vì sao `networkpolicies` có hai dòng, và Role cho NetworkPolicy của s31 phải ghi `apiGroups` nào? `k explain networkpolicy | head -3`.",
+      },
+      {
+        id: "t7",
+        text: "Tự kiểm: `k --kubeconfig ~/dev.kubeconfig auth whoami` ra `dev` với group `shop-dev` và `k --kubeconfig ~/dev.kubeconfig -n shop get pods` chạy được; `k --kubeconfig ~/ops.kubeconfig get nodes` chạy được; `grep -c insecure-skip-tls-verify ~/dev.kubeconfig` không bật; `k describe clusterrolebinding shop-ops` có subject kind `Group` tên `shop-ops` và `k diff -f ~/shop/rbac.yaml` rỗng (sửa tệp, không chỉ cluster).",
       },
     ],
     hints: [

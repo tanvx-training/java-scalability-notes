@@ -97,7 +97,11 @@ Khác biệt quan trọng: Spring đọc lại cấu hình mỗi lần khởi đ
       },
       {
         id: "t8",
-        text: "Tự kiểm: làm nốt bước cuối — Dọn `~/shop/`: `mkdir ~/shop/pre-helm`, chuyển `gateway.yaml`, `gateway-v1.yaml`, `catalog.yaml`, `order.yaml`, `services.yaml`, `catalog-hpa.yaml`, `order-config.yaml` và `config/` vào đó; tách `~/shop/rbac.yaml`: SA `order`, Role và RoleBinding `order-config-reader` sang `~/shop/pre-helm/rbac-chart.yaml`, bốn object RBAC của dev/ops ở lại. `k apply -f ~/shop/ --dry-run=server` vẫn chạy (không còn tệp nào giành object với Helm). Rồi kiểm: `helm version --short` ra `v4.3.2`; `helm list -A` có `demo` (namespace `demo`, `podinfo-6.16.0`, `deployed`) và `shop` (namespace `shop`, chart `shop-0.1.0`, `deployed`, revision ≥ 2); `helm get manifest shop -n shop | grep -c '^kind:'` ra `15` và `helm get values shop -n shop --all` cho `order.image.tag` là `2.0`; `k -n shop get deploy` bốn Deployment Available, selector vẫn `app: <tên>` và `order` chạy bằng ServiceAccount `order`; từ máy Mac `curl http://<IP cka-w1>:30180/api/products` ra 200 với 3 sản phẩm; `ls ~/shop/pre-helm` giữ bốn Deployment cũ và `grep -c '^kind:' ~/shop/rbac.yaml` ra `4` (RBAC của dev/ops).",
+        text: "Dọn `~/shop/`: `mkdir ~/shop/pre-helm`, chuyển `gateway.yaml`, `gateway-v1.yaml`, `catalog.yaml`, `order.yaml`, `services.yaml`, `catalog-hpa.yaml`, `order-config.yaml` và `config/` vào đó; tách `~/shop/rbac.yaml`: SA `order`, Role và RoleBinding `order-config-reader` sang `~/shop/pre-helm/rbac-chart.yaml`, bốn object RBAC của dev/ops ở lại. `k apply -f ~/shop/ --dry-run=server` vẫn chạy (không còn tệp nào giành object với Helm).",
+      },
+      {
+        id: "t9",
+        text: "Tự kiểm: `helm version --short` ra `v4.3.2`; `helm list -A` có `demo` (namespace `demo`, `podinfo-6.16.0`, `deployed`) và `shop` (namespace `shop`, chart `shop-0.1.0`, `deployed`, revision ≥ 2); `helm get manifest shop -n shop | grep -c '^kind:'` ra `15` và `helm get values shop -n shop --all` cho `order.image.tag` là `2.0`; `k -n shop get deploy` bốn Deployment Available, selector vẫn `app: <tên>` và `order` chạy bằng ServiceAccount `order`.",
       },
     ],
     hints: [
@@ -449,7 +453,11 @@ Hai thứ có thể đi cùng nhau: overlay dev của lab đặt \`LOGGING_LEVEL
       },
       {
         id: "t6",
-        text: "Tự kiểm: làm nốt bước cuối — Kiểm Pod dùng đúng ConfigMap và chạy H2: `k -n shop-dev get pod -o jsonpath='{.items[*].spec.containers[0].envFrom}'`, `k -n shop-dev exec deploy/catalog -- printenv LOGGING_LEVEL_SHOP DB_URL` (DB_URL không có), `k -n shop-dev top pod`. `k -n shop get cm | grep catalog-config` phải rỗng (overlay không chạm shop). Rồi kiểm: `k kustomize ~/kustomize/shop/overlays/dev | grep -E '^kind:|namespace:|replicas:|image:'` ra đúng một Deployment catalog, ConfigMap `catalog-config-<hash>`, Service, mọi object ở `shop-dev`, 1 replica, `shop/catalog:1.0`; `k -n shop-dev get rs -o wide` có ít nhất hai ReplicaSet trỏ hai ConfigMap khác nhau (sau khi đổi literal rồi apply lại); `k kustomize ~/kustomize/shop/overlays/prod` cho 2 replica, `shop/catalog:2.0`, namespace không phải `shop-dev`, `shop`, `default` (chưa apply); `HASHED_CM_NAME` trong `answers.env` bằng ConfigMap mà Pod đang dùng; `k -n shop get deploy catalog -o yaml | grep DB_URL` vẫn có (overlay dev không đụng shop).",
+        text: "Kiểm Pod dùng đúng ConfigMap và chạy H2: `k -n shop-dev get pod -o jsonpath='{.items[*].spec.containers[0].envFrom}'`, `k -n shop-dev exec deploy/catalog -- printenv LOGGING_LEVEL_SHOP DB_URL` (DB_URL không có), `k -n shop-dev top pod`. `k -n shop get cm | grep catalog-config` phải rỗng (overlay không chạm shop).",
+      },
+      {
+        id: "t7",
+        text: "Tự kiểm: `k kustomize ~/kustomize/shop/overlays/dev | grep -E '^kind:|namespace:|replicas:|image:'` ra đúng một Deployment catalog, ConfigMap `catalog-config-<hash>`, Service, mọi object ở `shop-dev`, 1 replica, `shop/catalog:1.0`; `k -n shop-dev get rs -o wide` có ít nhất hai ReplicaSet trỏ hai ConfigMap khác nhau (sau khi đổi literal rồi apply lại); `k kustomize ~/kustomize/shop/overlays/prod` cho 2 replica, `shop/catalog:2.0`, namespace không phải `shop-dev`, `shop`, `default` (chưa apply); `HASHED_CM_NAME` trong `answers.env` bằng ConfigMap mà Pod đang dùng.",
       },
     ],
     hints: [
@@ -750,7 +758,11 @@ Muốn \`ShopFeature\` thật sự bật tính năng, bạn viết đúng một 
       },
       {
         id: "t8",
-        text: "Tự kiểm: làm nốt bước cuối — Thấy vòng reconcile: ghi serial hiện tại, `k -n shop delete secret shop-local-cm-tls`, rồi ngay lập tức `k -n shop get secret shop-local-cm-tls` vài lần và `k -n shop describe certificate shop-local | sed -n '/Events/,$p'`. Secret có lại sau bao lâu, serial có đổi không, Event nói gì? Rồi kiểm: `k get crd shopfeatures.shop.example.com` (`Established`, Namespaced, `v1`), rồi `k create --dry-run=server` thử ba resource sai (`rolloutPercent: 150`, `enabled: \"yes\"`, thiếu `enabled`) phải bị từ chối và một resource đúng phải được nhận; `k -n shop get shopfeature` có đúng hai (`new-checkout` bật 20%, `dark-mode` tắt 0%); `helm list -n cert-manager` ra `cert-manager-v1.21.3` `deployed`, ba Deployment Available và mọi Pod trên cka-cp; `k -n shop get certificate shop-local` `Ready=True`, `k -n shop get secret shop-local-cm-tls -o jsonpath='{.type}'` ra `kubernetes.io/tls` và SAN có `shop.local`; `shop-tls` vẫn trùng `~/drills/s29/tls.crt` và Ingress shop vẫn dùng nó; `CERT_MANAGER_CRDS` bằng `k get crd | grep -c cert-manager.io`.",
+        text: "Thấy vòng reconcile: ghi serial hiện tại, `k -n shop delete secret shop-local-cm-tls`, rồi ngay lập tức `k -n shop get secret shop-local-cm-tls` vài lần và `k -n shop describe certificate shop-local | sed -n '/Events/,$p'`. Secret có lại sau bao lâu, serial có đổi không, Event nói gì?",
+      },
+      {
+        id: "t9",
+        text: "Tự kiểm: `k get crd shopfeatures.shop.example.com` (`Established`, Namespaced, `v1`), rồi `k create --dry-run=server` thử ba resource sai (`rolloutPercent: 150`, `enabled: \"yes\"`, thiếu `enabled`) phải bị từ chối và một resource đúng phải được nhận; `k -n shop get shopfeature` có đúng hai (`new-checkout` bật 20%, `dark-mode` tắt 0%); `helm list -n cert-manager` ra `cert-manager-v1.21.3` `deployed`, ba Deployment Available và mọi Pod trên cka-cp; `k -n shop get certificate shop-local` `Ready=True`, `k -n shop get secret shop-local-cm-tls -o jsonpath='{.type}'` ra `kubernetes.io/tls` và SAN có `shop.local`.",
       },
     ],
     hints: [
@@ -1180,7 +1192,7 @@ Tự kiểm bằng cách đọc CRD \`shopfeatures.shop.example.com\`: group \`s
     tasks: [
       {
         id: "t1",
-        text: "Kịch bản (giả sử): một đồng nghiệp vừa upgrade hai release (`shop` ở namespace `shop`, `demo` ở namespace `demo`) rồi bỏ dở. Hai release không còn `deployed`, có thêm một release `demo-canary` kẹt dở, và `helm search repo podinfo` không còn thấy chart. Bấm giờ 20 phút. Trên cka-cp, `mkdir -p ~/drills/s40`: `helm list -A`, `helm list -A --failed`, `helm list -A --pending`. Có mấy release không `deployed`, mỗi cái trạng thái gì? (Đề dùng Helm 3: ở đó lệnh gom mọi trạng thái là `helm list -A -a`.)",
+        text: "Kịch bản (giả sử): một đồng nghiệp vừa upgrade hai release (`shop` ở namespace `shop`, `demo` ở namespace `demo`) rồi bỏ dở. Hai release không còn `deployed`, có thêm một release `demo-canary` kẹt dở, và `helm search repo podinfo` không còn thấy chart. Bấm giờ 20 phút. Trên cka-cp, `mkdir -p ~/drills/s40`: `helm list -A`, `helm list -A --failed`, `helm list -A --pending`. Có mấy release không `deployed`, mỗi cái trạng thái gì? (Đề dùng Helm 3: ở đó lệnh gom mọi trạng thái là `helm list -A -a`.)\n\n**Dựng sự cố (làm trước, đừng đọc kỹ nếu muốn tự tìm):**\n```bash\n# 1. demo kẹt pending-upgrade: chạy upgrade với image không tồn tại rồi giết tiến trình helm khi release đã pending-upgrade\nhelm upgrade demo podinfo/podinfo --version 6.16.0 -n demo --reuse-values --set image.tag=6.99.0 --wait --timeout 5m &   # sau vài giây: kill -9 %1\n# 2. demo-canary kẹt pending-install (giết helm tương tự)\ncat > /tmp/canary.yaml <<'EOF'\nnodeSelector: {node-role.kubernetes.io/control-plane: \"\"}\ntolerations: [{key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}]\nresources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 64Mi}}\nimage: {tag: 6.99.0}\nEOF\nhelm install demo-canary podinfo/podinfo --version 6.16.0 -n demo -f /tmp/canary.yaml --wait --timeout 5m &   # sau vài giây: kill -9 %1\n# 3. shop failed\nprintf 'javaOpts: -XX:MaxRAMPercentage=150\\n' > /tmp/bad.yaml\nhelm upgrade shop ~/charts/shop -n shop --reuse-values -f /tmp/bad.yaml --force-conflicts --wait --timeout 60s\n# 4. mất index repo podinfo\nrm -f ~/.cache/helm/repository/podinfo-index.yaml ~/.cache/helm/repository/podinfo-charts.txt\n```",
       },
       {
         id: "t2",
@@ -1204,7 +1216,11 @@ Tự kiểm bằng cách đọc CRD \`shopfeatures.shop.example.com\`: group \`s
       },
       {
         id: "t7",
-        text: "Tự kiểm: làm nốt bước cuối — Kiểm lại toàn cảnh: `helm list -A` (mọi release `deployed`), `helm get values shop -n shop` (USER-SUPPLIED VALUES như revision tốt), `k -n shop get pod`, `k -n demo get pod`. Rồi kiểm: mọi release `deployed` và `helm get values shop -n shop -a` bằng `--revision <revision tốt> -a` (`javaOpts` là `-XX:MaxRAMPercentage=50`; `image.tag` của demo là `6.16.0`); bốn Deployment của shop Available, không Pod nào lỗi hay có `JAVA_OPTS` khác revision tốt, từ Mac `curl http://<IP cka-w1>:30180/api/products` ra 200; demo không còn image `6.99.0`; `helm list -A -a | grep demo-canary` không ra gì (không còn release, Secret hay Deployment); `helm search repo podinfo/podinfo --version 6.16.0` thấy chart; `BAD_VALUE=javaOpts` trong `answers.env`. Ghi thời gian bạn đã dùng.",
+        text: "Kiểm lại toàn cảnh: `helm list -A` (mọi release `deployed`), `helm get values shop -n shop` (USER-SUPPLIED VALUES như revision tốt), `k -n shop get pod`, `k -n demo get pod`. Ghi thời gian bạn đã dùng.",
+      },
+      {
+        id: "t8",
+        text: "Tự kiểm: mọi release `deployed` và `helm get values shop -n shop -a` bằng `--revision <revision tốt> -a` (`javaOpts` là `-XX:MaxRAMPercentage=50`; `image.tag` của demo là `6.16.0`); bốn Deployment của shop Available, không Pod nào lỗi hay có `JAVA_OPTS` khác revision tốt, từ Mac `curl http://<IP cka-w1>:30180/api/products` ra 200; demo không còn image `6.99.0`; `helm list -A -a | grep demo-canary` không ra gì (không còn release, Secret hay Deployment).",
       },
     ],
     hints: [

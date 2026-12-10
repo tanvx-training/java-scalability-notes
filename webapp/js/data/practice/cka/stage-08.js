@@ -417,7 +417,11 @@ cka-w2 khác: \`postgres-0\` là StatefulSet 1 replica, PV \`local-path\` ghim c
       },
       {
         id: "t7",
-        text: "Tự kiểm: làm nốt bước cuối — Kiểm toàn cảnh: `k get node -o wide`; `k -n kube-system get pod -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image | grep -E 'apiserver|etcd|coredns|proxy'`; trên từng node `apt-mark showhold` và `dpkg -l kubeadm kubelet kubectl | tail -3`; `k -n shop get certificate`, `k -n cert-manager get pod`. Rồi kiểm: `k get node -o wide` ba node Ready, cùng `v1.37.x`, không cordon; Pod `kube-apiserver`, `kube-controller-manager`, `kube-scheduler` mang image `v1.37.x`, `etcd`, CoreDNS, kube-proxy đúng image `kubeadm config images list --kubernetes-version v1.37.2` in ra; `k -n kube-system get cm kubeadm-config -o yaml | grep kubernetesVersion` ra `v1.37.x`; `k -n kube-system get pdb coredns-pdb` (`minAvailable: 1`); trên cả ba node `apt-mark showhold` có `kubeadm kubelet kubectl` và `kubelet --version` ra 1.37; `k -n shop get deploy` ≥ 2 replica Available và `postgres-0` Ready; từ Mac `:30180`, `shop.local:30080` và `shop.local:30280` trả 200; `awk '$2!=200' ~/drills/s42/loop-cp-w1.log` rỗng.",
+        text: "Kiểm toàn cảnh: `k get node -o wide`; `k -n kube-system get pod -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image | grep -E 'apiserver|etcd|coredns|proxy'`; trên từng node `apt-mark showhold` và `dpkg -l kubeadm kubelet kubectl | tail -3`; `k -n shop get certificate`, `k -n cert-manager get pod`.",
+      },
+      {
+        id: "t8",
+        text: "Tự kiểm: `k get node -o wide` ba node Ready, cùng `v1.37.x`, không cordon; Pod `kube-apiserver`, `kube-controller-manager`, `kube-scheduler` mang image `v1.37.x`, `etcd`, CoreDNS, kube-proxy đúng image `kubeadm config images list --kubernetes-version v1.37.2` in ra; `k -n kube-system get cm kubeadm-config -o yaml | grep kubernetesVersion` ra `v1.37.x`; `k -n kube-system get pdb coredns-pdb` (`minAvailable: 1`).",
       },
     ],
     hints: [
@@ -1040,7 +1044,11 @@ Tự kiểm bốn nhóm. **Snapshot:** \`sudo etcdutl snapshot status /opt/backu
       },
       {
         id: "t6",
-        text: "Tự kiểm: làm nốt bước cuối — Viết vào `~/drills/s44/ha.txt` (mỗi lệnh một dòng, được dùng `\\` xuống dòng): lệnh `kubeadm init` cho control plane đầu tiên của một cluster HA sau load balancer `lb.cka.local:6443` (với `--control-plane-endpoint` và `--upload-certs`), lệnh `kubeadm join` cho control plane thứ hai (với `--control-plane` và `--certificate-key`) và lệnh join của worker. `k -n kube-system get cm kubeadm-config -o yaml | grep controlPlaneEndpoint`: cluster lab có thêm control plane được không? Rồi kiểm: `sudo kubeadm certs check-expiration` cho cả mười một cert `notBefore` sau mốc `~/drills/s44/started` (đã `renew all`, không chỉ một cert); `startedAt` của bốn container `kube-apiserver`, `kube-controller-manager`, `kube-scheduler`, `etcd` sau giờ ghi tệp cert/kubeconfig của chính nó; fingerprint của `openssl s_client -connect 127.0.0.1:6443` (và `:2379`) bằng tệp trên đĩa; `k get --raw /readyz` và ba node Ready; `diff ~/.kube/config /etc/kubernetes/admin.conf` không khác và `k auth whoami` ra `kubernetes-admin` (`--kubeconfig ~/dev.kubeconfig` ra `dev`, `~/ops.kubeconfig` ra `ops`); `ha.txt` có `kubeadm init` với `--control-plane-endpoint` và `--upload-certs`, `kubeadm join` với `--control-plane` và `--certificate-key`; `QUORUM_5=3` trong `answers.env`.",
+        text: "Viết vào `~/drills/s44/ha.txt` (mỗi lệnh một dòng, được dùng `\\` xuống dòng): lệnh `kubeadm init` cho control plane đầu tiên của một cluster HA sau load balancer `lb.cka.local:6443` (với `--control-plane-endpoint` và `--upload-certs`), lệnh `kubeadm join` cho control plane thứ hai (với `--control-plane` và `--certificate-key`) và lệnh join của worker. `k -n kube-system get cm kubeadm-config -o yaml | grep controlPlaneEndpoint`: cluster lab có thêm control plane được không?",
+      },
+      {
+        id: "t7",
+        text: "Tự kiểm: `sudo kubeadm certs check-expiration` cho cả mười một cert `notBefore` sau mốc `~/drills/s44/started` (đã `renew all`, không chỉ một cert); `startedAt` của bốn container `kube-apiserver`, `kube-controller-manager`, `kube-scheduler`, `etcd` sau giờ ghi tệp cert/kubeconfig của chính nó; fingerprint của `openssl s_client -connect 127.0.0.1:6443` (và `:2379`) bằng tệp trên đĩa; `k get --raw /readyz` và ba node Ready.",
       },
     ],
     hints: [
@@ -1275,7 +1283,7 @@ Tự kiểm năm nhóm. **Cert:** mười một cert của \`kubeadm certs check
     tasks: [
       {
         id: "t1",
-        text: "Kịch bản (giả sử): sau nâng cấp (s42) và restore (s43), một đồng nghiệp sửa thêm hai chỗ: trên cka-cp manifest của etcd bị sửa (etcd không còn lên), và trên cka-w2 gói kubelet bị đưa về 1.36.6 rồi hold ở đó. Bấm giờ 20 phút. Trên cka-cp, `mkdir -p ~/drills/s45`: `k get node`, `k version`. Lỗi gì, lỗi đó nói gì về thành phần nào? Trên Mac: `curl -s -o /dev/null -w '%{http_code}\\n' http://<IP cka-w1>:30180/api/products`: shop còn trả lời không, vì sao?",
+        text: "Kịch bản (giả sử): sau nâng cấp (s42) và restore (s43), một đồng nghiệp sửa thêm hai chỗ: trên cka-cp manifest của etcd bị sửa (etcd không còn lên), và trên cka-w2 gói kubelet bị đưa về 1.36.6 rồi hold ở đó. Bấm giờ 20 phút. Trên cka-cp, `mkdir -p ~/drills/s45`: `k get node`, `k version`. Lỗi gì, lỗi đó nói gì về thành phần nào? Trên Mac: `curl -s -o /dev/null -w '%{http_code}\\n' http://<IP cka-w1>:30180/api/products`: shop còn trả lời không, vì sao?\n\n**Dựng sự cố (làm trước, đừng đọc kỹ nếu muốn tự tìm):**\n```bash\n# cka-w2: đưa gói kubelet về 1.36.6 và hold\ncurl -fsSLO https://pkgs.k8s.io/core:/stable:/v1.36/deb/arm64/kubelet_1.36.6-1.1_arm64.deb\nsudo apt-mark unhold kubelet && sudo dpkg -i kubelet_1.36.6-1.1_arm64.deb && sudo apt-mark hold kubelet\nsudo systemctl daemon-reload && sudo systemctl restart kubelet\n# cka-cp: sao lưu rồi sửa volume etcd-data của manifest etcd (hai dòng, giữ nguyên volumeMount)\nsudo cp /etc/kubernetes/manifests/etcd.yaml /root/etcd.good.yaml\nsudo sed -i '/name: etcd-data/,/^status/ { s#path: /var/lib/etcd-restore#path: /opt/backup/etcd.db#; s#type: DirectoryOrCreate#type: File# }' /etc/kubernetes/manifests/etcd.yaml   # etcd dừng ngay\n```",
       },
       {
         id: "t2",
@@ -1299,7 +1307,11 @@ Tự kiểm năm nhóm. **Cert:** mười một cert của \`kubeadm certs check
       },
       {
         id: "t7",
-        text: "Tự kiểm: làm nốt bước cuối — Ghi `BROKEN_COMPONENTS=<các thành phần tự nó hỏng, cách nhau dấu phẩy>` vào `~/drills/s45/answers.env` (chỉ thủ phạm, không ghi nạn nhân). Kiểm lại toàn cảnh: `k get node` (ba node v1.37.2, không cordon), `sudo crictl ps | grep -E 'etcd|kube-'`, `k -n shop get pod`. Rồi kiểm: trên từng node `apt-mark showhold` có `kubeadm kubelet kubectl` và `kubelet --version` ra 1.37; `k get node` ba node `v1.37.x` Ready, không cordon; `sudo grep -- --data-dir /etc/kubernetes/manifests/etcd.yaml` là `/var/lib/etcd-restore`, `ls /var/lib/etcd-restore/member/snap/db` có, chỉ một manifest etcd; `k get --raw /readyz` ok; `k -n shop get cm before-snapshot` có và `after-snapshot` báo `NotFound`; từ Mac `:30180/api/products` (3 sản phẩm) và `:30180/api/orders` ra 200; `BROKEN_COMPONENTS` đúng hai thủ phạm `etcd,kubelet`. Ghi thời gian bạn đã dùng.",
+        text: "Ghi `BROKEN_COMPONENTS=<các thành phần tự nó hỏng, cách nhau dấu phẩy>` vào `~/drills/s45/answers.env` (chỉ thủ phạm, không ghi nạn nhân). Kiểm lại toàn cảnh: `k get node` (ba node v1.37.2, không cordon), `sudo crictl ps | grep -E 'etcd|kube-'`, `k -n shop get pod`. Ghi thời gian bạn đã dùng.",
+      },
+      {
+        id: "t8",
+        text: "Tự kiểm: trên từng node `apt-mark showhold` có `kubeadm kubelet kubectl` và `kubelet --version` ra 1.37; `k get node` ba node `v1.37.x` Ready, không cordon; `sudo grep -- --data-dir /etc/kubernetes/manifests/etcd.yaml` là `/var/lib/etcd-restore`, `ls /var/lib/etcd-restore/member/snap/db` có, chỉ một manifest etcd; `k get --raw /readyz` ok.",
       },
     ],
     hints: [
