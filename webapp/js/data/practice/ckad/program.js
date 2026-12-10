@@ -1,6 +1,6 @@
 // Chương trình thực hành CKAD — meta, đề thi, môi trường lab, project, chặng.
 // 26 buổi mượn từ CKA (stage-00.js, tiến độ dùng chung với CKA), 17 buổi riêng (stage-01…07.js), kỹ năng ở skills.js,
-// đề mock ở mocks.js (phát hành ở đợt sau). Ráp lại ở data/practice/index.js.
+// đề mock ở mocks.js. Ráp lại ở data/practice/index.js.
 //
 // Đối chiếu nguồn ngày 2026-11-28: curriculum CNCF CKAD_Curriculum_v1.37.pdf (github.com/cncf/curriculum) và trang
 // kỳ thi CKAD của Linux Foundation (đề chạy Kubernetes v1.37, 2 giờ). Ngưỡng đậu 66% theo Candidate Handbook.

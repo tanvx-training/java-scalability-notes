@@ -1,5 +1,7 @@
 # Chương trình `cka` — ghi chú bộ lab
 
+> Từ 2026-12-10, các trang Thực hành CKA không còn dùng bộ lab này (theo thiết kế chỉ còn nội dung, `docs/superpowers/specs/2026-12-10-practice-content-only-design.md`). Thư mục được giữ lại chỉ để tham khảo.
+
 Phần chung của bộ lệnh `lab` (cài đặt, các lệnh, hợp đồng script buổi) ở [`../README.md`](../README.md). Tệp này chỉ ghi những gì riêng của chương trình CKA.
 
 ## VM và phiên bản

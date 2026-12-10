@@ -1,9 +1,11 @@
 # Chương trình `ckad` — ghi chú bộ lab
 
+> Từ 2026-12-10, các trang Thực hành CKAD không còn dùng bộ lab này (theo thiết kế chỉ còn nội dung, `docs/superpowers/specs/2026-12-10-practice-content-only-design.md`). Thư mục được giữ lại chỉ để tham khảo.
+
 Phần chung của bộ lệnh `lab` ở [`../README.md`](../README.md). Tệp này chỉ ghi những gì riêng của chương trình CKAD.
 
 - **Dùng chung VM với CKA.** `ckad` không có VM riêng: nó dùng ba VM `cka-cp`, `cka-w1`, `cka-w2` và image của `cka` (`env.sh` nạp `labs/cka/env.sh`). Trạng thái gốc là cluster CKA sau buổi s42 (`LAB_BASE="cka s42"`, mốc `st8-upgraded`).
-- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Buổi `d01`–`d14` đã phát hành; d15–d17 còn là buổi khung, chưa có thư mục.
+- **`restore` và `selftest` không xoá VM.** Với chương trình có trạng thái gốc, mọi đường khôi phục đi qua snapshot; không có lệnh nào của `ckad` dựng lại VM từ đầu. Thư mục buổi có `d01`–`d14`; `d15`–`d17` chỉ còn là nội dung trên trang, không có thư mục lab.
 - **Mốc `ckad-mid` (sau d08).** `labs/ckad/milestones` có đúng một dòng `d08 ckad-mid`: `selftest` chụp snapshot `ckad-mid` trên ba VM ngay sau khi verify d08 đạt (cần ≥ 10 GiB trống trên Mac, code ép). `restore ckad dN` với N ≥ d08 khôi phục `ckad-mid` rồi chạy lại `d08/apply.sh` trên chính đầu ra của nó; `restore ckad d01`…`d07` vẫn đi đường gốc (`restore cka s42` rồi áp d01…dN). Mọi tên mốc của `ckad` bắt đầu bằng `ckad-` (code ép) để không đè lên mốc của CKA (`st0-done` … `st9-done`, `st8-upgraded`).
 - **Namespace `ckad`.** Mọi buổi CKAD làm trong namespace `ckad` (tạo ở `d01/apply.sh`, nhãn `app.kubernetes.io/part-of=ckad`), không đụng namespace hay release `shop`, NetworkPolicy, PV `postgres`, etcd. Dữ kiện "gốc còn khoẻ" (`BASE_NODES`, `BASE_SHOP`, `BASE_CRDS`) nằm ở `sessions/d01/files/base-facts.sh`; `d01/check.sh` và verify của d01–d04 gọi lại tệp này.
 - **podman chỉ có trên `cka-cp`.** `d01/setup.sh` và `d01/apply.sh` cài nó bằng apt (`files/podman.sh`, chờ khoá dpkg bằng `labs/cka/sessions/s42/files/aptlock.sh`): podman 4.9.3 của Ubuntu 24.04, đo 56–61 giây lần đầu. Mốc `st8-upgraded` của CKA không có podman, nên sau mỗi `restore` chuỗi `apply.sh` cài lại.
