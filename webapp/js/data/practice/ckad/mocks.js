@@ -1151,12 +1151,12 @@ helm install web podinfo/podinfo --version 6.16.0 -n ckad-m2-q06 --create-namesp
 Với release \`web\` trong \`ckad-m2-q06\`:
 
 1. Viết \`/opt/ckad-m2/q6/values.yaml\` với \`replicaCount: 2\` và \`ui.message: "v2"\`.
-2. Nâng cấp release lên chart \`6.17.0\` bằng \`helm upgrade -f /opt/ckad-m2/q6/values.yaml\` (giữ resources hiện có bằng \`--reuse-values\` hay khai lại), chờ xong.
+2. Nâng cấp release lên chart \`6.17.0\` bằng \`helm upgrade -f /opt/ckad-m2/q6/values.yaml\` (giữ resources hiện có bằng \`--reset-then-reuse-values\`, hay khai lại bằng \`--set\`; đừng dùng \`--reuse-values\`: khi đổi phiên bản chart nó mang theo giá trị đã tính của chart cũ nên mất mặc định mới của 6.17.0), chờ xong.
 3. Bản mới không đạt yêu cầu: quay về **revision 1** bằng Helm.
 4. Ghi \`helm history\` của release vào \`/opt/ckad-m2/q6.txt\`.`,
         solution: `Thời gian mục tiêu: **7 phút**.
 
-\`helm upgrade\` mặc định **không** giữ giá trị \`--set\` của lần trước (chỉ giá trị trong chart và trong \`-f\` mới); \`--reuse-values\` giữ chúng và gộp với \`-f\`. \`helm rollback\` tạo revision **mới** (3) mang nội dung của revision 1, không xoá revision 2.
+\`helm upgrade\` mặc định **không** giữ giá trị \`--set\` của lần trước (chỉ giá trị trong chart và trong \`-f\` mới); \`--reset-then-reuse-values\` đặt lại về mặc định của chart mới rồi mới chồng giá trị đã ghi đè và \`-f\` lên, còn \`--reuse-values\` mang theo giá trị đã tính của chart 6.16.0 nên làm mất mặc định mới của 6.17.0 khi nâng chart. \`helm rollback\` tạo revision **mới** (3) mang nội dung của revision 1, không xoá revision 2.
 
 \`\`\`bash
 mkdir -p /opt/ckad-m2/q6

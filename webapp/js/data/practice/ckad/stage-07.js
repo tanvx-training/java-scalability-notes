@@ -161,7 +161,7 @@ Như sự cố production với Spring: khi một thông báo lỗi liệt kê n
     hints: [
       "Câu có lỗi sẵn (q7, q8, q9, q10, q13): chạy lệnh làm hỏng trước, **đọc nguyên văn lỗi**, rồi mới sửa. Thông báo lỗi chỉ ra trường cần đổi.",
       `Admission nhiều lỗi (q10, q13): sửa tất cả vi phạm trong một lần áp, không từng lỗi một. \`describe limitrange\` cho \`Max\`/\`Min\` ngay.`,
-      `Helm (q6): \`helm upgrade\` không giữ \`--set\` cũ nếu không có \`--reuse-values\`; \`helm rollback\` tạo revision mới chứ không xoá revision 2. \`helm history\` ghi cuối cùng.`,
+      `Helm (q6): \`helm upgrade\` không giữ \`--set\` cũ; dùng \`--reset-then-reuse-values\` (hay \`-f\` cộng \`--set\` rõ ràng), vì khi đổi phiên bản chart \`--reuse-values\` mang theo giá trị đã tính của chart cũ và mất mặc định mới; \`helm rollback\` tạo revision mới chứ không xoá revision 2. \`helm history\` ghi cuối cùng.`,
       `Kustomize (q4): \`k kustomize overlay/\` trước \`apply -k\`; tên object sau \`namePrefix\` là \`prod-web\`, ConfigMap sinh ra có hậu tố băm.`,
       `Probe (q8, q9): \`describe pod\` ở mục Events cho dòng \`probe failed\` kèm cổng/lệnh; \`startupProbe\` chặn liveness cho tới khi thành công, ngân sách khởi động là \`periodSeconds × failureThreshold\`.`,
       `DNS chéo namespace (q14): \`<svc>.<ns>.svc.<cluster-domain>\`; tên miền cụm đọc ở dòng \`search\` của \`/etc/resolv.conf\` trong Pod.`,
