@@ -28,7 +28,7 @@ export const sessions = [
     foundation: null,
     mindset: `d01–d13 dạy từng mảng của đề CKAD. Buổi này không dạy object mới. Nó luyện cách làm bài: 15 câu ngắn trong namespace \`ckad-speed\`, mỗi câu một object hay một thao tác, bấm giờ cả bộ. Đề thật có khoảng 15–20 câu trong 2 giờ, nghĩa là trung bình 6–8 phút một câu, mà mỗi câu thật thường gồm hai ba việc nhỏ như ở đây. Ai tạo được một Pod có resources trong 2 phút thì còn thời gian đọc đề và kiểm lại; ai viết YAML từ trang trắng thì hết giờ ở câu thứ mười.
 
-**Phòng thi là ngân sách thời gian: imperative trước, YAML sau.** Giống Spring Initializr sinh khung project rồi bạn chỉ sửa phần riêng, \`kubectl create\`/\`run\`/\`expose\` sinh đúng cấu trúc object (apiVersion, kind, selector khớp nhãn template), bạn chỉ thêm phần lệnh không có cờ. Đo trên lab, máy chạy cả 15 câu của \`solve.sh\` trong khoảng 47 giây: phần lớn là chờ hai lần rollout của \`s02\` (10,7 giây và 29,3 giây), mỗi câu còn lại dưới 1 giây. Thời gian của bạn là thời gian gõ và đọc, không phải thời gian của cluster. Thứ tự cho mỗi câu:
+**Phòng thi là ngân sách thời gian: imperative trước, YAML sau.** Giống Spring Initializr sinh khung project rồi bạn chỉ sửa phần riêng, \`kubectl create\`/\`run\`/\`expose\` sinh đúng cấu trúc object (apiVersion, kind, selector khớp nhãn template), bạn chỉ thêm phần lệnh không có cờ. Đo được: máy chạy cả 15 câu trong khoảng 47 giây: phần lớn là chờ hai lần rollout của \`s02\` (10,7 giây và 29,3 giây), mỗi câu còn lại dưới 1 giây. Thời gian của bạn là thời gian gõ và đọc, không phải thời gian của cluster. Thứ tự cho mỗi câu:
 - có lệnh và cờ cho mọi thứ đề đòi → gõ thẳng (\`create cm --from-literal\`, \`create quota --hard\`, \`create role --verb --resource\`, \`expose --port --target-port\`, \`label\`, \`annotate\`, \`set env\`, \`set resources\`, \`patch\`);
 - thiếu cờ cho một trường → \`$do > tệp.yaml\`, sửa đúng trường đó trong vim, \`apply\`. Ở d14 đó là resources của Pod trần, \`completions\`/\`parallelism\` của Job, \`envFrom\` và \`serviceAccountName\` của Pod.
 
@@ -36,9 +36,9 @@ Hai điều đo được khi sinh YAML: \`k run s01 … -l tier=tools\` **thay**
 
 **\`$do\` và \`explain\` thay cho trí nhớ.** Không ai nhớ hết tên trường. \`k explain <resource>.<đường dẫn>\` in một dòng \`FIELD: <tên> <kiểu>\` cùng mô tả, đủ để biết trường nằm ở đâu và kiểu gì: drill 1 đo \`k explain deploy.spec.strategy.rollingUpdate.maxSurge\` ra \`FIELD: maxSurge <IntOrString>\`, nghĩa là \`25%\` và \`1\` đều hợp lệ. Không nhớ đường dẫn thì tìm theo từ khoá: \`k explain job.spec | grep -A1 ttl\` tìm ra \`ttlSecondsAfterFinished\` trong vài giây (drill 2). Câu s03 cũng không cần trí nhớ: Deployment \`s02\` không khai \`containerPort\`, nên cổng không nằm trong spec mà ở chính ứng dụng: agnhost in cổng nó nghe vào log lúc khởi động, và \`--help\` của nó ghi cổng mặc định. Đọc cluster nhanh hơn đoán.
 
-**Đổi context và namespace là điểm mất ngớ ngẩn nhất.** Đề thật bắt đầu mỗi câu bằng một lệnh \`kubectl config use-context …\`: bỏ qua nó thì bạn làm đúng việc trên sai cluster, và câu đó 0 điểm dù YAML hoàn hảo. Lab này chỉ có một cluster, nên s14 luyện phần còn lại: tạo context mà **không** chuyển sang nó. Đo trên lab: context admin của ubuntu là \`kubernetes-admin@kubernetes\`, cluster \`kubernetes\`, user \`kubernetes-admin\`, **namespace \`shop\`**. Nghĩa là \`k get pod\` không có \`-n\` đang đọc \`shop\`, không phải \`default\`. Nếu bạn "tiện tay" chạy \`kubectl config set-context --current --namespace=ckad-speed\`, mọi lệnh thiếu \`-n\` sau đó rơi vào \`ckad-speed\`; verify d14 bắt đúng lỗi này (\`namespace bị đổi: kubectl config set-context --current --namespace=shop …\`). Thói quen an toàn: luôn gõ \`-n <ns>\` trong lệnh; cần một context khác cho một lệnh thì dùng \`--context=speed\` (drill 2 đo: \`k --context=speed get pod s01\` đọc \`ckad-speed\`, \`current-context\` vẫn là \`kubernetes-admin@kubernetes\`).
+**Đổi context và namespace là điểm mất ngớ ngẩn nhất.** Đề thật bắt đầu mỗi câu bằng một lệnh \`kubectl config use-context …\`: bỏ qua nó thì bạn làm đúng việc trên sai cluster, và câu đó 0 điểm dù YAML hoàn hảo. Cluster này chỉ có một, nên s14 luyện phần còn lại: tạo context mà **không** chuyển sang nó. Đo: context admin của ubuntu là \`kubernetes-admin@kubernetes\`, cluster \`kubernetes\`, user \`kubernetes-admin\`, **namespace \`shop\`**. Nghĩa là \`k get pod\` không có \`-n\` đang đọc \`shop\`, không phải \`default\`. Nếu bạn "tiện tay" chạy \`kubectl config set-context --current --namespace=ckad-speed\`, mọi lệnh thiếu \`-n\` sau đó rơi vào \`ckad-speed\`; đó là lỗi cần tự bắt (đặt lại bằng \`kubectl config set-context --current --namespace=shop\`). Thói quen an toàn: luôn gõ \`-n <ns>\` trong lệnh; cần một context khác cho một lệnh thì dùng \`--context=speed\` (drill 2 đo: \`k --context=speed get pod s01\` đọc \`ckad-speed\`, \`current-context\` vẫn là \`kubernetes-admin@kubernetes\`).
 
-**Quota vừa khít làm rollout chờ.** \`s10\` đặt \`pods=10\` trong \`ckad-speed\`. Lúc s13 đổi env của \`s02\`, rollout cần thêm một Pod surge. Đo trong \`solve.sh\`: từ \`deployment.apps/s02 env updated\` tới lúc replica mới đầu tiên được cập nhật mất khoảng 20 giây, rồi rollout tự đi tiếp (s13 tốn 29,3 giây, s02 lúc đầu chỉ 10,7). Cơ chế đáng nghi đầu tiên là quota: lúc đó hai Pod cũ của lần rollout trước (\`set resources\`) còn đang kết thúc (agnhost in \`Awaiting pod deletion\` khi nhận SIGTERM) và Pod của Job \`s06\` vừa tạo còn chạy, nên số Pod mà quota đếm có thể chạm 10. Khi đó Pod surge bị admission từ chối và ReplicaSet ghi một event \`FailedCreate\` với lời \`exceeded quota\`, rồi tự thử lại khi Pod cũ biến mất. Thấy rollout đứng, đọc \`k get events\` và \`k get quota\` trước khi sửa thứ khác.`,
+**Quota vừa khít làm rollout chờ.** \`s10\` đặt \`pods=10\` trong \`ckad-speed\`. Lúc s13 đổi env của \`s02\`, rollout cần thêm một Pod surge. Đo khi chạy cả bộ: từ \`deployment.apps/s02 env updated\` tới lúc replica mới đầu tiên được cập nhật mất khoảng 20 giây, rồi rollout tự đi tiếp (s13 tốn 29,3 giây, s02 lúc đầu chỉ 10,7). Cơ chế đáng nghi đầu tiên là quota: lúc đó hai Pod cũ của lần rollout trước (\`set resources\`) còn đang kết thúc (agnhost in \`Awaiting pod deletion\` khi nhận SIGTERM) và Pod của Job \`s06\` vừa tạo còn chạy, nên số Pod mà quota đếm có thể chạm 10. Khi đó Pod surge bị admission từ chối và ReplicaSet ghi một event \`FailedCreate\` với lời \`exceeded quota\`, rồi tự thử lại khi Pod cũ biến mất. Thấy rollout đứng, đọc \`k get events\` và \`k get quota\` trước khi sửa thứ khác.`,
     refs: [
       { label: "CKAD Study Guide, chương 1 (Thông tin kỳ thi và tài nguyên học tập)", href: "#/docs/ckadbook-01" },
       { label: "CKAD Study Guide, chương 3 (Interacting with Kubernetes)", href: "#/docs/ckadbook-03" },
@@ -49,12 +49,10 @@ Hai điều đo được khi sinh YAML: \`k run s01 … -l tier=tools\` **thay**
       { label: "kubernetes.io: Configure Access to Multiple Clusters (kubeconfig, context)", href: "https://kubernetes.io/docs/tasks/access-application-cluster/configure-access-multiple-clusters/" },
       { label: "kubernetes.io: kubectl explain", href: "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/" },
     ],
-    stateIn: `Đầu ra d13 (\`./labs/lab verify ckad d13\` đạt 4/4). Lab chưa ở đó thì chạy trên Mac \`./labs/lab restore ckad d13\`. Rồi \`./labs/lab begin ckad d14\`: kiểm đầu vào bằng verify của d13, kiểm image busybox:1.37 và agnhost 2.67.0 trên hai worker, tạo \`~/ckad/d14\` và \`~/drills/d14\`, xoá \`answers.env\` của lần trước, sinh token của s05 vào \`/root/.lab/ckad-d14/token\` (root 0600, chỉ lần đầu, sau đó giữ nguyên) và viết \`~/ckad/d14/README.txt\` (đề 15 câu, có token). Nó ghi tên và namespace của context hiện tại vào \`/root/.lab/ckad-d14/context\` (chỉ lần đầu), đưa current-context về context đó nếu bạn đang ở \`speed\`, và xoá context \`speed\` của lần trước. Namespace \`ckad-speed\` có nhãn dấu \`ckad.devprep.io/d14-setup=1\` thì giữ nguyên (việc đã làm còn đó), chưa có dấu thì xoá và tạo lại trống. Muốn làm lại từ đầu: \`k delete ns ckad-speed\` rồi \`begin\` lại. Đo \`free -m\` sau \`up\`: cka-w2 437 MiB available, trên ngưỡng 300 MiB, không thu nhỏ gì.`,
-    stateOut: `Namespace \`ckad-speed\` có: Pod \`s01\` (nhãn \`tier=tools\`, \`checked=yes\`, annotation \`owner=exam\`), Deployment \`s02\` (agnhost \`serve-hostname\`, 2 replica, env \`MODE=exam\`) và Service \`s02\` (80 → cổng serve-hostname), ConfigMap \`s04\`, Secret \`s05\`, Job \`s06\` (3/3), CronJob \`s07\` (suspend), Pod \`s08\` (envFrom \`s04\`), ServiceAccount và Pod \`s09\`, ResourceQuota \`s10\`, Role và RoleBinding \`s11\`; mọi Pod 10m/16Mi – 50m/32Mi. Kubeconfig của ubuntu có thêm context \`speed\` (cluster \`kubernetes\`, user \`kubernetes-admin\`, namespace \`ckad-speed\`); current-context vẫn là \`kubernetes-admin@kubernetes\` với namespace \`shop\`. \`~/drills/d14/answers.env\` có \`EXPLAIN_TYPE\`; tệp nháp ở \`~/ckad/d14/\`. Không đụng namespace \`ckad\` hay object của d01–d13: \`./labs/lab verify ckad d13\` vẫn 4/4.`,
     tasks: [
       {
         id: "t1",
-        text: "Trên Mac: `./labs/lab begin ckad d14`. Trên cka-cp: `alias k=kubectl`, `export do=\"--dry-run=client -o yaml\"`, `cat ~/ckad/d14/README.txt`. Bấm đồng hồ ở đây; mục tiêu cả bộ 30 phút. Luật chung: mọi object ở namespace `ckad-speed` (trừ s14), mọi Pod (kể cả Pod do Deployment, Job tạo) có requests `cpu=10m,memory=16Mi`, limits `cpu=50m,memory=32Mi`.",
+        text: "Điều kiện đầu: bạn đã xong d01–d13; `kubectl config current-context` là context admin ban đầu (ghi lại tên và namespace của nó, ví dụ `kubernetes-admin@kubernetes`, namespace `shop`) và chưa có context `speed`. Dựng đề bên dưới trước, rồi trên cka-cp: `alias k=kubectl`, `export do=\"--dry-run=client -o yaml\"`, `cat ~/ckad/d14/README.txt`. Bấm đồng hồ ở đây; mục tiêu cả bộ 30 phút. Luật chung: mọi object ở namespace `ckad-speed` (trừ s14), mọi Pod (kể cả Pod do Deployment, Job tạo) có requests `cpu=10m,memory=16Mi`, limits `cpu=50m,memory=32Mi`.\n\n**Chuẩn bị (làm trước):** namespace `ckad-speed` trống và tờ đề 15 câu `~/ckad/d14/README.txt` (token ở s05 là chuỗi ví dụ cố định; ở đề thật nó sinh ngẫu nhiên). Image busybox và agnhost nên có sẵn trên hai worker.\n```bash\nmkdir -p ~/ckad/d14 ~/drills/d14\nkubectl create -f - <<'EOF'\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: ckad-speed\n  labels:\n    app.kubernetes.io/part-of: ckad\n    ckad.devprep.io/d14-setup: \"1\"\nEOF\ncat > ~/ckad/d14/README.txt <<'EOF'\nd14 — kỹ năng phòng thi: 15 câu ngắn, bấm giờ cả bộ (mục tiêu 30 phút). Làm trên cka-cp.\n\nChuẩn bị (10 giây):\n  alias k=kubectl\n  export do=\"--dry-run=client -o yaml\"\n\nLuật chung:\n  - Mọi object ở namespace ckad-speed (trừ s14). Tên object đúng như đề.\n  - Mọi Pod (kể cả Pod do Deployment, Job tạo) có requests cpu=10m,memory=16Mi và limits cpu=50m,memory=32Mi.\n  - Image: busybox:1.37 và registry.k8s.io/e2e-test-images/agnhost:2.67.0 (đã có trên hai worker).\n  - Imperative trước, cần thì $do ra YAML rồi sửa. Tra trường bằng kubectl explain.\n\nNhóm A (mục tiêu 8 phút)\n  s01  Pod s01: busybox:1.37 chạy lệnh sleep 3600, nhãn tier=tools.\n  s02  Deployment s02: agnhost 2.67.0 chạy /agnhost serve-hostname, 2 replica.\n  s03  Service s02 (expose Deployment s02): cổng 80, targetPort là cổng serve-hostname đang nghe (tự tìm).\n  s04  ConfigMap s04: MODE=fast, LEVEL=3.\n  s05  Secret generic s05: key token, giá trị là chuỗi sau dấu = ở dòng dưới:\n       token=Zt8KqW3mPx5RvN7cLb2HdY9a\n\nNhóm B (mục tiêu 10 phút)\n  s06  Job s06: busybox:1.37 chạy echo done, completions 3, parallelism 3.\n  s07  CronJob s07: busybox:1.37 chạy date, schedule */30 * * * *, rồi tạm dừng nó (suspend: true).\n  s08  Pod s08: busybox:1.37 chạy sleep 3600, nạp mọi khoá của ConfigMap s04 làm biến môi trường (envFrom).\n  s09  ServiceAccount s09; Pod s09 (busybox:1.37, sleep 3600) chạy bằng ServiceAccount đó.\n  s10  ResourceQuota s10: pods=10, requests.cpu=1.\n\nNhóm C (mục tiêu 12 phút)\n  s11  Role s11 cho get, list pods; RoleBinding s11 gắn Role đó cho ServiceAccount s09.\n       Kiểm: k auth can-i list pods -n ckad-speed --as=system:serviceaccount:ckad-speed:s09\n  s12  Thêm nhãn checked=yes và annotation owner=exam vào Pod s01.\n  s13  Đặt biến MODE=exam cho Deployment s02; chờ rollout xong.\n  s14  Trong kubeconfig của bạn, tạo context speed: cluster và user giống context hiện tại, namespace ckad-speed.\n       KHÔNG chuyển sang nó: current-context phải vẫn là context hiện tại.\n  s15  Kiểu dữ liệu của trường pod.spec.securityContext.runAsUser là gì? Ghi vào ~/drills/d14/answers.env dạng\n       EXPLAIN_TYPE=<kiểu> (đọc từ cluster, đừng đoán).\nEOF\n```",
       },
       {
         id: "t2",
@@ -76,7 +74,7 @@ Hai điều đo được khi sinh YAML: \`k run s01 … -l tier=tools\` **thay**
         id: "t6",
         text: "s15: kiểu dữ liệu của trường `pod.spec.securityContext.runAsUser` là gì? Đọc bằng `kubectl explain` (đừng đoán), ghi vào `~/drills/d14/answers.env` dạng `EXPLAIN_TYPE=<kiểu>`. Dừng đồng hồ; nhóm C (s11–s15) mục tiêu 12 phút.",
       },
-      { id: "t7", text: "Trên Mac: `./labs/lab verify ckad d14` phải đạt 6/6." },
+      { id: "t7", text: "Tự kiểm: (1) `k -n ckad-speed get pod,deploy,svc,cm,secret,job,cronjob,sa,role,rolebinding,quota` có đủ object s01–s13 (`s02` là Deployment 2/2 và Service, `s09` là ServiceAccount và Pod); `k -n ckad-speed get deploy s02 -o jsonpath='{.spec.template.spec.containers[0].env}'` có `MODE=exam`. (2) `k -n ckad-speed exec s08 -- printenv MODE LEVEL` ra `fast` và `3`; `k auth can-i list pods -n ckad-speed --as=system:serviceaccount:ckad-speed:s09` ra `yes`, `delete` ra `no`. (3) `k config get-contexts` có `speed` (namespace `ckad-speed`) mà dấu `*` vẫn ở context ban đầu, và `k config view --minify -o jsonpath='{..namespace}'` vẫn ra namespace ban đầu. (4) `k -n ckad-speed get pod -o jsonpath='{range .items[*]}{.metadata.name} {.spec.containers[*].resources}{\"\\n\"}{end}'` cho thấy mọi Pod có 10m/16Mi – 50m/32Mi, và `EXPLAIN_TYPE` trong `~/drills/d14/answers.env` khớp dòng `FIELD:` của `k explain pod.spec.securityContext.runAsUser`." },
     ],
     hints: [
       "Câu nào lệnh có cờ cho mọi thứ thì gõ thẳng; thiếu cờ cho một trường thì `$do > sNN.yaml`, sửa đúng trường đó, `k apply -f sNN.yaml`. Đừng mở trang trắng.",
@@ -87,7 +85,7 @@ Hai điều đo được khi sinh YAML: \`k run s01 … -l tier=tools\` **thay**
       "Context: `kubectl config get-contexts` cho tên cluster và user (cột CLUSTER, AUTHINFO). `kubectl config set-context speed --cluster=… --user=… --namespace=ckad-speed` tạo mà không chuyển; `use-context` mới chuyển.",
       "Tìm trường theo từ khoá: `k explain pod.spec.securityContext | grep -i user`, rồi `k explain pod.spec.securityContext.runAsUser`: kiểu nằm trong `<…>` của dòng FIELD.",
     ],
-    solution: `Output là của máy soạn bài (2026-12-05, Kubernetes 1.37.2, sau \`begin ckad d14\`); tên Pod, IP và tuổi của bạn sẽ khác, token cũng khác. Mọi lệnh chạy trên cka-cp, trong \`~/ckad/d14\`:
+    solution: `Output là của máy soạn bài (2026-12-05, Kubernetes 1.37.2, trên cluster đúng điều kiện đầu); tên Pod, IP và tuổi của bạn sẽ khác, token cũng khác. Mọi lệnh chạy trên cka-cp, trong \`~/ckad/d14\`:
 
 \`\`\`bash
 alias k=kubectl
@@ -290,7 +288,7 @@ k -n ckad-speed wait --for=condition=complete job/s06 --timeout=120s
 # job.batch/s06 condition met
 \`\`\`
 
-Bỏ dòng \`parallelism: 3\` thì Job chạy ba Pod lần lượt; verify đỏ \`s06: Job s06 cần completions 3 và parallelism 3 (đang 3/1)\` (đo). \`schedule\` có dấu \`*\` nên phải nằm trong nháy (đơn hay kép), kẻo shell mở rộng thành tên tệp. Quota có \`requests.cpu\` thì mọi Pod mới trong \`ckad-speed\` phải khai cpu request, nếu không bị từ chối ngay: đó là lý do cả bộ đòi resources từ đầu.
+Bỏ dòng \`parallelism: 3\` thì Job chạy ba Pod lần lượt (\`parallelism\` còn 1, đo). \`schedule\` có dấu \`*\` nên phải nằm trong nháy (đơn hay kép), kẻo shell mở rộng thành tên tệp. Quota có \`requests.cpu\` thì mọi Pod mới trong \`ckad-speed\` phải khai cpu request, nếu không bị từ chối ngay: đó là lý do cả bộ đòi resources từ đầu.
 
 **Nhóm C (s11–s15)**
 
@@ -328,9 +326,9 @@ k explain pod.spec.securityContext.runAsUser | head -4
 echo EXPLAIN_TYPE=integer > ~/drills/d14/answers.env
 \`\`\`
 
-Rollout của s13 đứng khoảng 20 giây trước khi replica mới đầu tiên lên (đo trong \`solve.sh\`), rồi tự xong. Nghi quota \`pods=10\` đầy vì Pod đang kết thúc của rollout trước và Pod của Job: kiểm bằng \`k -n ckad-speed get events\` (tìm \`FailedCreate\`) và \`k -n ckad-speed get quota s10\`. Dấu \`*\` ở cột CURRENT vẫn ở context ban đầu: đó là điều s14 đòi. Lỡ \`kubectl config use-context speed\` thì verify đỏ \`current-context là speed: kubectl config use-context kubernetes-admin@kubernetes\` (đo); chạy đúng lệnh đó. \`begin\` lần sau cũng tự đổi về.
+Rollout của s13 đứng khoảng 20 giây trước khi replica mới đầu tiên lên (đo được), rồi tự xong. Nghi quota \`pods=10\` đầy vì Pod đang kết thúc của rollout trước và Pod của Job: kiểm bằng \`k -n ckad-speed get events\` (tìm \`FailedCreate\`) và \`k -n ckad-speed get quota s10\`. Dấu \`*\` ở cột CURRENT vẫn ở context ban đầu: đó là điều s14 đòi. Lỡ \`kubectl config use-context speed\` thì current-context thành \`speed\`: chạy \`kubectl config use-context kubernetes-admin@kubernetes\` (hay context ban đầu của bạn) để đổi lại.
 
-Lời giải tự động: \`labs/ckad/sessions/d14/apply.sh\` (chạy \`setup.sh\` rồi \`files/solve.sh\`; \`solve.sh\` 47 giây trên lab). Bản tự động làm đúng các bước trên, bỏ qua object tạo bằng \`create\`/\`expose\` khi đã có, đọc token từ README.txt, lấy cluster và user của context hiện tại bằng jsonpath, và lấy kiểu từ dòng FIELD của \`explain\`.`,
+Mẹo khi chạy lại: bỏ qua object tạo bằng \`create\`/\`expose\` khi đã có, đọc token từ README.txt, lấy cluster và user của context hiện tại bằng jsonpath, và lấy kiểu từ dòng FIELD của \`explain\`.`,
     exam: {
       patterns: [
         "\"Tạo Pod/Deployment/Job … với resources, nhãn, lệnh\" — `k run`/`k create … $do > f.yaml`, sửa trường thiếu cờ, `k apply -f f.yaml`; hay `| k set resources --local -f - … -o yaml | k apply -f -`.",
@@ -425,40 +423,14 @@ k delete ns ckad-drill14b
     tips: [
       "Hai dòng đầu mỗi buổi thi: `alias k=kubectl` (thường đã có sẵn) và `export do=\"--dry-run=client -o yaml\"`. `$do` dùng được với mọi `run`, `create`, `expose`.",
       "Luôn gõ `-n <ns>` trong lệnh thay vì đổi namespace của context: lệnh tự mang đủ ngữ cảnh, và bạn không để lại bẫy cho câu sau.",
-      "Đọc lại đề sau khi làm: tên object, namespace, cổng, nhãn. Verify của bạn trong phòng thi là `k get … -o yaml | grep` vài trường đề nêu.",
+      "Đọc lại đề sau khi làm: tên object, namespace, cổng, nhãn. Cách tự kiểm trong phòng thi là `k get … -o yaml | grep` vài trường đề nêu.",
       "Kẹt quá 3 phút ở một câu thì đánh dấu rồi bỏ qua; quay lại khi xong lượt đầu. Một câu 4% không đáng ba câu 2% phía sau.",
       "Tra kubernetes.io bằng ô tìm kiếm với tên trường (vd. `envFrom`, `serviceAccountName`): trang task có YAML mẫu, chép đúng khối cần.",
     ],
     outcome: {
-      md: `Trong \`ckad-speed\` có đủ object của 15 câu, kubeconfig của ubuntu có context \`speed\` mà current-context không đổi, \`answers.env\` có \`EXPLAIN_TYPE\`. Trên Mac:
+      md: `Trong \`ckad-speed\` có đủ object của 15 câu, kubeconfig của ubuntu có context \`speed\` mà current-context không đổi, \`answers.env\` có \`EXPLAIN_TYPE\`.
 
-\`\`\`bash
-./labs/lab verify ckad d14
-\`\`\`
-
-Verify chạy khoảng 3–5 giây trên cluster đã khoẻ (đo: 4,3 giây sau \`apply.sh\`). Nó đọc cả namespace bằng một lệnh \`get\`, \`exec\` vào \`s08\`, \`auth can-i\` của SA \`s09\`, \`kubectl explain\`, kubeconfig và hai tệp root của \`setup.sh\` (token và context ban đầu).
-- **Ba dòng s01–s13** kiểm từng câu: image, lệnh, nhãn, Ready; replica và rollout xong; Service có đúng một cổng 80, targetPort tới 9376 (số hay tên cổng), EndpointSlice có đúng IP các Pod \`s02\` Ready; ConfigMap đúng hai khoá; Secret giải base64 một lần ra token (mã hai lần thì đỏ có gợi ý); Job \`completions\`/\`parallelism\` 3/3 và Complete; CronJob đúng schedule và \`suspend: true\`; \`printenv MODE LEVEL\` trong \`s08\` ra \`fast\`, \`3\`; quota đúng hai giới hạn; Role đúng một rule get, list pods, \`can-i list\` yes và \`delete\` no; nhãn, annotation; env \`MODE=exam\` ở revision ≥ 2.
-- **Dòng context** so context \`speed\` với cluster, user của context ban đầu (\`setup.sh\` ghi lúc \`begin\` đầu tiên), đòi current-context vẫn là context đó và namespace của nó không đổi.
-- **Dòng explain** so \`EXPLAIN_TYPE\` với dòng FIELD mà \`kubectl explain\` in lúc chấm. Lời đỏ chỉ nhắc lại giá trị bạn ghi, không in kiểu đúng; lời đỏ của s05 không bao giờ in token.
-- **Dòng cuối** đòi mọi container của mọi Pod trong \`ckad-speed\` (kể cả Pod đã xong của Job) và template của \`s02\`, \`s06\` có 10m/16Mi – 50m/32Mi, cùng trạng thái gốc còn khoẻ.
-
-Phép thử đo trên lab:
-- Ngay sau \`begin\` (chưa làm gì) → 0/6, mỗi dòng nêu câu đầu tiên còn thiếu.
-- \`kubectl config use-context speed\` → 5/6 \`current-context là speed: kubectl config use-context kubernetes-admin@kubernetes\`; \`verify ckad d13\` lúc đó vẫn 4/4 (script lab luôn khai \`-n\`), \`begin ckad d14\` đổi lại về context ban đầu.
-- \`kubectl config set-context --current --namespace=ckad-speed\` → 5/6 \`namespace bị đổi: kubectl config set-context --current --namespace=shop …\`; chạy đúng lệnh gợi ý → 6/6.
-- Job \`s06\` chỉ \`completions: 3\` → \`s06: Job s06 cần completions 3 và parallelism 3 (đang 3/1)\`.
-- **Đường khác:** ConfigMap \`s04\` viết bằng YAML (\`data: {MODE: fast, LEVEL: "3"}\`) và \`k apply -f\` → 6/6.
-
-Mọi thứ verify đọc nằm trong etcd, kubeconfig và \`~/drills/d14\`: sau \`down\` + \`up\` năm dòng của d14 xanh ngay lần đầu; dòng cuối đỏ \`BASE_SHOP: gateway 0/2 …\` trong cửa sổ khởi động (tải Mac trên 10), rồi 6/6 khi shop đã lên (đo: 8,5 phút sau \`up\`). Verify không chấm thời gian: tự bấm giờ theo mục tiêu từng nhóm (8, 10, 12 phút) và \`exam.timeTargetMin\` (2 phút mỗi câu ngắn).`,
-      verifyOutput: `lab: kiểm d14
-  (chờ apiserver, shop và Pod của ckad-speed, nếu đang khởi động: tối đa ~11 phút)
-  ✓ s01–s05: Pod s01, Deployment s02, Service s02 (80 → serve-hostname), ConfigMap s04, Secret s05 (token)
-  ✓ s06–s10: Job s06 (3/3), CronJob s07 (suspend), Pod s08 (envFrom s04), SA và Pod s09, ResourceQuota s10
-  ✓ s11–s13: Role/RoleBinding s11 (SA s09 get, list pods), nhãn và annotation của s01, s02 có MODE=exam
-  ✓ s14: context speed (cluster, user của context ban đầu, namespace ckad-speed); current-context không đổi
-  ✓ s15: EXPLAIN_TYPE khớp kiểu của pod.spec.securityContext.runAsUser theo kubectl explain
-  ✓ Mọi Pod của ckad-speed có requests 10m/16Mi, limits 50m/32Mi; gốc còn khoẻ
-  → 6/6 đạt`,
+Lỗi hay gặp để tự kiểm: \`kubectl config use-context speed\` làm current-context thành \`speed\` (đổi lại bằng \`kubectl config use-context kubernetes-admin@kubernetes\`); \`kubectl config set-context --current --namespace=ckad-speed\` đổi namespace của context ban đầu (đặt lại \`--namespace=shop\`); Job \`s06\` chỉ \`completions: 3\` thì \`parallelism\` còn 1. ConfigMap \`s04\` viết bằng YAML (\`data: {MODE: fast, LEVEL: "3"}\`) rồi \`k apply -f\` cũng đúng. Mọi container của mọi Pod trong \`ckad-speed\` (kể cả Pod đã xong của Job) và template của \`s02\`, \`s06\` phải có 10m/16Mi – 50m/32Mi.`,
       projectDelta: "Ứng dụng mẫu không đổi. Buổi này luyện tốc độ trên namespace riêng `ckad-speed`: 15 object nhỏ tạo bằng lệnh imperative và `$do`, một context `speed` trong kubeconfig. Buổi d15 dùng tốc độ đó cho sáu sự cố ẩn.",
     },
     review: [
@@ -472,7 +444,7 @@ Mọi thứ verify đọc nằm trong etcd, kubeconfig và \`~/drills/d14\`: sau
       },
       {
         q: "Trong phòng thi bạn chạy `kubectl config set-context --current --namespace=ckad-speed` để khỏi gõ `-n`. Chuyện gì có thể xảy ra ở các câu sau?",
-        a: "Câu sau bắt đầu bằng `use-context` sang context khác thì namespace bạn đặt không theo sang, còn quay lại context này thì mọi lệnh thiếu `-n` rơi vào `ckad-speed` dù đề nói namespace khác. Trên lab còn tệ hơn: context admin đang có namespace `shop`, đổi nó làm mọi lệnh thiếu `-n` của bạn lệch khỏi `shop`, và verify d14 đỏ `namespace bị đổi`. Gõ `-n` trong từng lệnh, hay `--context=…` cho một lệnh.",
+        a: "Câu sau bắt đầu bằng `use-context` sang context khác thì namespace bạn đặt không theo sang, còn quay lại context này thì mọi lệnh thiếu `-n` rơi vào `ckad-speed` dù đề nói namespace khác. Ở cluster này còn tệ hơn: context admin đang có namespace `shop`, đổi nó làm mọi lệnh thiếu `-n` của bạn lệch khỏi `shop`. Gõ `-n` trong từng lệnh, hay `--context=…` cho một lệnh.",
       },
       {
         q: "Rollout của s13 đứng khoảng 20 giây rồi tự xong. Namespace có ResourceQuota `pods=10`, và `k get pod` lúc đó chỉ thấy 5 Pod Running. Cái gì có thể chặn Pod surge, và bạn kiểm ở đâu?",
