@@ -1,4 +1,4 @@
-// Tài liệu lĩnh vực "Spring Security" — 17 chương (2–18).
+// Tài liệu lĩnh vực "Spring Security" — 17 chương (2–18) và phụ lục A tự biên (ứng dụng shop của chương trình thực hành).
 // Nguồn markdown: sources/spring-security/ — scripts/build-content.sh sao chép nguyên cây
 // vào webapp/content/, nên `file` luôn có dạng content/spring-security/… (bất biến #2c).
 // Thứ tự mảng là thứ tự đọc có chủ ý — không sắp xếp lại.
@@ -206,5 +206,17 @@ export const docs = [
     icon: "🧪",
     desc: "Kiểm thử tích hợp cho authorization ở mức endpoint và mức method, định nghĩa mock user bằng @WithMockUser và bạn bè, và kiểm thử ứng dụng reactive.",
     tags: ["Spring Security in Action", "Kiểm thử"],
+  },
+  // ----- Phụ lục tự biên (không thuộc sách) -----
+  {
+    id: "springsec-A",
+    field: "spring-security",
+    chapter: "A",
+    part: null,
+    title: "Ứng dụng shop khởi đầu: tự dựng project thực hành",
+    file: "content/spring-security/A-ung-dung-shop-khoi-dau.md",
+    icon: "🛒",
+    desc: "Mã nguồn đầy đủ của hệ shop ba service Spring Boot (gateway, catalog, order) chưa có bảo mật, phiên bản đã đo, lệnh build và chạy, cùng quy ước commit, quay lui và sổ tay trả lời cho chương trình Thực hành Spring Security in Action.",
+    tags: ["Thực hành", "Spring Boot", "Project mẫu"],
   },
 ];

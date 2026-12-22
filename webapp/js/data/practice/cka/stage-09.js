@@ -1,5 +1,5 @@
 // Chặng 9 — Troubleshooting tổng hợp (lỗi ẩn, có bấm giờ).
-// s46–s51 đã phát hành (đợt 5): sáu buổi sự cố, mỗi buổi một lỗi st9-* của labs/cka/breaks.
+// s46–s51 đã phát hành (đợt 5): sáu buổi sự cố, mỗi buổi một lỗi st9-*.
 
 export const sessions = [
   {

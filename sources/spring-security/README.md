@@ -35,6 +35,7 @@ Bản dịch tiếng Việt của *Spring Security in Action, Second Edition* �
 | 16 | Hiện thực một OAuth 2 client | [16-oauth2-client.md](16-oauth2-client.md) |
 | 17 | Hiện thực bảo mật trong ứng dụng reactive | [17-security-in-reactive-applications.md](17-security-in-reactive-applications.md) |
 | 18 | Kiểm thử các cấu hình bảo mật | [18-testing-security-configurations.md](18-testing-security-configurations.md) |
+| A | Ứng dụng shop khởi đầu: tự dựng project thực hành (**tự biên, không thuộc sách**: mã nguồn ứng dụng nền của chương trình Thực hành Spring Security in Action) | [A-ung-dung-shop-khoi-dau.md](A-ung-dung-shop-khoi-dau.md) |
 
 ## Quy ước dịch
 

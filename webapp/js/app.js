@@ -28,6 +28,7 @@ import * as settings from "./views/settings.js";
 import * as guide from "./views/guide.js";
 import * as planner from "./views/planner.js";
 import * as practice from "./views/practice.js";
+import * as goals from "./views/goals.js";
 import { fieldOfProgram } from "./data/practice/index.js";
 
 const routes = {
@@ -47,6 +48,7 @@ const routes = {
   guide,
   planner,
   practice,
+  goals,
 };
 
 // Khôi phục "chế độ gọn" (ẩn sidebar, mật độ cao) nếu người dùng đã bật.

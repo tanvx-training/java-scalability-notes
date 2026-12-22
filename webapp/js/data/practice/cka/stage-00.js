@@ -1,5 +1,5 @@
 // Chặng 0 — Môi trường và kỹ năng nền (ngoài domain đề thi: domain null).
-// Năm buổi đã phát hành; script lab ở labs/cka/sessions/s01…s05 (đã chạy thật trên VM Multipass).
+// Năm buổi đã phát hành; nội dung đã chạy thật trên VM Multipass. Mã nguồn ứng dụng shop: #/docs/springsec-A (mục A.7).
 
 export const sessions = [
   // ───────────────────────────── s01 ─────────────────────────────
@@ -825,6 +825,7 @@ containerd chia dữ liệu theo **namespace của containerd** (không liên qu
 
 **Không registry.** Image build trên Mac, \`docker save\` thành tar, chuyển vào VM, \`ctr -n k8s.io images import\`. Sáu image shop (\`shop/gateway\`, \`shop/catalog\`, \`shop/order\`, mỗi cái bản 1.0 và 2.0) được nạp theo đúng chuỗi đó. Kubelet sau này dùng thẳng image có sẵn trong \`k8s.io\` (với \`imagePullPolicy: IfNotPresent\`).`,
     refs: [
+      { label: "Ứng dụng shop khởi đầu (phụ lục A, lĩnh vực Spring Security): mã nguồn ba service, Dockerfile và bản đóng container ở mục A.7", href: "#/docs/springsec-A" },
       { label: "Kiến thức nền tảng — Phần 3: Container & Docker", href: "#/docs/prerequisites" },
       { label: "Java 07 — container-aware JVM, MaxRAMPercentage, CFS throttling", href: "#/docs/java-07" },
       { label: "Bài lộ trình CKA: Node components — container runtime (containerd)", href: "#/roadmap/cka/cka-w1-2" },
@@ -837,7 +838,7 @@ containerd chia dữ liệu theo **namespace của containerd** (không liên qu
       { id: "t1", text: "Trên cka-cp (`sudo -i`): thêm repo pkgs.k8s.io bản `v1.36` — khoá vào `/etc/apt/keyrings/kubernetes-apt-keyring.gpg`, dòng `deb` vào `/etc/apt/sources.list.d/kubernetes.list`; `apt-get update`." },
       { id: "t2", text: "`apt-get install -y containerd cri-tools`; `systemctl is-active containerd`; `apt-cache policy cri-tools` phải thấy bản đến từ pkgs.k8s.io." },
       { id: "t3", text: "Viết `/etc/crictl.yaml` (runtime-endpoint và image-endpoint trỏ `unix:///run/containerd/containerd.sock`); `crictl info` chạy không cảnh báo; `crictl ps` và `crictl images` rỗng." },
-      { id: "t4", text: "Dựng sáu image shop trên Mac (từ gốc repo `java-scalability-notes`, có thư mục `labs/cka/app`; vòng lặp ở khối dưới), rồi nạp chúng vào namespace `k8s.io` của cka-cp (`docker save` thành tar, chuyển vào VM, `ctr -n k8s.io images import` — chi tiết ở Cách xử lý mục 4; hai worker chưa có containerd nên chưa nạp). Trên cka-cp: `ctr -n k8s.io images ls -q`, `crictl images`, và `ctr images ls -q` (namespace `default`, rỗng).\n\n**Chuẩn bị (làm trước):** build sáu image trên Mac, rồi nạp image shop (chỉ cka-cp ở buổi này):\n```bash\n# trên Mac, từ gốc repo java-scalability-notes\nfor pair in 'gateway 1.0' 'gateway 2.0' 'catalog 1.0' 'catalog 2.0' 'order 1.0' 'order 2.0'; do\n  set -- $pair\n  docker build --platform linux/arm64 --build-arg SERVICE=$1 --build-arg APP_VERSION=$2 -t shop/$1:$2 labs/cka/app\ndone\n# rồi: docker save -o shop-images.tar shop/gateway:1.0 shop/gateway:2.0 shop/catalog:1.0 shop/catalog:2.0 shop/order:1.0 shop/order:2.0\nscp shop-images.tar ubuntu@cka-cp:~\nssh ubuntu@cka-cp 'sudo ctr -n k8s.io images import shop-images.tar'\n```" },
+      { id: "t4", text: "Dựng sáu image shop trên Mac (trong thư mục project shop bản đóng container mà bạn dựng theo mục A.7 của tài liệu **Ứng dụng shop khởi đầu**, phụ lục A của lĩnh vực Spring Security, `#/docs/springsec-A`: có `Dockerfile` ở gốc; vòng lặp ở khối dưới), rồi nạp chúng vào namespace `k8s.io` của cka-cp (`docker save` thành tar, chuyển vào VM, `ctr -n k8s.io images import` — chi tiết ở Cách xử lý mục 4; hai worker chưa có containerd nên chưa nạp). Trên cka-cp: `ctr -n k8s.io images ls -q`, `crictl images`, và `ctr images ls -q` (namespace `default`, rỗng).\n\n**Chuẩn bị (làm trước):** build sáu image trên Mac, rồi nạp image shop (chỉ cka-cp ở buổi này):\n```bash\n# trên Mac, trong thư mục project shop (bản đóng container, có Dockerfile)\nfor pair in 'gateway 1.0' 'gateway 2.0' 'catalog 1.0' 'catalog 2.0' 'order 1.0' 'order 2.0'; do\n  set -- $pair\n  docker build --platform linux/arm64 --build-arg SERVICE=$1 --build-arg APP_VERSION=$2 -t shop/$1:$2 .\ndone\n# rồi: docker save -o shop-images.tar shop/gateway:1.0 shop/gateway:2.0 shop/catalog:1.0 shop/catalog:2.0 shop/order:1.0 shop/order:2.0\nscp shop-images.tar ubuntu@cka-cp:~\nssh ubuntu@cka-cp 'sudo ctr -n k8s.io images import shop-images.tar'\n```" },
       { id: "t5", text: "Chạy catalog: `ctr -n k8s.io run -d --net-host --memory-limit 805306368 docker.io/shop/catalog:1.0 catalog`; chờ rồi `curl -s localhost:8080/actuator/health` phải ra `UP`; `ss -tlnp | grep 8080`." },
       { id: "t6", text: "Soi tiến trình: `ctr -n k8s.io task ls` lấy PID; `ps -o pid,user,cmd -p <pid>`; `lsns -p <pid>`; `cat /proc/<pid>/cgroup`; đọc `memory.max` của cgroup đó. Rồi `crictl ps` — vì sao không thấy catalog?" },
       { id: "t7", text: "Đo `MaxHeapSize` của JVM ba lần: không giới hạn, `--memory-limit 536870912`, và có giới hạn kèm gắn `/sys/fs/cgroup` (Cách xử lý mục 7). Giải thích vì sao lần 2 giống lần 1." },
@@ -888,12 +889,12 @@ crictl info >/dev/null && echo ok
 crictl ps; crictl images                   # rỗng: chưa có gì
 \`\`\`
 
-**4. Nạp image** — trên **Mac**, từ gốc repo \`java-scalability-notes\`: build sáu image shop rồi nạp.
+**4. Nạp image** — trên **Mac**, trong thư mục project shop bản đóng container (dựng theo mục A.7 của [Ứng dụng shop khởi đầu](#/docs/springsec-A), có \`Dockerfile\` ở gốc): build sáu image shop rồi nạp.
 
 \`\`\`bash
 for pair in 'gateway 1.0' 'gateway 2.0' 'catalog 1.0' 'catalog 2.0' 'order 1.0' 'order 2.0'; do
   set -- $pair
-  docker build --platform linux/arm64 --build-arg SERVICE=$1 --build-arg APP_VERSION=$2 -t shop/$1:$2 labs/cka/app
+  docker build --platform linux/arm64 --build-arg SERVICE=$1 --build-arg APP_VERSION=$2 -t shop/$1:$2 .
 done
 docker save -o shop-images.tar shop/gateway:1.0 shop/gateway:2.0 shop/catalog:1.0 shop/catalog:2.0 shop/order:1.0 shop/order:2.0
 scp shop-images.tar ubuntu@cka-cp:~                  # hoặc multipass transfer

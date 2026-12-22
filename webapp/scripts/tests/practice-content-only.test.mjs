@@ -158,20 +158,19 @@ async function renderView(params) {
   return { root, El, mem, V };
 }
 
-test("view: ckad (none) không còn khối lab, ssia vẫn đủ khối lab", async () => {
+test("view: cả ba chương trình (none) không còn khối lab", async () => {
   const { PROGRAMS } = await import("../../js/data/practice/index.js");
   const byId = new Map(PROGRAMS.map((x) => [x.id, x]));
   const ssia = byId.get("ssia");
-  assert.equal(ssia.env.tool, "local");
-  let sawState = false, sawVerifyOut = false, sawCmd = false;
+  assert.equal(ssia.env.tool, "none");
+  assert.equal(ssia.env.commands, undefined);
   for (const s of ssia.sessions.filter(P.isPublished)) {
     const { root } = await renderView([ssia.id, s.id]);
     const t = root.textContent;
-    if (s.stateIn && t.includes("Trạng thái đầu vào")) sawState = true;
-    if (s.outcome?.verifyOutput && t.includes("Output kỳ vọng")) sawVerifyOut = true;
-    if (t.includes("./labs/lab")) sawCmd = true;
+    assert.ok(!t.includes("Trạng thái đầu vào") && !t.includes("Trạng thái đầu ra") && !t.includes("Output kỳ vọng"), `ssia/${s.id}`);
+    assert.ok(!t.includes("labs/lab") && !t.includes("labs/ssia"), `ssia/${s.id}: còn nhắc thư mục labs`);
+    assert.equal(s.outcome?.verifyOutput, undefined, `ssia/${s.id}: verifyOutput`);
   }
-  assert.ok(sawState && sawVerifyOut && sawCmd, `ssia: state=${sawState} verifyOutput=${sawVerifyOut} lab=${sawCmd}`);
 
   for (const id of ["cka", "ckad"]) {
     const prog = byId.get(id);
@@ -263,18 +262,13 @@ test("view: buổi mock hiện đủ khối bài học (d17 có nhiệm vụ và
   }
 });
 
-test("view: trang chủ chương trình none không có bước Khởi động lab, ssia vẫn có", async () => {
-  const { PROGRAMS } = await import("../../js/data/practice/index.js");
-  for (const id of ["cka", "ckad"]) {
+test("view: trang chủ chương trình none không có bước Khởi động lab", async () => {
+  for (const id of ["cka", "ckad", "ssia"]) {
     const { root } = await renderView([id]);
     const t = root.textContent;
-    assert.ok(!t.includes("Khởi động lab"), id);
+    assert.ok(!t.includes("Khởi động lab") && !t.includes("Chuẩn bị workspace"), id);
     assert.ok(t.includes("Ôn nhanh buổi trước") && t.includes("Vào buổi"), id);
     const dots = root.all((e) => e.attrs.class === "step-dot").map((e) => e.textContent.trim());
     assert.deepEqual(dots, ["1", "2"], `${id} đánh số lại`);
   }
-  const { root } = await renderView(["ssia"]);
-  assert.ok(root.textContent.includes("Chuẩn bị workspace"), "bước khởi động của ssia (nhãn riêng)");
-  const dots = root.all((e) => e.attrs.class === "step-dot").map((e) => e.textContent.trim());
-  assert.deepEqual(dots, ["1", "2", "3"]);
 });

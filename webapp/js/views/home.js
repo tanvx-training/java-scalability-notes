@@ -3,6 +3,7 @@
 // Con đường › Lĩnh vực › Module, chọn một nút để xem module của nó.
 
 import { h } from "../lib/ui.js";
+import { homeGoals } from "./goals.js";
 import { icon } from "../lib/icons.js";
 import { store } from "../lib/store.js";
 import { FIELDS, FIELD_ORDER } from "../data/fields.js";
@@ -35,6 +36,11 @@ export function render(root) {
 
   // ---- Cây + chi tiết nút đang chọn ----
   const detail = h("section", { class: "home-detail", "aria-live": "polite" });
+  const goals = homeGoals();
+  page.append(h("section", { class: "home-goals", "aria-label": "Roadmap theo mục tiêu" },
+    h("div", { class: "today-head" }, h("h2", {}, "Roadmap theo mục tiêu"), h("a", { href: "#/goals" }, `Xem cả ${goals.total} roadmap`)),
+    goals.rows));
+
   const tree = h("section", { class: "home-tree", "aria-label": "Cây kiến thức" });
   const split = h("div", { class: "home-split" }, tree, h("aside", { class: "home-aside" }, detail, spineCard()));
   page.append(split);

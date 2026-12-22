@@ -43,8 +43,8 @@ const EXPECTED = {
     "docs:java": 10,
     "interview:java": 24,
     // Lĩnh vực Spring Security — 17 chương (2–18) Spring Security in Action ấn bản 2;
-    // chương 1 và hai phụ lục không có bản dịch.
-    "docs:spring-security": 17,
+    // chương 1 và hai phụ lục không có bản dịch. Cộng 1 phụ lục A tự biên (ứng dụng shop của chương trình thực hành).
+    "docs:spring-security": 18,
     "interview:spring-security": 24,
     "roadmap-items:spring-security": 30,
     // Lĩnh vực Lộ trình Senior Java — 5 tài liệu kế hoạch 24 tháng.
@@ -1727,6 +1727,17 @@ await check("PR12 — lib/practice.js và views/practice.js không nhắc tên c
       if (new RegExp(word, "i").test(text)) bad.push(`${rel} chứa "${word}"`);
     }
   }
+  expect(!bad.length, bad.join("; "));
+});
+
+// Roadmap theo mục tiêu (#/goals): id không trùng, node nào cũng có câu hỏi tự kiểm và
+// ít nhất một việc để làm, mọi tài liệu / tuần / buổi thực hành được trỏ tới đều tồn tại.
+await check("G1–G3 — roadmap mục tiêu: hình dạng, câu hỏi tự kiểm, tham chiếu tồn tại", async () => {
+  const { GOALS } = await import("../js/data/goals.js");
+  const { goalProblems } = await import("../js/lib/goals.js");
+  const { allDocs, allTracks } = await import("../js/data/index.js");
+  const bad = goalProblems(GOALS, { docs: allDocs, tracks: allTracks, programs: PROGRAMS, goals: GOALS });
+  expect(GOALS.length >= 1, "không có roadmap mục tiêu nào");
   expect(!bad.length, bad.join("; "));
 });
 

@@ -1,5 +1,5 @@
 // Chặng 2 — Workload: chạy ba service shop.
-// s10–s16 đã phát hành; script lab ở labs/cka/sessions/s10…s16 (đã chạy thật trên VM Multipass: Kubernetes 1.36.6,
+// s10–s16 đã phát hành; nội dung (đã chạy thật trên VM Multipass: Kubernetes 1.36.6,
 // image shop 1.0, H2 trong bộ nhớ).
 // (node, IP, tên ReplicaSet trên máy bạn sẽ khác).
 
@@ -865,7 +865,7 @@ Image shop đã có \`server.shutdown=graceful\` và \`timeout-per-shutdown-phas
       { id: "t2", text: "Thí nghiệm readiness trên Deployment nháp: `k -n shop create deploy probe-lab --image=shop/catalog:1.0 --port=8080 $do > ~/drills/s13/probe-lab.yaml`, thêm **chỉ** `readinessProbe` httpGet path `/actuator/health/khong-co` cổng 8080; apply, `k -n shop expose deploy probe-lab --port=8080`. Sau một phút: READY, RESTARTS, `k -n shop get endpointslices -l kubernetes.io/service-name=probe-lab -o yaml` (xem `conditions.ready`), Events của Pod. Ghi `READINESS_RESTARTS=<số lần restart>`." },
       { id: "t3", text: "Thí nghiệm liveness: sửa `probe-lab.yaml` cho readiness về `/actuator/health/readiness`, thêm `livenessProbe` path `/actuator/health/khong-co` (`initialDelaySeconds: 60`); apply và theo dõi `k -n shop get pod -l app=probe-lab -w`. Khi RESTARTS ≥ 1: ghi `LIVENESS_RESTARTS_GE1=yes` và `LIVENESS_EXIT_CODE=<exitCode trong lastState.terminated>` (`k get pod … -o jsonpath` hoặc `describe`). Xoá Deployment và Service `probe-lab`." },
       { id: "t4", text: "Gắn probe cho ba service: trong `~/shop/catalog.yaml`, `order.yaml`, `gateway.yaml` thêm `startupProbe` và `livenessProbe` → `/actuator/health/liveness`, `readinessProbe` → `/actuator/health/readiness`, cổng 8080. Chọn số sao cho JVM có tới 150 giây để khởi động (startupProbe) và liveness không giết một JVM chỉ đang chậm (dán khối YAML với `:set paste`). Apply catalog, order trước." },
-      { id: "t5", text: "Dừng tử tế: cũng trong ba tệp, thêm `lifecycle.preStop` ngủ 10 giây và `terminationGracePeriodSeconds` đủ cho preStop + 20 giây shutdown của Spring (đọc `timeout-per-shutdown-phase` trong `labs/cka/app/*/src/main/resources/application.yml` hoặc trong README của app). Xoá một Pod catalog trong khi `k -n shop logs -f` nó ở cửa sổ khác: ghi lại thời điểm `Commencing graceful shutdown` so với lúc bạn gõ `delete`." },
+      { id: "t5", text: "Dừng tử tế: cũng trong ba tệp, thêm `lifecycle.preStop` ngủ 10 giây và `terminationGracePeriodSeconds` đủ cho preStop + 20 giây shutdown của Spring (đọc `timeout-per-shutdown-phase` trong `application.yml` của từng service, in đầy đủ ở tài liệu **Ứng dụng shop khởi đầu**, phụ lục A của lĩnh vực Spring Security, `#/docs/springsec-A`). Xoá một Pod catalog trong khi `k -n shop logs -f` nó ở cửa sổ khác: ghi lại thời điểm `Commencing graceful shutdown` so với lúc bạn gõ `delete`." },
       { id: "t6", text: "Init container: thêm vào `~/shop/gateway.yaml` một init container tên `wait-catalog` (image `busybox:1.37`) lặp `wget` tới `http://catalog:8080/actuator/health/readiness` cho tới khi được. Apply, xem `k -n shop get pod -l app=gateway -w` (cột STATUS `Init:0/1` → `PodInitializing` → `Running`) và `k -n shop logs <pod> -c wait-catalog`." },
       { id: "t7", text: "Tự kiểm: `k -n shop get pod` — ba Deployment đủ replica Ready; `k -n shop get endpointslices` — mọi địa chỉ `ready`; `k apply --dry-run=server -f ~/shop/` và `k diff -f ~/shop/` không đổi gì (ba tệp khớp Deployment đang chạy: probe, preStop, `terminationGracePeriodSeconds`); `k -n shop get pod probe-lab` báo không còn." },
     ],
@@ -1109,6 +1109,7 @@ Mặc định là \`25%\` / \`25%\` (làm tròn: surge lên, unavailable xuống
 
 **Revision và rollback.** \`kubectl rollout history\` liệt kê ReplicaSet theo annotation \`deployment.kubernetes.io/revision\`; cột CHANGE-CAUSE lấy từ annotation \`kubernetes.io/change-cause\` của Deployment lúc revision đó được tạo (cờ \`--record\` đã bị bỏ, nên tự \`kubectl annotate\`). \`rollout undo --to-revision=N\` không "quay ngược thời gian": nó chép template của revision N thành template hiện tại, ReplicaSet cũ được dùng lại và **nhận số revision mới nhất**, số N biến mất khỏi danh sách. ReplicaSet cũ chỉ còn tới \`revisionHistoryLimit\` (mặc định 10).`,
     refs: [
+      { label: "Ứng dụng shop khởi đầu (phụ lục A, lĩnh vực Spring Security): mã nguồn ba service, Dockerfile và bản đóng container ở mục A.7", href: "#/docs/springsec-A" },
       { label: "Bài lộ trình CKA Study Guide: Deployment — rolling update, rollback và thay thế replica", href: "#/roadmap/ckabook/cb-w3-3" },
       { label: "Bài lộ trình CKAD: Rolling updates & rollbacks (rollout status/undo/history)", href: "#/roadmap/ckad/w3-3" },
       { label: "Bài lộ trình CKAD: Strategies — RollingUpdate (maxSurge/maxUnavailable) vs Recreate", href: "#/roadmap/ckad/w3-4" },

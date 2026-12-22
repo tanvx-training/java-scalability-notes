@@ -1,5 +1,5 @@
 // Chặng 1 — Dựng cluster bằng kubeadm.
-// Bốn buổi đã phát hành; script lab ở labs/cka/sessions/s06…s09 và labs/cka/breaks/st1-node-notready
+// Bốn buổi đã phát hành; nội dung và sự cố st1-node-notready
 // (đã chạy thật trên VM Multipass: kubeadm/kubelet/kubectl 1.36.6, containerd 2.2.1, Calico v3.33.0).
 
 export const sessions = [
