@@ -50,21 +50,13 @@ function renderSetup(root) {
   const fresh = flashcards.filter((c) => !srs[c.id]);
 
   page.append(pageHead(
-    "🃏 Flashcards",
+    "Flashcards",
     `Ôn tập ${flashcards.length} thẻ theo phương pháp lặp lại ngắt quãng. Chấm "Lại/Khó/Tốt/Dễ" sau mỗi thẻ — thẻ khó sẽ quay lại sớm hơn.`
   ));
 
   page.append(
-    h("div", { class: "grid grid-3", style: "margin-bottom:18px" },
-      h("div", { class: "card center" },
-        h("div", { class: "stat-num", style: "color:var(--red)" }, String(due.length)),
-        h("div", { class: "stat-label" }, "Đến hạn ôn")),
-      h("div", { class: "card center" },
-        h("div", { class: "stat-num", style: "color:var(--accent-text)" }, String(fresh.length)),
-        h("div", { class: "stat-label" }, "Thẻ mới")),
-      h("div", { class: "card center" },
-        h("div", { class: "stat-num" }, String(flashcards.length - fresh.length)),
-        h("div", { class: "stat-label" }, "Đã học")))
+    h("dl", { class: "stat-row" }, [["Đến hạn ôn", due.length], ["Thẻ mới", fresh.length], ["Đã học", flashcards.length - fresh.length]].map(([label, n]) =>
+      h("div", {}, h("dt", {}, label), h("dd", {}, String(n)))))
   );
 
   // Chọn chủ đề
@@ -86,8 +78,8 @@ function renderSetup(root) {
   }
 
   let mode = "smart";
-  const modeSmart = h("button", { class: "chip on" }, "🧠 Đến hạn + thẻ mới");
-  const modeAll = h("button", { class: "chip" }, "🔀 Tất cả (xáo trộn)");
+  const modeSmart = h("button", { class: "chip on" }, "Đến hạn + thẻ mới");
+  const modeAll = h("button", { class: "chip" }, "Tất cả (xáo trộn)");
   modeSmart.addEventListener("click", () => { mode = "smart"; modeSmart.classList.add("on"); modeAll.classList.remove("on"); });
   modeAll.addEventListener("click", () => { mode = "all"; modeAll.classList.add("on"); modeSmart.classList.remove("on"); });
 
@@ -222,7 +214,7 @@ function renderSession(root, cards) {
     cleanup();
     page.innerHTML = "";
     page.append(
-      pageHead("🎉 Hoàn thành phiên ôn tập"),
+      pageHead("Hoàn thành phiên ôn tập"),
       h("div", { class: "grid grid-4" },
         endStat(counts.again, "Lại", "var(--red)"),
         endStat(counts.hard, "Khó", "var(--amber)"),

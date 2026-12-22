@@ -266,7 +266,7 @@ test("labels fall back to the existing wording; programme labels win", () => {
   const b = makeBookProgram();
   assert.equal(P.workBlockTitle(b), "🧩 Trong công việc");
   assert.equal(P.startStepTitle(b), "Chuẩn bị workspace");
-  assert.equal(P.workBlockTitle(makeTopicProgram()), "🏋️ Luyện tập");
+  assert.equal(P.workBlockTitle(makeTopicProgram()), "Luyện tập");
   assert.equal(P.startStepTitle(p), "Khởi động lab");
   assert.equal(P.startStepTitle({ labels: { startStep: "  " } }), "Khởi động lab");
 });

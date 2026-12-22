@@ -12,6 +12,7 @@
 // (mở/đóng được), tiến độ lưu localStorage.
 
 import { h, pageHead, inlineMd, mdInto, toast, confirmDialog, stripMd } from "../lib/ui.js";
+import { icon } from "../lib/icons.js";
 import { store } from "../lib/store.js";
 import { recordActivity, pushRecent } from "../lib/activity.js";
 import { getTrack } from "../data/roadmap.js";
@@ -43,52 +44,31 @@ function renderChooser(root) {
   const checked = store.get("roadmap.checked", {});
 
   page.append(pageHead(
-    "🗺️ Lộ trình học",
-    list.length > 1
-      ? `${list.length} giáo trình tương tác của lĩnh vực ${field.label} — mỗi mục là một bài học, tick đến đâu lưu đến đó.`
-      : `Giáo trình tương tác của lĩnh vực ${field.label} — mỗi mục là một bài học, tick đến đâu lưu đến đó.`
+    "Lộ trình học",
+    `${field.label}: ${list.length > 1 ? `${list.length} giáo trình` : "một giáo trình"}. Mỗi mục là một bài học, tick tới đâu lưu tới đó.`
   ));
 
-  // Dải thứ tự khuyến nghị chỉ có nghĩa với 3 chứng chỉ Kubernetes.
-  if (fieldKey === "kubernetes") {
-    page.append(
-      h("div", { class: "path-flow", style: "margin-bottom:18px" },
-        h("span", { class: "path-node" }, "🎯 CKAD"),
-        h("span", { class: "path-arrow" }, "→"),
-        h("span", { class: "path-node" }, "🛠️ CKA"),
-        h("span", { class: "path-arrow" }, "→"),
-        h("span", { class: "path-node" }, "🔐 CKS"))
-    );
-  }
-
   page.append(
-    h("p", { class: "muted small", style: "margin:-8px 0 16px" },
-      "Chưa biết bắt đầu từ track nào? Xem ",
-      h("a", { href: "#/guide" }, "🧭 Hướng dẫn học"), " — lộ trình khuyến nghị theo thứ tự cho lĩnh vực này."));
+    h("p", { class: "muted" },
+      fieldKey === "kubernetes" ? "Thứ tự chứng chỉ: CKAD, rồi CKA, rồi CKS. " : null,
+      "Chưa biết bắt đầu từ đâu? Xem ", h("a", { href: "#/guide" }, "Hướng dẫn học"), "."));
 
   const startHere = firstTrackOf(fieldKey);
-  const grid = h("div", { class: "grid" });
+  const grid = h("ul", { class: "row-list" });
   for (const track of list) {
     const s = trackStats(track, checked);
     const started = s.done > 0;
-    grid.append(
-      h("a", { class: "card card-link", href: `#/roadmap/${track.id}` },
-        h("div", { class: "flex", style: "align-items:flex-start" },
-          h("span", { style: "font-size:30px" }, track.icon),
-          h("div", { class: "grow", style: "min-width:0" },
-            h("div", { class: "flex flex-wrap" },
-              h("strong", { style: "font-size:17px" }, track.label),
-              h("span", { class: "muted small" }, track.name),
-              track.id === startHere && !started ? h("span", { class: "badge badge-green" }, "Bắt đầu tại đây") : null),
-            h("p", { class: "muted small", style: "margin:6px 0" }, track.desc),
-            h("p", { class: "faint", style: "margin:0 0 8px" }, `ℹ️ ${track.prereq}`),
-            h("div", { class: "flex" },
-              h("div", { class: "progress green grow", style: "max-width:260px" },
-                h("span", { style: `width:${s.pct}%` })),
-              h("span", { class: "small", style: "font-weight:700" }, `${s.done}/${s.total} bài · ${s.pct}%`))),
-          h("span", { class: "btn btn-sm", style: "flex:none" },
-            started ? "Tiếp tục →" : "Bắt đầu →")))
-    );
+    grid.append(h("li", {},
+      h("a", { class: "row-link track-row", href: `#/roadmap/${track.id}` },
+        h("span", { class: "row-text" },
+          h("strong", {}, track.label, track.id === startHere && !started ? h("span", { class: "badge badge-green ml-2" }, "Bắt đầu tại đây") : null),
+          track.name !== track.label ? h("small", { class: "track-name" }, track.name) : null,
+          h("small", {}, track.desc),
+          h("small", { class: "faint" }, track.prereq)),
+        h("span", { class: "row-figure" },
+          h("strong", {}, `${s.pct}%`),
+          h("small", {}, `${s.done}/${s.total} bài`),
+          h("span", { class: `progress thin${s.pct >= 100 ? " green" : ""}` }, h("span", { style: `width:${s.pct}%` }))))));
   }
   page.append(grid);
   root.append(page);
@@ -120,15 +100,15 @@ function renderTrack(root, track, focusItemId) {
     h("div", { class: "breadcrumb" },
       h("a", { href: "#/roadmap" }, "Lộ trình học"), " / ", track.label),
     pageHead(
-      `${track.icon} Lộ trình ${track.label} (${track.durationWeeks} tuần)`,
+      `Lộ trình ${track.label} (${track.durationWeeks} tuần)`,
       `${track.desc} Bấm vào tiêu đề mỗi mục để mở bài học, tick ô vuông khi đã nắm vững. ${track.prereq}`
     )
   );
 
-  const continueBtn = h("button", { class: "btn btn-primary btn-sm" }, "▶ Tiếp tục học");
+  const continueBtn = h("button", { class: "btn btn-primary btn-sm" }, "Tiếp tục học");
   continueBtn.addEventListener("click", () => {
     const next = allItems.find((it) => !checked[it.id]);
-    if (!next) { toast(`Bạn đã hoàn thành toàn bộ lộ trình ${track.label}! 🎉`, "success"); return; }
+    if (!next) { toast(`Bạn đã hoàn thành toàn bộ lộ trình ${track.label}! `, "success"); return; }
     lessonOpeners.get(next.id)?.();
   });
 
@@ -158,10 +138,9 @@ function renderTrack(root, track, focusItemId) {
   if (tg) {
     const details = h("details", { class: "card track-guide" },
       h("summary", {},
-        h("span", {}, "📌"),
         h("span", { class: "grow" }, "Cách học track này"),
-        h("a", { class: "faint", href: "#/guide", onclick: (e) => e.stopPropagation() }, "Hướng dẫn học đầy đủ →"),
-        h("span", { class: "chev" }, "▸")),
+        h("a", { class: "faint", href: "#/guide", onclick: (e) => e.stopPropagation() }, "Hướng dẫn học đầy đủ"),
+        icon("chevron-right", "chev")),
       trackGuideBody(tg));
     if (doneCount() === 0) details.setAttribute("open", "");
     page.append(details);
@@ -217,13 +196,13 @@ function renderTrack(root, track, focusItemId) {
     if (week.practice) {
       body.append(
         h("div", { class: "explain-box", style: "margin-top:10px" },
-          h("span", { html: "🔨 <strong>Thực hành cuối tuần:</strong> " + inlineMd(week.practice) }))
+          h("span", { html: "<strong>Thực hành cuối tuần:</strong> " + inlineMd(week.practice) }))
       );
     }
     if (week.doneWhen) {
       body.append(
         h("div", { class: "explain-box", style: "margin-top:10px" },
-          h("span", { html: "✅ <strong>Hoàn thành khi:</strong> " + inlineMd(week.doneWhen) }))
+          h("span", { html: "<strong>Hoàn thành khi:</strong> " + inlineMd(week.doneWhen) }))
       );
     }
 
@@ -233,11 +212,11 @@ function renderTrack(root, track, focusItemId) {
   }
 
   function buildLessonItem(item, weekDetails, week) {
-    const cb = h("input", { type: "checkbox", title: "Đánh dấu đã nắm vững" });
+    const cb = h("input", { type: "checkbox", title: "Đánh dấu đã nắm vững", "aria-label": `Đã nắm vững: ${stripMd(item.text)}` });
     cb.checked = !!checked[item.id];
 
-    const chev = h("span", { class: "chev" }, "▸");
-    const titleBtn = h("button", { class: "lesson-toggle" },
+    const chev = icon("chevron-right", "chev");
+    const titleBtn = h("button", { class: "lesson-toggle", type: "button", "aria-expanded": "false" },
       h("span", { class: "check-text", html: inlineMd(item.text) }),
       chev);
 
@@ -274,10 +253,10 @@ function renderTrack(root, track, focusItemId) {
                 class: "btn btn-sm",
                 onclick: (e) => {
                   setChecked(true);
-                  e.target.textContent = "✓ Đã đánh dấu hoàn thành";
+                  e.target.textContent = "Đã đánh dấu hoàn thành";
                   e.target.disabled = true;
                 },
-              }, "✓ Đã học xong — đánh dấu hoàn thành"))
+              }, "Đánh dấu đã học xong"))
           );
         } else {
           lessonBody.append(h("p", { class: "muted small" }, "Chưa có nội dung bài học cho mục này."));
@@ -285,6 +264,7 @@ function renderTrack(root, track, focusItemId) {
       }
       lessonBody.hidden = !open;
       chev.classList.toggle("open", open);
+      titleBtn.setAttribute("aria-expanded", String(open));
     }
 
     cb.addEventListener("change", () => setChecked(cb.checked));

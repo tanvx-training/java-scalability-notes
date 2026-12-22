@@ -27,9 +27,9 @@ const LEVELS = [
 ];
 
 const GRADES = [
-  { v: 0, cls: "grade-again", label: "❌ Chưa đạt",     hint: "thiếu ý cốt lõi" },
-  { v: 1, cls: "grade-hard",  label: "🟡 Đạt một phần", hint: "đúng hướng, còn hổng" },
-  { v: 2, cls: "grade-good",  label: "✅ Đạt",          hint: "nói được trọn ý" },
+  { v: 0, cls: "grade-again", label: "Chưa đạt",     hint: "thiếu ý cốt lõi" },
+  { v: 1, cls: "grade-hard",  label: "Đạt một phần", hint: "đúng hướng, còn hổng" },
+  { v: 2, cls: "grade-good",  label: "Đạt",          hint: "nói được trọn ý" },
 ];
 
 const levelOf = (n) => LEVELS.find((l) => l.n === n) ?? LEVELS[0];
@@ -56,13 +56,13 @@ function renderSetup(root) {
 
   if (!bank.length) {
     page.append(
-      pageHead("🎤 Câu hỏi phỏng vấn", "Lĩnh vực này chưa có ngân hàng câu hỏi phỏng vấn."),
-      emptyState("🎤", "Chưa có câu hỏi", "Ngân hàng câu hỏi phỏng vấn cho lĩnh vực này chưa được viết."));
+      pageHead("Câu hỏi phỏng vấn", "Lĩnh vực này chưa có ngân hàng câu hỏi phỏng vấn."),
+      emptyState("Chưa có câu hỏi", "Ngân hàng câu hỏi phỏng vấn cho lĩnh vực này chưa được viết."));
     root.append(page);
     return;
   }
 
-  page.append(pageHead("🎤 Câu hỏi phỏng vấn",
+  page.append(pageHead("Câu hỏi phỏng vấn",
     `${bank.length} câu tự luận có đáp án mẫu và rubric, phân theo 4 cấp năng lực. ` +
     "Trả lời thành lời trước, rồi mới lật đáp án và tự chấm — đọc hiểu và nói ra được là hai việc khác nhau."));
 
@@ -106,7 +106,7 @@ function renderSetup(root) {
     h("option", { value: "all" }, "Toàn bộ"));
 
   let onlyWeak = false;
-  const weakChip = h("button", { class: "chip" }, "🎯 Ưu tiên câu chưa đạt / chưa gặp");
+  const weakChip = h("button", { class: "chip" }, "Ưu tiên câu chưa đạt / chưa gặp");
   weakChip.addEventListener("click", () => {
     onlyWeak = !onlyWeak;
     weakChip.classList.toggle("on", onlyWeak);
@@ -184,7 +184,7 @@ function renderSession(root, list) {
       h("div", { class: "flex flex-wrap", style: "margin-bottom:10px" },
         levelBadge(q.level),
         h("span", { class: "badge" }, topic ? topic.short : q.topic),
-        h("span", { class: "faint small" }, `⏱ ${q.minutes} phút`),
+        h("span", { class: "faint small" }, `${q.minutes} phút`),
         clockEl()),
       h("div", { style: "font-size:16px;font-weight:600", html: inlineMd(q.question) }));
 
@@ -208,7 +208,7 @@ function renderSession(root, list) {
     card.append(note);
 
     const revealBtn = h("button", { class: "btn btn-primary", style: "margin-top:12px" },
-      "Xem đáp án mẫu →");
+      "Xem đáp án mẫu");
     revealBtn.addEventListener("click", () => { saveNote(); reveal(); });
     card.append(revealBtn);
     body.append(card);
@@ -315,7 +315,7 @@ function renderSession(root, list) {
       h("div", { style: "margin-top:4px" },
         h("strong", {}, `${label}: `), h("span", { html: inlineMd(text) }));
     return h("div", { class: "explain-box bad", style: "margin-top:12px" },
-      h("div", { style: "font-weight:700" }, "🔥 Tình huống production"),
+      h("div", { style: "font-weight:700" }, "Tình huống production"),
       row("Triệu chứng", inc.symptom),
       row("Quy mô", inc.scale),
       row("Ràng buộc", inc.constraints));
@@ -345,7 +345,7 @@ function renderSession(root, list) {
         h("div", { class: "stat-label" }, `${passed}/${results.length} câu tự chấm Đạt`),
         h("div", { class: "flex", style: "justify-content:center;margin-top:14px" },
           h("button", { class: "btn btn-primary", onclick: () => { root.innerHTML = ""; renderSetup(root); } }, "Phiên mới"),
-          h("a", { class: "btn", href: "#/docs" }, "Về thư viện tài liệu →")))
+          h("a", { class: "btn", href: "#/docs" }, "Về thư viện tài liệu")))
     );
 
     // Bảng theo cấp — phần riêng của view này. Tỉ lệ đạt tổng che mất chuyện

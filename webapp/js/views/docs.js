@@ -6,13 +6,15 @@
 // app, mermaid (nạp lười từ CDN).
 
 import { h, pageHead, mdInto, toast, readingMinutes, inlineMd, emptyState } from "../lib/ui.js";
+import { icon } from "../lib/icons.js";
 import { docs } from "../data/docs-index.js";
+import { normalize } from "../lib/search.js";
 import { FIELDS } from "../data/fields.js";
 import { getDocs, fieldOfRecord } from "../data/index.js";
 import { docLabel, docBook, chapterLabel, relatedOf } from "../data/labels.js";
 import { currentField } from "../lib/field.js";
 import { renderMermaidBlocks } from "../lib/mermaid.js";
-import { docsRead, pushRecent } from "../lib/activity.js";
+import { docsRead, pushRecent, recentItems } from "../lib/activity.js";
 import { docGuide } from "../lib/guides.js";
 import { currentFontScale, setFontScale } from "./settings.js";
 
@@ -44,11 +46,7 @@ function renderIndex(root) {
   const readCount = list.filter((d) => readMap[d.id]).length;
 
   const page = h("div", { class: "page" });
-  page.append(pageHead(
-    `${field.icon} Thư viện tài liệu — ${field.label}`,
-    `${list.length} tài liệu · đã đọc ${readCount} — đọc trực tiếp với mục lục, hướng dẫn đọc, sơ đồ mermaid, ảnh minh họa và code có nút copy.`
-  ));
-  page.append(h("p", { class: "muted small", style: "margin:-8px 0 20px" }, field.desc));
+  page.append(pageHead("Tài liệu", `${field.label}: ${list.length} tài liệu, đã đọc ${readCount}.`));
 
   // Gom theo `group` (sách), giữ thứ tự xuất hiện đầu tiên trong mảng docs — thứ tự
   // mảng đang là thứ tự đọc có chủ ý, không được sắp xếp lại. Tài liệu không
@@ -60,47 +58,93 @@ function renderIndex(root) {
     groups.get(key).push(d);
   }
 
-  for (const [label, items] of groups) {
-    if (label) {
-      const done = items.filter((d) => readMap[d.id]).length;
-      page.append(h("h2", { class: "section-title" },
-        label,
-        h("span", { class: "count" }, `${items.length} tài liệu · đã đọc ${done}`)));
+  // Nhiều sách thì chỉ mở một cuốn: cuốn vừa đọc, không có thì cuốn đầu còn dở.
+  const lastHref = recentItems(fieldKey).find((r) => r.type === "doc")?.href;
+  const lastDoc = list.find((d) => `#/docs/${d.id}` === lastHref);
+  const startGroup = lastDoc ? (lastDoc.group ?? "")
+    : [...groups].find(([, items]) => items.some((d) => !readMap[d.id]))?.[0] ?? [...groups.keys()][0];
+
+  const books = [...groups].map(([label, items]) => bookBlock(label, items, readMap, groups.size === 1 || label === startGroup, groups.size === 1));
+
+  const input = h("input", { class: "input", type: "search", placeholder: "Lọc theo tên chương, chủ đề…", "aria-label": "Lọc tài liệu", autocomplete: "off" });
+  const unreadBtn = h("button", { class: "chip", type: "button", "aria-pressed": "false" }, "Chỉ chưa đọc");
+  const none = h("p", { class: "empty", hidden: true }, "Không có tài liệu nào khớp. Thử bớt từ khoá hoặc bỏ “Chỉ chưa đọc”.");
+  let onlyUnread = false;
+  let filtering = false;
+  const apply = () => {
+    const terms = normalize(input.value).trim().split(/\s+/).filter(Boolean);
+    const now = terms.length > 0 || onlyUnread;
+    let shown = 0;
+    for (const b of books) {
+      if (now && !filtering) b.wasOpen = b.el.open;
+      const n = b.filter(terms, onlyUnread);
+      shown += n;
+      b.el.hidden = n === 0;
+      if (now) b.el.open = true;
+      else if (filtering) b.el.open = b.wasOpen;
     }
-    // Trong một sách, gom tiếp theo Phần — giữ thứ tự xuất hiện. Sách không chia
-    // Phần (part null cho mọi tài liệu) giữ lưới phẳng như cũ.
-    const parts = new Map();
-    for (const d of items) {
-      const key = d.part ?? "";
-      if (!parts.has(key)) parts.set(key, []);
-      parts.get(key).push(d);
-    }
-    const hasParts = [...parts.keys()].some(Boolean);
-    for (const [part, docsInPart] of parts) {
-      if (hasParts && part) {
-        const done = docsInPart.filter((d) => readMap[d.id]).length;
-        page.append(h("h3", { class: "part-title" },
-          part, h("span", { class: "count" }, `${done}/${docsInPart.length} đã đọc`)));
-      }
-      const grid = h("div", { class: "grid mb-5" });
-      for (const d of docsInPart) grid.append(docCard(d, !!readMap[d.id]));
-      page.append(grid);
-    }
-  }
+    filtering = now;
+    none.hidden = shown > 0;
+  };
+  input.addEventListener("input", apply);
+  unreadBtn.addEventListener("click", () => {
+    onlyUnread = !onlyUnread;
+    unreadBtn.classList.toggle("on", onlyUnread);
+    unreadBtn.setAttribute("aria-pressed", String(onlyUnread));
+    apply();
+  });
+
+  page.append(h("div", { class: "filter-bar" }, input, unreadBtn), ...books.map((b) => b.el), none);
   root.append(page);
 }
 
-function docCard(d, read) {
+// Một cuốn sách: tiêu đề kèm tiến độ, bên trong là các Phần và dòng tài liệu.
+// Sách không chia Phần (part null cho mọi tài liệu) là một danh sách phẳng.
+function bookBlock(label, items, readMap, open, single) {
+  const done = items.filter((d) => readMap[d.id]).length;
+  const parts = new Map();
+  for (const d of items) {
+    const key = d.part ?? "";
+    if (!parts.has(key)) parts.set(key, []);
+    parts.get(key).push(d);
+  }
+  const rows = [];
+  const sections = [...parts].map(([part, docsInPart]) => {
+    const lis = docsInPart.map((d) => {
+      const li = docRow(d, !!readMap[d.id]);
+      rows.push({ li, read: !!readMap[d.id], hay: normalize([docLabel(d), d.desc, d.tags.join(" "), d.part ?? ""].join(" ")) });
+      return li;
+    });
+    return { lis, el: h("div", { class: "doc-part" }, part ? h("h3", {}, part) : null, h("ul", { class: "row-list" }, lis)) };
+  });
+  const el = h("details", { class: "book", open },
+    h("summary", {},
+      icon("chevron-right", "chev"),
+      h("h2", {}, label || (single ? "Tất cả chương" : "Khác")),
+      h("span", { class: "faint" }, `đã đọc ${done}/${items.length}`)),
+    sections.map((x) => x.el));
+  return {
+    el,
+    wasOpen: open,
+    filter(terms, onlyUnread) {
+      let n = 0;
+      for (const row of rows) {
+        const ok = (!onlyUnread || !row.read) && terms.every((t) => row.hay.includes(t));
+        row.li.hidden = !ok;
+        if (ok) n++;
+      }
+      for (const x of sections) x.el.hidden = x.lis.every((li) => li.hidden);
+      return n;
+    },
+  };
+}
+
+function docRow(d, read) {
   const chap = chapterLabel(d);
-  return h("a", { class: `card card-link doc-card${read ? " doc-card-read" : ""}`, href: `#/docs/${d.id}` },
-    h("div", { class: "flex flex-start" },
-      h("span", { style: "font-size:24px" }, d.icon),
-      h("div", { class: "grow" },
-        h("div", { class: "lab-title" }, chap ? [h("span", { class: "chap" }, chap), " ", d.title] : d.title),
-        h("div", { class: "muted small" }, d.desc)),
-      read ? h("span", { class: "read-mark nowrap" }, "✓ Đã đọc") : h("span", { class: "faint nowrap" }, "Đọc →")),
-    h("div", { class: "chip-row mt-3" },
-      d.tags.map((t) => h("span", { class: "badge badge-blue" }, t))));
+  return h("li", {}, h("a", { class: `row-link doc-row${read ? " is-read" : ""}`, href: `#/docs/${d.id}` },
+    chap ? h("span", { class: "row-lead" }, chap) : null,
+    h("span", { class: "row-text" }, h("strong", {}, d.title), h("small", {}, d.desc)),
+    read ? h("span", { class: "row-figure read-mark" }, icon("check"), "Đã đọc") : null));
 }
 
 // ---------------- Trang đọc tài liệu ----------------
@@ -116,7 +160,7 @@ async function renderDoc(root, doc) {
   const prose = h("article", { class: "prose" },
     h("div", { class: "skeleton", style: "width:60%;height:22px" }),
     h("div", { class: "skeleton" }), h("div", { class: "skeleton", style: "width:90%" }), h("div", { class: "skeleton", style: "width:75%" }));
-  const tocBox = h("nav", { class: "doc-toc" });
+  const tocBox = h("nav", { class: "doc-toc", "aria-label": "Mục lục" });
   const tocMobile = h("details", { class: "card doc-toc-mobile", hidden: true },
     h("summary", {}, "Mục lục"), h("div", { class: "doc-toc-list" }));
   const meta = h("div", { class: "doc-meta" });
@@ -127,14 +171,11 @@ async function renderDoc(root, doc) {
   // Trang đọc giữ bề rộng `page` chuẩn: cột prose đã bị chặn ở 76ch nên nới rộng
   // thêm chỉ tạo khoảng trống giữa bài đọc và mục lục.
   const page = h("div", { class: "page" },
-    h("div", { class: "breadcrumb" },
-      h("a", { href: "#/docs" }, "Tài liệu"), " / ",
-      field ? `${field.icon} ${field.label}` : "",
-      doc.group ? ` / ${doc.group}` : "",
-      doc.part ? ` / ${doc.part}` : "",
-      " / ", docLabel(doc)),
+    h("nav", { class: "breadcrumb", "aria-label": "Vị trí" },
+      h("a", { href: "#/docs" }, "Tài liệu"),
+      [field?.label, doc.group].filter(Boolean).map((x) => [" / ", h("span", {}, x)])),
     h("div", { class: "doc-layout" },
-      h("div", {}, meta, actions, guideBox, tocMobile, prose, bottom, relatedBlock(doc), navRow(doc, sameBook)),
+      h("div", {}, h("div", { class: "doc-bar" }, meta, actions), guideBox, tocMobile, prose, bottom, relatedBlock(doc), navRow(doc, sameBook)),
       tocBox)
   );
   root.append(page);
@@ -143,22 +184,20 @@ async function renderDoc(root, doc) {
 
   // ---- Nút đánh dấu đã đọc (xuất hiện hai lần: đầu và cuối bài) ----
   const readBtns = [];
-  const statusEl = h("span", {});
   function syncRead() {
     const on = docsRead.is(doc.id);
     for (const b of readBtns) {
       b.classList.toggle("on", on);
-      b.textContent = on ? "✓ Đã đọc" : "Đánh dấu đã đọc";
+      b.replaceChildren(...(on ? [icon("check"), "Đã đọc"] : ["Đánh dấu đã đọc"]));
+      b.setAttribute("aria-pressed", String(on));
       b.title = on ? "Bấm để bỏ đánh dấu" : "Đánh dấu tài liệu này là đã đọc xong";
     }
-    statusEl.textContent = on ? "✓ đã đọc" : "chưa đọc";
-    statusEl.className = on ? "text-green bold" : "";
   }
   function makeReadBtn() {
     const b = h("button", { class: "btn btn-sm btn-success", type: "button" });
     b.addEventListener("click", () => {
       const on = docsRead.toggle(doc.id);
-      toast(on ? "Đã đánh dấu đọc xong 🎉" : "Đã bỏ đánh dấu", on ? "success" : "info");
+      toast(on ? "Đã đánh dấu đọc xong " : "Đã bỏ đánh dấu", on ? "success" : "info");
       syncRead();
     });
     readBtns.push(b);
@@ -173,21 +212,19 @@ async function renderDoc(root, doc) {
   const timeEl = h("span", {}, "…");
   // DOM append() không làm phẳng mảng như h() — gom rồi spread.
   meta.append(...[
-    h("span", {}, book.label),
-    doc.part ? [h("span", { class: "dot" }, "·"), h("span", {}, doc.part)] : null,
-    chapPos ? [h("span", { class: "dot" }, "·"), h("span", { class: "bold" }, chapPos)] : null,
-    h("span", { class: "dot" }, "·"), h("span", {}, "⏱️ ", timeEl),
-    h("span", { class: "dot" }, "·"), statusEl,
+    doc.part ? h("span", {}, doc.part) : null,
+    chapPos ? h("span", { class: "bold" }, chapPos) : null,
+    timeEl,
   ].flat(Infinity).filter(Boolean));
   actions.append(makeReadBtn(), fontCtl);
   bottom.append(
-    h("span", { class: "muted small grow" }, "Đọc xong? Đánh dấu để bảng điều khiển và hướng dẫn học ghi nhận."),
+    h("span", { class: "muted small grow" }, "Đọc xong thì đánh dấu để tiến độ và hướng dẫn học ghi nhận."),
     makeReadBtn());
   syncRead();
 
   // ---- Khối hướng dẫn đọc (suy từ lộ trình) ----
   const g = docGuide(doc.id);
-  if (g.hasAny || g.group) guideBox.append(readingGuide(g, docsRead.is(doc.id)));
+  if (g.hasAny || g.group) guideBox.append(readingGuide(g));
 
   // ---- Tải markdown ----
   let text;
@@ -197,7 +234,7 @@ async function renderDoc(root, doc) {
     text = await res.text();
   } catch {
     prose.innerHTML = "";
-    prose.append(emptyState("📄", "Chưa tải được nội dung tài liệu.",
+    prose.append(emptyState("Chưa tải được nội dung tài liệu.",
       null,
       h("p", { class: "small" },
         "Khi chạy local, hãy khởi động bằng script ",
@@ -208,7 +245,7 @@ async function renderDoc(root, doc) {
   }
   if (!prose.isConnected) return; // đã điều hướng đi
 
-  timeEl.textContent = `≈ ${readingMinutes(text)} phút đọc`;
+  timeEl.textContent = `khoảng ${readingMinutes(text)} phút đọc`;
   const headings = mdInto(prose, text);
   fixRelativePaths(prose, doc.file);
   rewriteMarkdownLinks(prose, doc.file);
@@ -247,7 +284,12 @@ async function renderDoc(root, doc) {
       for (const en of entries) {
         if (en.isIntersecting) {
           links.forEach((a) => a.classList.remove("active"));
-          links.get(en.target.id)?.classList.add("active");
+          const a = links.get(en.target.id);
+          a?.classList.add("active");
+          // Mục lục dài hơn màn hình: kéo mục đang đọc vào tầm nhìn (chỉ cuộn chính mục lục).
+          if (a && (a.offsetTop < tocBox.scrollTop || a.offsetTop + a.offsetHeight > tocBox.scrollTop + tocBox.clientHeight)) {
+            tocBox.scrollTop = a.offsetTop - tocBox.clientHeight / 3;
+          }
         }
       }
     }, { rootMargin: "0px 0px -75% 0px" });
@@ -274,8 +316,8 @@ async function renderDoc(root, doc) {
 }
 
 // Khối "📖 Hướng dẫn đọc": cách đọc nhóm sách, mục tiêu, bài học liên quan, bẫy,
-// câu tự kiểm tra — tất cả suy từ các mục lộ trình trỏ tới tài liệu này.
-function readingGuide(g, alreadyRead) {
+// câu tự kiểm tra. Mặc định đóng để bài đọc bắt đầu ngay màn hình đầu — tất cả suy từ các mục lộ trình trỏ tới tài liệu này.
+function readingGuide(g) {
   const body = h("div", { class: "rg-body" });
   if (g.group) {
     body.append(h("div", {},
@@ -293,33 +335,31 @@ function readingGuide(g, alreadyRead) {
     body.append(h("div", { class: "rg-lessons" },
       h("h4", {}, `Bài học trỏ tới tài liệu này (${g.lessons.length})`),
       shown.map((l) => h("a", { href: l.href, class: l.checked ? "done" : "" },
-        h("span", {}, l.checked ? "✓" : l.trackIcon),
+        l.checked ? icon("check") : null,
         h("span", { class: "grow", html: inlineMd(l.text) }),
         h("span", { class: "faint" }, `${l.trackLabel} · ${l.weekLabel}`))),
       g.lessons.length > shown.length ? h("p", { class: "faint mb0" }, `… và ${g.lessons.length - shown.length} bài khác`) : null));
   } else if (g.weeks.length) {
     body.append(h("div", {},
       h("h4", {}, "Tài nguyên của tuần"),
-      h("ul", {}, g.weeks.slice(0, 6).map((w) => h("li", {}, h("a", { href: `#/roadmap/${w.trackId}` }, `${w.trackIcon} ${w.trackLabel} · ${w.weekLabel} — ${w.weekTitle}`))))));
+      h("ul", {}, g.weeks.slice(0, 6).map((w) => h("li", {}, h("a", { href: `#/roadmap/${w.trackId}` }, `${w.trackLabel} · ${w.weekLabel} — ${w.weekTitle}`))))));
   }
   if (g.pitfalls.length) {
     body.append(h("details", {},
-      h("summary", { class: "small bold", style: "cursor:pointer" }, `⚠️ Bẫy thường gặp (${g.pitfalls.length})`),
+      h("summary", { class: "small bold", style: "cursor:pointer" }, `Bẫy thường gặp (${g.pitfalls.length})`),
       h("ul", { class: "mt-2" }, g.pitfalls.slice(0, 5).map((x) => h("li", { html: inlineMd(x) })))));
   }
   if (g.selfChecks.length) {
     body.append(h("details", {},
-      h("summary", { class: "small bold", style: "cursor:pointer" }, `❓ Câu tự kiểm tra sau khi đọc (${g.selfChecks.length})`),
+      h("summary", { class: "small bold", style: "cursor:pointer" }, `Câu tự kiểm tra sau khi đọc (${g.selfChecks.length})`),
       h("ol", { class: "mt-2" }, g.selfChecks.map((x) => h("li", { html: inlineMd(x) })))));
   }
   const details = h("details", { class: "card reading-guide" },
     h("summary", {},
-      h("span", {}, "📖"),
       h("span", { class: "grow" }, "Hướng dẫn đọc"),
       h("span", { class: "faint" }, g.lessons.length ? `${g.lessons.length} bài học liên quan` : "theo lộ trình"),
-      h("span", { class: "chev" }, "▸")),
+      icon("chevron-right", "chev")),
     body);
-  if (!alreadyRead) details.setAttribute("open", "");
   return details;
 }
 
@@ -331,17 +371,16 @@ function relatedBlock(doc) {
   const list = ids.map((id) => docs.find((d) => d.id === id)).filter(Boolean);
   return h("div", { class: "card card-soft mt-5 related-block" },
     h("div", { class: "card-head" },
-      h("strong", {}, "🔗 Đọc liền mạch trên con đường"),
+      h("strong", {}, "Đọc liền mạch trên con đường"),
       h("span", { class: "faint" }, "cùng cơ chế, nhìn từ lĩnh vực khác")),
     h("div", { class: "stack gap-1" },
       list.map((d) => {
         const f = FIELDS[d.field];
         return h("a", { class: "related-item", href: `#/docs/${d.id}` },
-          h("span", { class: "ico" }, d.icon),
           h("span", { class: "txt" },
             h("strong", {}, docLabel(d)),
-            h("small", {}, `${f?.icon ?? ""} ${docBook(d).label}`)),
-          h("span", { class: "faint" }, "→"));
+            h("small", {}, `${docBook(d).label}`)),
+          icon("chevron-right", "chev"));
       })));
 }
 
@@ -383,12 +422,12 @@ function navRow(doc, sameBook) {
   const prev = sameBook[idx - 1];
   const next = sameBook[idx + 1];
   const short = (t) => (t.length > 34 ? t.slice(0, 32) + "…" : t);
-  return h("div", { class: "flex spread mt-4", style: "gap:10px" },
+  return h("div", { class: "flex spread flex-wrap mt-4" },
     prev
       ? h("a", { class: "btn", href: `#/docs/${prev.id}`, title: docLabel(prev) }, `← ${short(docLabel(prev))}`)
       : h("span", {}),
     next
       ? h("a", { class: "btn", href: `#/docs/${next.id}`, title: docLabel(next) }, `${short(docLabel(next))} →`)
-      : h("a", { class: "btn", href: "#/docs" }, "Về thư viện →")
+      : h("a", { class: "btn", href: "#/docs" }, "Về thư viện")
   );
 }

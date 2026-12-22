@@ -6,6 +6,7 @@
 // và hiện câu hỏi kèm đáp án trong kết quả là lộ đề.
 
 import { h, openOverlay, stripMd } from "./ui.js";
+import { icon } from "./icons.js";
 import { setCurrentField } from "./field.js";
 import { FIELDS } from "../data/fields.js";
 import { docs } from "../data/docs-index.js";
@@ -48,7 +49,7 @@ function buildIndex() {
 
   for (const d of docs) {
     const book = docBook(d);
-    add({ type: "doc", icon: d.icon, title: docLabel(d),
+    add({ type: "doc", title: docLabel(d),
       sub: `${book.label}${d.part ? " · " + d.part : ""} · ${d.desc}`,
       field: fieldOfRecord(d), href: `#/docs/${d.id}`,
       text: [docLabelWithBook(d), d.desc, d.tags.join(" "), book.label, d.part ?? ""].join(" ") });
@@ -57,30 +58,30 @@ function buildIndex() {
     const field = fieldOfRecord(t);
     for (const w of t.weeks) {
       for (const it of w.items) {
-        add({ type: "lesson", icon: t.icon, title: stripMd(it.text), sub: `${t.label} · ${w.week} — ${w.title}`,
+        add({ type: "lesson", title: stripMd(it.text), sub: `${t.label} · ${w.week} — ${w.title}`,
           field, href: `#/roadmap/${t.id}/${it.id}`, text: `${it.text} ${t.label} ${t.name} ${w.title}` });
       }
     }
   }
   for (const l of labs) {
-    add({ type: "lab", icon: "🧪", title: l.title, sub: stripMd(l.scenario).slice(0, 120),
+    add({ type: "lab", title: l.title, sub: stripMd(l.scenario).slice(0, 120),
       field: "kubernetes", href: `#/labs/${l.id}`, text: `${l.title} ${l.scenario} ${(l.tasks ?? []).join(" ")}` });
   }
   for (const p of playbooks) {
-    add({ type: "playbook", icon: p.icon ?? "📋", title: p.title, sub: `${p.cert} · ${p.timeTargetMin} phút`,
+    add({ type: "playbook", title: p.title, sub: `${p.cert} · ${p.timeTargetMin} phút`,
       field: "kubernetes", href: "#/commands/playbooks", anchor: p.id, text: `${p.title} ${p.intro ?? ""} ${p.cert}` });
   }
   for (const c of [...commands, ...adminCommands]) {
-    add({ type: "cmd", icon: "⌨️", title: stripMd(c.desc), sub: c.cmd,
+    add({ type: "cmd", title: stripMd(c.desc), sub: c.cmd,
       field: "kubernetes", href: "#/commands", anchor: c.id, text: `${c.desc} ${c.cmd} ${(c.tags ?? []).join(" ")}` });
   }
   for (const s of snippets) {
-    add({ type: "yaml", icon: "📄", title: s.title, sub: `${s.kind} · ${(s.certs ?? []).join(", ")}`,
+    add({ type: "yaml", title: s.title, sub: `${s.kind} · ${(s.certs ?? []).join(", ")}`,
       field: "kubernetes", href: "#/commands/yaml", anchor: s.id, text: `${s.title} ${s.kind} ${(s.certs ?? []).join(" ")}` });
   }
   for (const c of allFlashcards) {
     const topic = TOPICS[c.topic]?.label ?? c.topic;
-    add({ type: "card", icon: "🃏", title: stripMd(c.front), sub: topic,
+    add({ type: "card", title: stripMd(c.front), sub: topic,
       field: fieldOfRecord(c), href: "#/flashcards", text: `${c.front} ${topic}` });
   }
   const KIND = { command: "Lệnh", yaml: "YAML", procedure: "Quy trình", concept: "Khái niệm", docs: "Trang docs", path: "File và đường dẫn" };
@@ -92,13 +93,13 @@ function buildIndex() {
         if (!s) continue;
         n++;
         if (s.kind === "borrow") continue;
-        add({ type: "practice", icon: p.icon, title: s.title, sub: `${p.label} · Buổi ${n} · ${st.title}`,
+        add({ type: "practice", title: s.title, sub: `${p.label} · Buổi ${n} · ${st.title}`,
           field: p.field, href: `#/practice/${p.id}/${s.id}`,
           text: `${s.title} ${(s.goals ?? []).join(" ")} ${st.title} ${p.label}` });
       }
     }
     for (const k of p.skills ?? []) {
-      add({ type: "skill", icon: "🧩", title: stripMd(k.label), sub: `${p.label} · ${KIND[k.kind] ?? k.kind}`,
+      add({ type: "skill", title: stripMd(k.label), sub: `${p.label} · ${KIND[k.kind] ?? k.kind}`,
         field: p.field, href: `#/practice/${p.id}/skills`, text: `${k.label} ${k.kind} ${k.area}` });
     }
   }
@@ -194,11 +195,10 @@ export function openSearch(initial = "") {
       }
       const f = FIELDS[it.field];
       const row = h("a", { class: `cmdk-item${i === active ? " active" : ""}`, href: it.href },
-        h("span", { class: "c-ico" }, it.icon),
         h("span", { class: "c-txt" },
           h("strong", { html: highlight(it.title, tokensRaw) }),
           h("small", { html: highlight(it.sub ?? "", tokensRaw) })),
-        f ? h("span", { class: "badge" }, `${f.icon} ${f.label}`) : null);
+        f ? h("span", { class: "badge" }, f.label) : null);
       row.addEventListener("click", (e) => { e.preventDefault(); pick(i); });
       row.addEventListener("mousemove", () => setActive(i));
       rows.push(row);
@@ -231,7 +231,7 @@ export function openSearch(initial = "") {
   });
 
   const ov = openOverlay({
-    head: h("span", { class: "grow flex" }, h("span", {}, "🔍"), input),
+    head: h("span", { class: "grow flex" }, icon("search"), input),
     body: list,
     foot,
     onClose: () => { current = null; },

@@ -44,7 +44,7 @@ export const practiceData = (session) => (session && (session.exam ?? session.wo
 
 const textOr = (v, fallback) => (typeof v === "string" && v.trim() ? v : fallback);
 // Tiêu đề khối luyện tập khi chương trình không có đề thi; mặc định là chữ cũ.
-export const workBlockTitle = (program) => textOr(program && program.labels && program.labels.workBlock, "🏋️ Luyện tập");
+export const workBlockTitle = (program) => textOr(program && program.labels && program.labels.workBlock, "Luyện tập");
 // Tiêu đề bước 1 trên trang chủ chương trình.
 export const startStepTitle = (program) => textOr(program && program.labels && program.labels.startStep, "Khởi động lab");
 

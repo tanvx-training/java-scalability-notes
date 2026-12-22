@@ -7,6 +7,7 @@
 //        #/planner/<n>        → xem tuần n (1..104)
 
 import { h, pageHead, sectionTitle, inlineMd, stripMd, toast, confirmDialog } from "../lib/ui.js";
+import { icon } from "../lib/icons.js";
 import { store } from "../lib/store.js";
 import { dayKey, docsRead } from "../lib/activity.js";
 import { docLabelWithBook } from "../data/labels.js";
@@ -19,7 +20,6 @@ import {
   WEEKLY_RITUALS, QUARTERLY_RITUALS, isQuarterEnd, ritualState, setRitual, milestones,
 } from "../lib/plan.js";
 
-const MS_ICON = { start: "🚀", tag: "🏷️", gate: "🚪", review: "🔁", exam: "🎓", rest: "🌴" };
 const PHASE_CLS = { gd1: "p1", gd2: "p2", gd3: "p3", gd4: "p4" };
 const PLAN_DOCS = ["sj-06", "sj-07", "sj-08", "sj-09", "sj-10", "sj-11", "sj-12"];
 
@@ -32,11 +32,12 @@ export function render(root, params) {
   const page = h("div", { class: "page" });
   const rerender = () => { root.innerHTML = ""; render(root, [String(n)]); };
 
-  page.append(pageHead("🗓️ Kế hoạch tuần",
-    "Một dự án, mọi cuốn sách: mỗi tuần một lát trục Senior, một lát FlashSale (năm 2: CKAD/CKA) và vài chương đọc. Tick ở đây là tick vào lộ trình; ghi giờ sau mỗi buổi.",
-    "Kế hoạch 104 tuần · 05/10/2026 → 01/10/2028"));
+  page.append(pageHead("Kế hoạch tuần",
+    "Một dự án, mọi cuốn sách: mỗi tuần một lát trục Senior, một lát FlashSale (năm 2: CKAD/CKA) và vài chương đọc. Tick ở đây là tick vào lộ trình; ghi giờ sau mỗi buổi."));
 
-  page.append(statusLine(now, cfg));
+  // append() gốc in chữ "null" cho null: chỉ nối khối có thật.
+  const status = statusLine(now, cfg);
+  if (status) page.append(status);
   page.append(headerCard(entry, now, cfg));
 
   const top = h("div", { class: "grid grid-2 mb-4" }, weekCard(entry, rerender), hoursCard(n, cfg, rerender));
@@ -45,7 +46,8 @@ export function render(root, params) {
   const mid = h("div", { class: "grid grid-2 mb-4" }, debtCard(n), ritualCard(n, rerender));
   page.append(mid);
 
-  page.append(milestoneCard(n));
+  const ms = milestoneCard(n);
+  if (ms) page.append(ms);
   page.append(fullSchedule(n, now));
   page.append(settingsCard(cfg, rerender));
   root.append(page);
@@ -62,7 +64,7 @@ function statusLine(now, cfg) {
       `Lịch bắt đầu thứ Hai ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y} — còn ${days} ngày. Đang xem trước tuần 1. Tuần 0 (đo điểm xuất phát) đã gộp vào tuần 1.`);
   }
   if (now > PLAN.weeks) {
-    return h("p", { class: "muted small", style: "margin:-8px 0 16px" }, "🎉 Đã qua tuần 104. Lịch kết thúc — xem review quý 8 và quyết định 24 tháng tiếp theo (sj-11 §8).");
+    return h("p", { class: "muted small", style: "margin:-8px 0 16px" }, "Đã qua tuần 104. Lịch kết thúc — xem review quý 8 và quyết định 24 tháng tiếp theo (sj-11 §8).");
   }
   return null;
 }
@@ -88,9 +90,8 @@ function headerCard(entry, now, cfg) {
     now >= 1 && now <= PLAN.weeks && entry.n !== now ? h("a", { class: "btn btn-sm", href: "#/planner" }, "Về tuần hiện tại") : null,
     entry.n < PLAN.weeks ? h("a", { class: "btn btn-ghost btn-sm", href: `#/planner/${entry.n + 1}` }, "Tuần sau →") : null);
   const legend = h("div", { class: "plan-legend faint" },
-    h("span", { class: "plan-tl p1" }), " GĐ1 · ", h("span", { class: "plan-tl p2" }), " GĐ2 · ",
-    h("span", { class: "plan-tl p3" }), " GĐ3 · ", h("span", { class: "plan-tl p4" }), " GĐ4 · ",
-    h("span", { class: "plan-tl rest" }), " nghỉ · ", h("span", { class: "plan-tl debt" }), " còn nợ · ", h("span", { class: "plan-tl ms" }), " mốc");
+    [["p1", "GĐ1"], ["p2", "GĐ2"], ["p3", "GĐ3"], ["p4", "GĐ4"], ["rest", "nghỉ"], ["debt", "còn nợ"], ["ms", "mốc"]].map(([cls, label]) =>
+      h("span", { class: "plan-key" }, h("i", { class: `plan-tl ${cls}` }), label)));
   return h("div", { class: "card plan-head mb-4" },
     h("div", { class: "flex spread flex-wrap" },
       h("div", {},
@@ -108,7 +109,7 @@ function weekCard(entry, rerender) {
   const checked = store.get("roadmap.checked", {});
   const card = h("div", { class: "card plan-week" },
     h("div", { class: "card-head" },
-      h("strong", {}, entry.rest ? "🌴 Tuần nghỉ" : "📌 Việc tuần này"),
+      h("strong", {}, entry.rest ? "Tuần nghỉ" : "Việc tuần này"),
       h("span", { class: "faint" }, entry.rest ? "không lab, không dự án" : `${p.done}/${p.total} mục · ${p.readsDone}/${p.readsTotal} chương · ${p.pct}%`)),
     h("div", { class: `progress thin${p.complete ? " green" : ""} mb-3` }, h("span", { style: `width:${p.pct}%` })));
 
@@ -120,18 +121,18 @@ function weekCard(entry, rerender) {
       const t = info?.track;
       const wk = info?.week;
       rows.push(h("div", { class: "plan-group-head faint" },
-        t ? h("a", { href: `#/roadmap/${t.id}` }, `${t.icon} ${t.label} · ${wk.week}: ${wk.title}`) : `${r.trackId}/${r.weekId}`));
+        t ? h("a", { href: `#/roadmap/${t.id}` }, `${t.label} · ${wk.week}: ${wk.title}`) : `${r.trackId}/${r.weekId}`));
       for (const id of r.items) rows.push(itemRow(id, checked, rerender));
     }
     return h("div", { class: "plan-group" }, h("h4", {}, title), rows);
   };
-  card.append(
-    group("🧭 Trục Senior Java", entry.spine),
-    group(entry.n <= 53 ? "🛒 FlashSale" : "☸️ Giáo trình chứng chỉ", [...entry.project, ...entry.extra]),
-    readsGroup(entry, rerender));
+  card.append(...[
+    group("Trục Senior Java", entry.spine),
+    group(entry.n <= 53 ? "FlashSale" : "Giáo trình chứng chỉ", [...entry.project, ...entry.extra]),
+    readsGroup(entry, rerender)].filter(Boolean));
 
-  if (entry.practice) card.append(h("div", { class: "explain-box mt-3" }, h("span", { html: "🔨 <strong>Thực hành.</strong> " + inlineMd(entry.practice) })));
-  if (entry.write) card.append(h("div", { class: "explain-box mt-2" }, h("span", { html: "✍️ <strong>Viết.</strong> " + inlineMd(entry.write) })));
+  if (entry.practice) card.append(h("div", { class: "explain-box mt-3" }, h("span", { html: "<strong>Thực hành.</strong> " + inlineMd(entry.practice) })));
+  if (entry.write) card.append(h("div", { class: "explain-box mt-2" }, h("span", { html: "<strong>Viết.</strong> " + inlineMd(entry.write) })));
   const hrs = Object.entries(entry.hours).filter(([, v]) => v > 0).map(([k, v]) => `${SESSION_KINDS[k]?.label ?? k} ${v}h`).join(" · ");
   card.append(h("p", { class: "faint small mt-2 mb0" }, `Ngân sách gợi ý: ${hrs} = ${entry.hoursTotal}h.`));
   return card;
@@ -163,9 +164,9 @@ function readsGroup(entry, rerender) {
     return h("label", { class: `plan-item${cb.checked ? " done" : ""}` },
       cb,
       h("a", { href: `#/docs/${id}`, class: "grow", onclick: (e) => e.stopPropagation() },
-        f ? h("span", { class: "faint" }, `${f.icon} `) : null, d ? docLabelWithBook(d) : id));
+        f ? h("span", { class: "faint" }, ``) : null, d ? docLabelWithBook(d) : id));
   });
-  return h("div", { class: "plan-group" }, h("h4", {}, "📚 Đọc"), rows);
+  return h("div", { class: "plan-group" }, h("h4", {}, "Đọc"), rows);
 }
 
 // ---------- Giờ học ----------
@@ -177,7 +178,7 @@ function hoursCard(n, cfg, rerender) {
   const tone = pct >= 80 ? " green" : pct >= 60 ? " amber" : hw.total ? " red" : "";
   const card = h("div", { class: "card plan-hours" },
     h("div", { class: "card-head" },
-      h("strong", {}, "⏱️ Giờ học"),
+      h("strong", {}, "Giờ học"),
       h("span", { class: "faint" }, `${hw.total}h / ${target}h · ${hw.count} buổi`)),
     h("div", { class: `progress thin${tone} mb-3` }, h("span", { style: `width:${pct}%` })));
 
@@ -193,7 +194,7 @@ function hoursCard(n, cfg, rerender) {
     const b = h("button", { type: "button", class: k === kind ? "on" : "", title: v.label, onclick: () => {
       kind = k;
       kindSeg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-    } }, `${v.icon} ${v.label}`);
+    } }, `${v.label}`);
     kindSeg.append(b);
   }
   const note = h("input", { class: "input", type: "text", placeholder: "Ghi chú một dòng (JCiP ch.3, lab visibility…)", maxlength: "140" });
@@ -202,10 +203,10 @@ function hoursCard(n, cfg, rerender) {
     if (!s) { toast("Số giờ không hợp lệ", "error"); return; }
     toast(`Đã ghi ${s.h}h ${SESSION_KINDS[s.kind].label}`, "success");
     rerender();
-  } }, "+ Ghi buổi học");
+  } }, "Ghi buổi học");
   card.append(h("div", { class: "plan-log-form" },
-    h("div", { class: "flex flex-wrap" }, date, hours, add),
-    kindSeg, note));
+    h("div", { class: "plan-log-when" }, date, hours),
+    kindSeg, note, add));
 
   // Danh sách buổi tuần này
   const list = sessionsOfWeek(n);
@@ -213,12 +214,12 @@ function hoursCard(n, cfg, rerender) {
     card.append(h("div", { class: "plan-sessions mt-3" }, list.map((s) =>
       h("div", { class: "plan-session" },
         h("span", { class: "faint nowrap" }, s.date.slice(5).replace("-", "/")),
-        h("span", { class: "badge" }, `${SESSION_KINDS[s.kind]?.icon ?? ""} ${s.h}h`),
+        h("span", { class: "badge" }, `${s.h}h`),
         h("span", { class: "grow truncate", title: s.note }, s.note || SESSION_KINDS[s.kind]?.label || ""),
-        h("button", { class: "icon-btn plan-del", type: "button", title: "Xoá", onclick: async () => {
+        h("button", { class: "icon-btn plan-del", type: "button", title: "Xoá", "aria-label": "Xoá buổi học", onclick: async () => {
           if (!await confirmDialog("Xoá buổi học này?", { okLabel: "Xoá", danger: true })) return;
           removeSession(s.id); rerender();
-        } }, "✕")))));
+        } }, icon("x"))))));
   } else {
     card.append(h("p", { class: "faint small mt-2 mb0" }, "Chưa ghi buổi nào trong tuần này. Sau mỗi buổi ghi một dòng — 15 giây."));
   }
@@ -242,7 +243,7 @@ function hoursCard(n, cfg, rerender) {
 function debtCard(n) {
   const d = debtBefore(n);
   const card = h("div", { class: "card" },
-    h("div", { class: "card-head" }, h("strong", {}, "⏳ Nợ tuần trước"), h("span", { class: `faint${d.count ? " text-amber" : ""}` }, d.count ? `${d.count} mục chưa xong` : "sạch nợ")));
+    h("div", { class: "card-head" }, h("strong", {}, "Nợ tuần trước"), h("span", { class: `faint${d.count ? " text-amber" : ""}` }, d.count ? `${d.count} mục chưa xong` : "sạch nợ")));
   if (!d.count) {
     card.append(h("p", { class: "muted small mt0 mb0" }, n <= 1 ? "Tuần đầu — chưa có gì để nợ." : "Mọi mục của các tuần trước đã tick. Giữ nhịp."));
     return card;
@@ -251,11 +252,11 @@ function debtCard(n) {
   card.append(h("div", { class: "plan-debt" }, d.items.map((x) => {
     if (x.doc) {
       const doc = docInfo(x.id);
-      return h("a", { class: "plan-debt-row", href: `#/docs/${x.id}` }, h("span", { class: "badge" }, `t${x.week}`), h("span", { class: "grow truncate" }, `📚 ${doc ? docLabelWithBook(doc) : x.id}`));
+      return h("a", { class: "plan-debt-row", href: `#/docs/${x.id}` }, h("span", { class: "badge" }, `t${x.week}`), h("span", { class: "grow truncate" }, `${doc ? docLabelWithBook(doc) : x.id}`));
     }
     const info = itemInfo(x.id);
     return h("a", { class: "plan-debt-row", href: info ? `#/roadmap/${info.track.id}/${x.id}` : "#/roadmap" },
-      h("span", { class: "badge" }, `t${x.week}`), h("span", { class: "grow truncate" }, `${info?.track.icon ?? ""} ${info ? stripMd(info.item.text) : x.id}`));
+      h("span", { class: "badge" }, `t${x.week}`), h("span", { class: "grow truncate" }, `${info ? stripMd(info.item.text) : x.id}`));
   })));
   if (d.count > d.items.length) card.append(h("p", { class: "faint small mt-2 mb0" }, `… và ${d.count - d.items.length} mục cũ hơn. Mở các tuần trước trên thanh 104 tuần.`));
   return card;
@@ -270,7 +271,7 @@ function ritualCard(n, rerender) {
   const done = list.filter((r) => st[r.id]).length;
   const card = h("div", { class: "card" },
     h("div", { class: "card-head" },
-      h("strong", {}, quarter ? `🔁 Review quý ${n / PLAN.quarterWeeks} (2 giờ)` : "✅ Review tuần (15 phút, Chủ nhật)"),
+      h("strong", {}, quarter ? `Review quý ${n / PLAN.quarterWeeks} (2 giờ)` : "Review tuần (15 phút, Chủ nhật)"),
       h("span", { class: "faint" }, `${done}/${list.length}`)),
     h("div", { class: "list-check plan-rituals" }, list.map((r) => {
       const cb = h("input", { type: "checkbox" });
@@ -288,10 +289,10 @@ function milestoneCard(n) {
   const ms = milestones(n, 6);
   if (!ms.length) return null;
   return h("div", { class: "card mb-4" },
-    h("div", { class: "card-head" }, h("strong", {}, "🚩 Mốc sắp tới")),
+    h("div", { class: "card-head" }, h("strong", {}, "Mốc sắp tới")),
     h("div", { class: "chip-row" }, ms.map((m) =>
       h("a", { class: `chip${m.n === n ? " on" : ""}`, href: `#/planner/${m.n}`, title: fmtRange(m.dates) },
-        `${MS_ICON[m.kind] ?? "•"} t${m.n} · ${m.label}`))));
+        `t${m.n} · ${m.label}`))));
 }
 
 // ---------- Toàn bộ lịch ----------
@@ -299,7 +300,7 @@ function milestoneCard(n) {
 function fullSchedule(n, now) {
   const list = schedule();
   const wrap = h("div", { class: "mb-4" });
-  wrap.append(sectionTitle("Toàn bộ lịch", `${PLAN.weeks} tuần`, h("a", { class: "faint", href: "#/docs/sj-06" }, "Bản đầy đủ có lý do: sj-06 →")));
+  wrap.append(sectionTitle("Toàn bộ lịch", `${PLAN.weeks} tuần`, h("a", { class: "faint", href: "#/docs/sj-06" }, "Bản đầy đủ có lý do: sj-06")));
   const quarters = Math.ceil(PLAN.weeks / PLAN.quarterWeeks);
   const qNames = ["Nền và luồng đúng", "Chịu tải: concurrency gặp k6", "Event-driven và DevOps nền tảng", "Production-grade và góc nhìn SA",
     "Kubernetes: CKAD", "CKA, AWS, Terraform", "Distributed systems", "System design và hồ sơ Senior"];
@@ -308,10 +309,9 @@ function fullSchedule(n, now) {
     const doneN = weeks.filter((w) => weekProgress(w).complete).length;
     const det = h("details", { class: "card plan-quarter" },
       h("summary", {},
-        h("span", {}, "📅"),
         h("span", { class: "grow" }, `Quý ${q} — ${qNames[q - 1] ?? ""}`),
         h("span", { class: "faint nowrap" }, `${fmtRange({ from: weeks[0].dates.from, to: weeks[weeks.length - 1].dates.to })} · ${doneN}/${weeks.length} tuần xong`),
-        h("span", { class: "chev" }, "▸")),
+        icon("chevron-right", "chev")),
       h("div", { class: "table-wrap mt-2" }, h("table", { class: "table plan-table" },
         h("thead", {}, h("tr", {}, h("th", {}, "Tuần"), h("th", {}, "Từ"), h("th", {}, "Trọng tâm"), h("th", {}, "Tiến độ"), h("th", {}, "Giờ"), h("th", {}, "Mốc"))),
         h("tbody", {}, weeks.map((w) => {
@@ -324,7 +324,7 @@ function fullSchedule(n, now) {
             h("td", {}, w.focus),
             h("td", { class: "nowrap" }, w.rest ? "—" : h("div", { class: `progress thin${p.complete ? " green" : ""}`, style: "width:90px", title: `${p.pct}%` }, h("span", { style: `width:${p.pct}%` }))),
             h("td", { class: "nowrap faint" }, hw.total ? `${hw.total}h` : ""),
-            h("td", { class: "nowrap" }, w.ms ? `${MS_ICON[w.ms.kind] ?? ""} ${w.ms.label}` : ""));
+            h("td", { class: "nowrap" }, w.ms ? `${w.ms.label}` : ""));
         })))));
     if (weeks.some((w) => w.n === n)) det.setAttribute("open", "");
     wrap.append(det);
@@ -353,7 +353,7 @@ function settingsCard(cfg, rerender) {
     rerender();
   } }, "Mặc định");
   return h("div", { class: "card mb-4" },
-    h("div", { class: "card-head" }, h("strong", {}, "⚙️ Cấu hình kế hoạch"), cfg.customStart ? h("span", { class: "badge badge-amber" }, "đã dịch ngày bắt đầu") : null),
+    h("div", { class: "card-head" }, h("strong", {}, "Cấu hình kế hoạch"), cfg.customStart ? h("span", { class: "badge badge-amber" }, "đã dịch ngày bắt đầu") : null),
     h("div", { class: "settings-row" },
       h("div", { class: "s-label" }, h("strong", {}, "Ngày bắt đầu (thứ Hai)"), h("small", {}, `Mặc định 05/10/2026. Dịch ngày = dịch cả lịch; id mục không đổi. Tối đa 4 lần dịch trong 24 tháng (sj-07 §3).`)),
       start),
@@ -362,5 +362,5 @@ function settingsCard(cfg, rerender) {
       target),
     h("div", { class: "flex flex-wrap mt-2" }, save, reset),
     h("p", { class: "faint small mt-3 mb0" }, "Tài liệu kế hoạch: ",
-      PLAN_DOCS.map((id, i) => { const d = docInfo(id); return [i ? " · " : null, h("a", { href: `#/docs/${id}` }, d ? `${d.icon} ${d.title.split(" — ")[0]}` : id)]; })));
+      PLAN_DOCS.map((id, i) => { const d = docInfo(id); return [i ? " · " : null, h("a", { href: `#/docs/${id}` }, d ? `${d.title.split(" — ")[0]}` : id)]; })));
 }

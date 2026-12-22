@@ -42,21 +42,20 @@ function renderSetup(root) {
   const page = h("div", { class: "page" });
 
   page.append(pageHead(
-    "⏱️ Thi thử",
+    "Thi thử",
     `Không có phản hồi giữa chừng — nộp bài mới biết kết quả, như thi thật. Điểm đậu tham chiếu CKAD: ${PASS_PCT}%. Câu hỏi CKAD được lấy mẫu theo đúng tỷ trọng domain.`
   ));
 
   const presets = [
-    { icon: "🎯", name: "CKAD Mock chuẩn", desc: "30 câu · 45 phút — theo tỷ trọng domain thi thật", count: 30, minutes: 45 },
-    { icon: "⚡", name: "Kiểm tra nhanh", desc: "15 câu · 20 phút — ôn nhanh giữa buổi học", count: 15, minutes: 20 },
-    { icon: "🔥", name: "Full luyện sức bền", desc: "60 câu · 90 phút — kiểm tra toàn diện", count: 60, minutes: 90 },
+    { name: "CKAD Mock chuẩn", desc: "30 câu · 45 phút — theo tỷ trọng domain thi thật", count: 30, minutes: 45 },
+    { name: "Kiểm tra nhanh", desc: "15 câu · 20 phút — ôn nhanh giữa buổi học", count: 15, minutes: 20 },
+    { name: "Full luyện sức bền", desc: "60 câu · 90 phút — kiểm tra toàn diện", count: 60, minutes: 90 },
   ];
 
   const grid = h("div", { class: "grid grid-3" });
   for (const p of presets) {
     const card = h("button", { class: "card card-link", style: "text-align:left;cursor:pointer" },
-      h("div", { style: "font-size:26px" }, p.icon),
-      h("div", { class: "lab-title", style: "margin-top:6px" }, p.name),
+      h("div", { class: "lab-title" }, p.name),
       h("div", { class: "muted small" }, p.desc));
     card.addEventListener("click", () => startExam(root, p.count, p.minutes));
     grid.append(card);
@@ -86,7 +85,7 @@ function renderSetup(root) {
         h("td", {}, fmtDate(e.date)),
         h("td", {}, `${e.correct}/${e.total}`),
         h("td", { style: `font-weight:700;color:${e.pass ? "var(--green)" : "var(--red)"}` }, `${e.pct}%`),
-        h("td", {}, e.pass ? "✅ Đậu" : "❌ Chưa đậu")));
+        h("td", {}, e.pass ? "Đậu" : "Chưa đậu")));
     page.append(
       h("div", { class: "card", style: "margin-top:14px" },
         h("div", { class: "flex spread" },
@@ -172,7 +171,7 @@ function startExam(root, count, minutes) {
     const q = list[idx];
     body.innerHTML = "";
 
-    const flagBtn = h("button", { class: `chip${flagged.has(idx) ? " on" : ""}` }, "⚑ Đánh dấu");
+    const flagBtn = h("button", { class: `chip${flagged.has(idx) ? " on" : ""}` }, "Đánh dấu");
     flagBtn.addEventListener("click", () => {
       if (flagged.has(idx)) flagged.delete(idx);
       else flagged.add(idx);
@@ -255,11 +254,11 @@ function renderResult(page, { results, correct, pct, pass, byDomain, auto, root 
     h("div", { class: "faint" }, `${correct}/${results.length} đúng`)));
 
   page.append(
-    pageHead(auto ? "⏰ Hết giờ — bài đã tự nộp" : "📊 Kết quả thi thử"),
+    pageHead(auto ? "Hết giờ — bài đã tự nộp" : "Kết quả thi thử"),
     h("div", { class: "card center" },
       ring,
       h("div", { style: `margin-top:12px;font-weight:800;font-size:18px;color:${color}` },
-        pass ? "✅ ĐẬU (≥ 66%)" : "❌ CHƯA ĐẬU (cần ≥ 66%)"),
+        pass ? `Đậu, ngưỡng ${PASS_PCT}%` : `Chưa đậu, cần ${PASS_PCT}%`),
       h("div", { class: "flex", style: "justify-content:center;margin-top:14px" },
         h("button", { class: "btn btn-primary", onclick: () => { root.innerHTML = ""; renderSetup(root); } }, "Thi lại"),
         h("a", { class: "btn", href: "#/quiz" }, "Luyện từng domain")))
@@ -296,8 +295,8 @@ function renderResult(page, { results, correct, pct, pass, byDomain, auto, root 
       card.append(
         h("p", { class: "small", style: "margin:8px 0 2px" },
           h("span", { style: "color:var(--red)" },
-            r.chosen == null ? "— Bỏ trống. " : `✗ Bạn chọn: ${OPT_KEYS[r.chosen]}. `),
-          h("span", { style: "color:var(--green)", html: `✓ Đáp án: ${OPT_KEYS[r.q.answer]} — ` + inlineMd(r.q.options[r.q.answer]) })),
+            r.chosen == null ? "— Bỏ trống. " : `Bạn chọn: ${OPT_KEYS[r.chosen]}. `),
+          h("span", { style: "color:var(--green)", html: `Đáp án: ${OPT_KEYS[r.q.answer]} — ` + inlineMd(r.q.options[r.q.answer]) })),
         h("div", { class: "explain-box", html: inlineMd(r.q.explanation) }));
       page.append(card);
     }

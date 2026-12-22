@@ -23,7 +23,7 @@ function renderSetup(root) {
   const setupDesc = moduleAllowed(fieldKey, "exam")
     ? `${questions.length} câu hỏi có giải thích chi tiết. Chế độ luyện tập: biết đúng/sai ngay sau mỗi câu — phù hợp để học; muốn mô phỏng áp lực thật hãy dùng Thi thử.`
     : `${questions.length} câu hỏi có giải thích chi tiết. Chế độ luyện tập: biết đúng/sai ngay sau mỗi câu — phù hợp để học.`;
-  page.append(pageHead("✅ Trắc nghiệm", setupDesc));
+  page.append(pageHead("Trắc nghiệm", setupDesc));
 
   // Tầng lọc chứng chỉ chỉ có nghĩa với lĩnh vực Kubernetes.
   const certSel = new Set();
@@ -73,7 +73,7 @@ function renderSetup(root) {
     h("option", { value: "all" }, "Toàn bộ"));
 
   let onlyWeak = false;
-  const weakChip = h("button", { class: "chip" }, "🎯 Ưu tiên câu từng sai / chưa gặp");
+  const weakChip = h("button", { class: "chip" }, "Ưu tiên câu từng sai / chưa gặp");
   weakChip.addEventListener("click", () => {
     onlyWeak = !onlyWeak;
     weakChip.classList.toggle("on", onlyWeak);
@@ -185,7 +185,7 @@ function renderSession(root, list) {
       card.append(
         h("div", { class: `explain-box ${ok ? "ok" : "bad"}` },
           h("div", { style: "font-weight:700;margin-bottom:4px" },
-            ok ? "✅ Chính xác!" : `❌ Chưa đúng — đáp án: ${OPT_KEYS[q.answer]}`),
+            ok ? "Chính xác!" : `Chưa đúng — đáp án: ${OPT_KEYS[q.answer]}`),
           h("div", { html: inlineMd(q.explanation) })),
         h("div", { style: "margin-top:14px" },
           h("button", { class: "btn btn-primary", onclick: nextQ },
@@ -215,7 +215,7 @@ function renderSession(root, list) {
         h("div", { class: "stat-label" }, `${correct}/${results.length} câu đúng`),
         h("div", { class: "flex", style: "justify-content:center;margin-top:14px" },
           h("button", { class: "btn btn-primary", onclick: () => { root.innerHTML = ""; renderSetup(root); } }, "Lượt mới"),
-          h("a", { class: "btn", href: "#/exam" }, "Thi thử có bấm giờ →")))
+          h("a", { class: "btn", href: "#/exam" }, "Thi thử có bấm giờ")))
     );
 
     if (wrong.length) {
@@ -230,8 +230,8 @@ function renderSession(root, list) {
         if (codeEl) card.append(codeEl);
         card.append(
           h("p", { class: "small", style: "margin:8px 0 2px" },
-            h("span", { style: "color:var(--red)" }, `✗ Bạn chọn: ${OPT_KEYS[r.chosen]}. `),
-            h("span", { style: "color:var(--green)", html: `✓ Đáp án: ${OPT_KEYS[r.q.answer]} — ` + inlineMd(r.q.options[r.q.answer]) })),
+            h("span", { style: "color:var(--red)" }, `Bạn chọn: ${OPT_KEYS[r.chosen]}. `),
+            h("span", { style: "color:var(--green)", html: `Đáp án: ${OPT_KEYS[r.q.answer]} — ` + inlineMd(r.q.options[r.q.answer]) })),
           h("div", { class: "explain-box", html: inlineMd(r.q.explanation) }));
         body.append(card);
       }

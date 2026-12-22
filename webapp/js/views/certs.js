@@ -7,7 +7,7 @@ export function render(root) {
   const page = h("div", { class: "page page-wide" });
 
   page.append(pageHead(
-    "🎓 Chứng chỉ Kubernetes",
+    "Chứng chỉ Kubernetes",
     "5 chứng chỉ của CNCF / Linux Foundation — chọn đúng lộ trình để không học lan man. Giá và phiên bản thi thay đổi theo thời gian, hãy kiểm tra trang chính thức trước khi đăng ký."
   ));
 
@@ -58,7 +58,6 @@ export function render(root) {
       h("div", { class: "card" },
         h("div", { class: "cert-head" },
           h("span", { class: "cert-abbr" }, c.id),
-          certBadge(c.id),
           h("span", { class: "muted small" }, c.name)),
         h("p", { class: "small", style: "margin:8px 0" }, c.audience),
         h("dl", { class: "cert-meta" },
@@ -73,7 +72,7 @@ export function render(root) {
               h("span", { style: "font-weight:700" }, `${w}%`)),
             h("div", { class: "progress" },
               h("span", { style: `width:${(w / maxW) * 100}%` })))),
-        h("p", { class: "faint", style: "margin:10px 0 8px" }, `ℹ️ ${c.note}`),
+        h("p", { class: "faint", style: "margin:10px 0 8px" }, `${c.note}`),
         h("a", { class: "btn btn-sm", href: c.url, target: "_blank", rel: "noopener" }, "Trang chính thức ↗")
       )
     );

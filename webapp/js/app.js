@@ -5,6 +5,7 @@
 import { store } from "./lib/store.js";
 import { currentField, setCurrentField, goToField } from "./lib/field.js";
 import { h, openOverlay, hasOpenOverlay } from "./lib/ui.js";
+import { icon } from "./lib/icons.js";
 import { openSearch } from "./lib/search.js";
 import { pathTree, spineNode, globalItems, fieldModules } from "./lib/tree.js";
 import { planSummary } from "./lib/plan.js";
@@ -27,7 +28,7 @@ import * as settings from "./views/settings.js";
 import * as guide from "./views/guide.js";
 import * as planner from "./views/planner.js";
 import * as practice from "./views/practice.js";
-import { fieldOfProgram, PROGRAMS } from "./data/practice/index.js";
+import { fieldOfProgram } from "./data/practice/index.js";
 
 const routes = {
   home,
@@ -65,18 +66,32 @@ function toggleTheme() {
 document.getElementById("theme-btn").addEventListener("click", toggleTheme);
 document.getElementById("theme-btn-mobile").addEventListener("click", toggleTheme);
 
-// ---------- Sidebar (mobile) ----------
+// ---------- Sidebar (mobile / chế độ gọn) ----------
+// Đóng thì ngăn kéo có visibility: hidden (style.css) nên không nhận tiêu điểm bàn phím.
 
-function closeSidebar() {
-  sidebar.classList.remove("open");
-  backdrop.classList.remove("show");
-}
+const menuBtn = document.getElementById("menu-btn");
 
-document.getElementById("menu-btn").addEventListener("click", () => {
+function openSidebar() {
   sidebar.classList.add("open");
   backdrop.classList.add("show");
-});
+  menuBtn.setAttribute("aria-expanded", "true");
+  document.getElementById("menu-close").focus();
+}
+
+function closeSidebar() {
+  if (!sidebar.classList.contains("open")) return;
+  sidebar.classList.remove("open");
+  backdrop.classList.remove("show");
+  menuBtn.setAttribute("aria-expanded", "false");
+  if (sidebar.contains(document.activeElement)) menuBtn.focus();
+}
+
+menuBtn.addEventListener("click", openSidebar);
+document.getElementById("menu-close").addEventListener("click", closeSidebar);
 backdrop.addEventListener("click", closeSidebar);
+
+// Hash là của router, nên "Tới nội dung chính" tự chuyển tiêu điểm thay vì đổi hash.
+document.getElementById("skip-link").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
 
 // ---------- Thanh bên dạng cây ----------
 // Của tôi (module toàn cục) · Con đường › Lĩnh vực › Module · Trục xuyên suốt.
@@ -109,18 +124,10 @@ function globalMeta(id) {
     const ps = planSummary();
     return ps.started && !ps.finished ? `${ps.n}/${ps.total}` : "";
   }
-  if (id === "practice") return `${PROGRAMS.length} chương trình`;
-  return "";
+    return "";
 }
 
-const chevron = () => {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "tree-chev");
-  svg.innerHTML = '<path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
-  return svg;
-};
+const chevron = () => icon("chevron-right", "tree-chev");
 
 // Lá module dưới nút lĩnh vực đang học.
 function moduleLeaves(fieldId) {
@@ -233,7 +240,7 @@ function openShortcuts() {
     ["1 · 2 · 3 · 4", "Chấm Lại / Khó / Tốt / Dễ sau khi lật"],
   ];
   openOverlay({
-    title: "⌨️ Phím tắt",
+    title: "Phím tắt",
     body: h("div", { class: "overlay-body" },
       h("table", { class: "shortcut-table" },
         h("tbody", {}, rows.map(([k, d]) =>
@@ -242,6 +249,7 @@ function openShortcuts() {
 }
 
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !hasOpenOverlay()) closeSidebar();
   const typing = e.target instanceof Element && e.target.matches("input, select, textarea, [contenteditable]");
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
@@ -298,6 +306,8 @@ function navigate() {
   page.className = "fade-in";
   main.append(page);
   view.render(page, routeName === name ? params : []);
+  const heading = page.querySelector("h1")?.textContent.trim();
+  document.title = heading ? `${heading} · DevPrep` : "DevPrep";
   window.scrollTo({ top: 0 });
 }
 
