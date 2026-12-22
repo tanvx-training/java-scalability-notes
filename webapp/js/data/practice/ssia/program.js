@@ -1,8 +1,9 @@
-// Chương trình thực hành Spring Security in Action (ấn bản 2) — meta, môi trường lab chạy cục bộ, project, chặng.
+// Chương trình thực hành Spring Security in Action (ấn bản 2) — meta, project, chặng. Chỉ có nội dung (env.tool "none").
 // Buổi nằm ở stage-NN.js (NN là số chương của sách), kỹ năng ở skills.js; ráp lại ở data/practice/index.js.
 // `project.pieces[].sinceSession` KHÔNG khai ở đây: index.js suy ra từ `session.pieces`.
 // Không có đề thi và không có mock: chương trình theo chủ đề, học theo thứ tự các chương sách.
-// Phiên bản đã đo của ứng dụng nằm ở labs/ssia/app/VERSIONS.md (Spring Boot 4.1.2, Spring Security 7.1.2, Java 21).
+// Mã nguồn bản gốc của ứng dụng shop và phiên bản đã đo (Spring Boot 4.1.2, Spring Security 7.1.2, Java 21) nằm ở
+// tài liệu phụ lục sources/spring-security/A-ung-dung-shop-khoi-dau.md (#/docs/springsec-A): người học tự dựng project từ đó.
 
 export const program = {
   id: "ssia",
@@ -17,25 +18,11 @@ export const program = {
     { id: "diagnose", label: "Chẩn đoán", prefix: "dx-" },
     { id: "testing", label: "Kiểm thử", prefix: "tst-" },
   ],
-  // Chạy trên máy của bạn: JDK, Maven và git; code của bạn nằm ở labs/ssia/work/ (một kho git riêng do lab tạo).
-  env: {
-    tool: "local",
-    commands: {
-      up: "./labs/lab up ssia",
-      down: "./labs/lab down ssia",
-      status: "./labs/lab status ssia",
-      begin: "./labs/lab begin ssia <session>",
-      check: "./labs/lab check ssia <session>",
-      verify: "./labs/lab verify ssia <session>",
-      restore: "./labs/lab restore ssia <session>",
-      break: "./labs/lab break ssia <id>",
-      selftest: "./labs/lab selftest ssia",
-      destroy: "./labs/lab destroy ssia",
-    },
-  },
+  // Chỉ có nội dung: không dựng lab, không lệnh, không chấm tự động. Người học làm trên project shop của riêng họ
+  // (JDK, Maven, git trên máy), tự kiểm bằng curl / mvn test / log theo mục "Kết quả mong muốn" của từng buổi.
+  env: { tool: "none" },
   labels: {
     workBlock: "Trong công việc",
-    startStep: "Chuẩn bị workspace",
   },
   book: { label: "Spring Security in Action, ấn bản 2", docPrefix: "springsec-" },
   rules: { diagram: true, dissect: true },
@@ -45,7 +32,9 @@ export const program = {
       "Bạn làm lại ví dụ của sách trên miền của shop: các chương 2–12 bảo mật service `order` (đăng nhập, user trong DB, mật khẩu, filter, " +
       "authorization theo role và theo chủ đơn hàng, CSRF, CORS, method security); các chương 13–16 thêm module `auth` " +
       "(authorization server), biến `order` và `catalog` thành resource server và `gateway` thành OAuth 2 client chuyển tiếp token; " +
-      "chương 17 thêm một service reactive có bảo mật; chương 18 là bộ test bảo mật do bạn tự viết.",
+      "chương 17 thêm một service reactive có bảo mật; chương 18 là bộ test bảo mật do bạn tự viết. " +
+      "Chương trình chỉ có nội dung: bạn tự dựng project theo tài liệu **Ứng dụng shop khởi đầu** (phụ lục A của lĩnh vực Spring Security, " +
+      "`#/docs/springsec-A`, có liên kết ở mục Kiến trúc bên dưới) và tự kiểm từng buổi bằng `curl`, `mvn test` và log.",
     architectureMd: [
       "```mermaid",
       "flowchart LR",
@@ -60,7 +49,12 @@ export const program = {
       "```",
       "",
       "Tất cả chạy trên máy bạn bằng JDK và Maven (cổng mặc định: gateway 8080, catalog 8081, order 8082), dùng H2 trong bộ nhớ " +
-        "khi chương không cần cơ sở dữ liệu thật. Code của bạn nằm trong `labs/ssia/work/`; bản gốc chưa có bảo mật ở `labs/ssia/app/`.",
+        "khi chương không cần cơ sở dữ liệu thật.",
+      "",
+      "**Trước buổi đầu tiên.** Chương trình không kèm kho mã hay công cụ chấm. Dựng project `shop/` trên máy bạn theo tài liệu " +
+        "[Ứng dụng shop khởi đầu](#/docs/springsec-A): mã nguồn đầy đủ của bản gốc chưa có bảo mật, yêu cầu máy, phiên bản đã đo, lệnh build và chạy. " +
+        "Cũng tài liệu đó (mục A.6) nêu quy ước dùng suốt chương trình: mỗi buổi kết thúc bằng một commit và một tag git mang id buổi, " +
+        "quay lui bằng git khi lệch trạng thái, và ghi đáp án các nhiệm vụ mổ xẻ vào sổ tay rồi đối chiếu với lời giải.",
     ].join("\n"),
     pieces: [
       { id: "order-secured", label: "order có bảo mật mặc định" },

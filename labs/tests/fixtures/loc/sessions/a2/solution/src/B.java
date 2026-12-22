@@ -1,1 +1,0 @@
-class B { String bee; }

@@ -206,6 +206,7 @@ export const NAV_GROUPS = [
   // navFor() giữ lại chúng dù không nằm trong FIELDS[].modules.
   { title: "Của tôi", items: [
       { id: "home",       label: "Tổng quan",       icon: "🌳", href: "#/", global: true },
+      { id: "goals",      label: "Roadmap",         icon: "🎯", href: "#/goals", global: true },
       { id: "planner",    label: "Kế hoạch tuần",   icon: "🗓️", href: "#/planner", global: true },
       { id: "practice",   label: "Thực hành",       icon: "🛠️", href: "#/practice", global: true } ] },
   { title: "Định hướng", items: [
@@ -233,7 +234,7 @@ export function isField(id) {
 // chân sidebar; "home" (Tổng quan — cây kiến thức, `#/`), "planner" (Kế hoạch tuần,
 // lịch 104 tuần) và "practice" (Thực hành) là mục nav `global: true`.
 // Không khai trong FIELDS[].modules để bất biến #5/#7 không phải biết tới nó.
-export const GLOBAL_MODULES = ["home", "planner", "practice", "settings"];
+export const GLOBAL_MODULES = ["home", "goals", "planner", "practice", "settings"];
 
 export function moduleAllowed(fieldId, moduleId) {
   if (!isField(fieldId)) return false;

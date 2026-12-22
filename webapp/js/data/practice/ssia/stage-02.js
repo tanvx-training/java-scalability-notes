@@ -1,6 +1,7 @@
 // Chặng 2 — Hello Spring Security (chương 2 của sách). Ba buổi đã phát hành.
-// Script lab: labs/ssia/sessions/s01…s03 (test ở order/src/test/java/lab/<buổi>/), sự cố labs/ssia/breaks/st02-no-prefix.
-// Mọi lớp, log, mã trạng thái dưới đây đo trên labs/ssia/app với Spring Boot 4.1.2 / Spring Security 7.1.2.
+// Chỉ có nội dung: người học làm trên project shop tự dựng theo phụ lục A (#/docs/springsec-A) và tự kiểm theo mục
+// "Kết quả mong muốn"; lời giải kèm bản đầy đủ của mọi tệp. Sự cố st02-no-prefix (s02) được mô tả để tự gây bằng tay.
+// Mọi lớp, log, mã trạng thái dưới đây đo trên ứng dụng shop của phụ lục A với Spring Boot 4.1.2 / Spring Security 7.1.2.
 
 export const sessions = [
   // ───────────────────────────── s01 ─────────────────────────────
@@ -66,6 +67,7 @@ Mọi phản hồi, kể cả 200, có thêm \`X-Content-Type-Options: nosniff\`
       { book: "App mẫu chỉ có web: mọi endpoint bị chặn.", now: "order có actuator: chain là `managementSecurityFilterChain`, `/actuator/health` (và `liveness`, `readiness`) mở sẵn, chain có thêm `CorsFilter`.", why: "`ManagementWebSecurityAutoConfiguration` của Boot 4.1.2 thay chain mặc định khi actuator có mặt." },
     ],
     refs: [
+      { label: "Phụ lục A — Ứng dụng shop khởi đầu: mã nguồn bản gốc, lệnh build và quy ước làm việc (commit, quay lui, sổ tay)", href: "#/docs/springsec-A" },
       { label: "Sách, chương 2 — mục 2.1 Khởi động project đầu tiên (và khung \"Gọi endpoint với HTTP Basic\")", href: "#/docs/springsec-02" },
       { label: "Spring Security 7.1 — Architecture: FilterChainProxy, SecurityFilterChain, in danh sách filter", href: "https://docs.spring.io/spring-security/reference/7.1/servlet/architecture.html#servlet-print-filters" },
       { label: "Spring Security 7.1 — HTTP Basic Authentication", href: "https://docs.spring.io/spring-security/reference/7.1/servlet/authentication/passwords/basic.html" },
@@ -73,19 +75,19 @@ Mọi phản hồi, kể cả 200, có thêm \`X-Content-Type-Options: nosniff\`
       { label: "Spring Boot 4.1 — Actuator: bảo mật endpoint", href: "https://docs.spring.io/spring-boot/4.1/reference/actuator/endpoints.html#actuator.endpoints.security" },
       { label: "Spring Security 7.1 — Testing: MockMvc setup", href: "https://docs.spring.io/spring-security/reference/7.1/servlet/test/mockmvc/setup.html" },
     ],
-    stateIn: "Máy cần `git`, Maven và JDK 21 hoặc 25 (`./labs/lab up ssia` kiểm và dừng nếu thiếu); yêu cầu máy, cách chọn JDK cho Maven và cách lấy lại code nằm ở tệp `labs/ssia/README.md` của repo, đọc trước buổi đầu. Bản gốc shop ở `labs/ssia/app`, chưa có bảo mật. `./labs/lab up ssia` tạo workspace `labs/ssia/work/` (một kho git riêng); `./labs/lab begin ssia s01` chép test của buổi vào `order/src/test/java/lab/s01/`. Các test này dùng lớp của Spring Security nên chưa biên dịch được cho tới khi bạn thêm starter: verify lúc này đỏ toàn bộ (`không chạy`).",
-    stateOut: "order có Spring Security mặc định: chain `managementSecurityFilterChain`, user `user` với mật khẩu sinh mỗi lần khởi động; `answers/s01.env` mô tả đúng chain; bốn test gốc của order xanh lại qua MockMvc.",
+    stateIn: "Máy có `git`, Maven và JDK 21 hoặc 25. Project `shop/` đã dựng theo phụ lục A (Ứng dụng shop khởi đầu): bản gốc chưa có bảo mật, `mvn -q test` xanh 13 test, đã `git init`, commit và đặt tag `goc`.",
+    stateOut: "order có Spring Security mặc định: chain `managementSecurityFilterChain`, user `user` với mật khẩu sinh mỗi lần khởi động; sổ tay ghi đúng chain (năm khoá của s01); bốn test gốc của order xanh lại qua MockMvc; đã commit và đặt tag `s01`.",
     tasks: [
-      { id: "t1", text: "`./labs/lab up ssia` rồi `./labs/lab begin ssia s01`. Thêm dependency `org.springframework.boot:spring-boot-starter-security` (không ghi version: BOM của Boot quản lý) vào `labs/ssia/work/order/pom.xml`. Build và chạy: `cd labs/ssia/work && mvn -q -pl order -am package -DskipTests && java -jar order/target/order.jar`. Mọi lệnh `./labs/lab …` chỉ chạy được từ gốc repo, còn Maven và `java -jar` chạy trong `labs/ssia/work`: giữ hai terminal, một ở gốc repo, một ở workspace." },
+      { id: "t1", text: "Chuẩn bị: dựng project `shop/` theo tài liệu **Ứng dụng shop khởi đầu** (phụ lục A, liên kết đầu mục Tham chiếu): tạo đủ 24 tệp, `mvn -q test` xanh 13 test, rồi `git init`, commit và đặt tag `goc`. Máy cần `git`, Maven và JDK 21 hoặc 25; đọc luôn mục A.6 (quy ước commit, quay lui, sổ tay trả lời). Xong thì thêm dependency `org.springframework.boot:spring-boot-starter-security` (không ghi version: BOM của Boot quản lý) vào `order/pom.xml`. Build và chạy ở gốc project: `mvn -q -pl order -am package -DskipTests && java -jar order/target/order.jar`." },
       { id: "t2", text: "Trong log khởi động, tìm dòng `Using generated security password: …` và dòng `Global AuthenticationManager configured with UserDetailsService bean with name …` ngay sau nó. Ghi lại logger của từng dòng và tên bean." },
       { id: "t3", text: "Gọi bằng `curl -i` và giải thích từng kết quả theo sơ đồ ở Tư duy: `/orders` không credential; `-u user:<mật khẩu>`; mật khẩu sai; `-H 'Accept: text/html'`; `/actuator/health`; `/khong-co` (có và không credential). Rồi tự dựng header: `H=$(printf 'user:%s' <mật khẩu> | base64)` và `curl -H \"Authorization: Basic $H\" localhost:8082/orders`." },
-      { id: "t4", kind: "dissect", text: "Dừng app, chạy lại với `--logging.level.org.springframework.security=TRACE` và gọi `/orders` một lần. Từ dòng DEBUG `Will secure any request with filters: …` và dòng TRACE `Trying to match request against DefaultSecurityFilterChain defined as '…'`, viết `labs/ssia/work/answers/s01.env` (mỗi dòng `KHOÁ=giá trị`) với năm khoá: `CHAIN_BEAN` (tên bean của chain), `FILTERS` (simple name của mọi filter, cách nhau dấu phẩy, đúng thứ tự), `FILTER_COUNT`, `BEFORE_BASIC` (filter đứng ngay trước `BasicAuthenticationFilter`), `AFTER_CSRF` (filter đứng ngay sau `CsrfFilter`). Verify đo lại từ `FilterChainProxy` của context lúc chấm." },
-      { id: "t5", text: "Chạy `./labs/lab verify ssia s01`: ba dòng \"test gốc\" đỏ với `expected: 201 but was: 401`. Sửa `OrderTest` và `OrderCatalogDownTest` mà không tắt bảo mật: thêm `spring-boot-starter-security-test` (scope `test`), chuyển sang `@AutoConfigureMockMvc` + `MockMvc`, gắn `@WithMockUser` lên lớp, thêm `.with(csrf())` cho mỗi POST. Giữ nguyên tên lớp và tên phương thức (verify chấm theo tên). Đừng \"xanh hoá\" bằng `@AutoConfigureMockMvc(addFilters = false)` hay loại auto-configuration bảo mật: verify dựng lại đúng context của hai lớp test đó, gửi một `GET /orders` ẩn danh qua MockMvc của chúng và đòi 401. Cũng đừng thêm cho test một `SecurityFilterChain` riêng có `csrf(c -> c.disable())` thay cho `.with(csrf())`: verify gửi thêm một `POST /orders` đã đăng nhập nhưng không có token CSRF qua cùng MockMvc đó và đòi 403." },
-      { id: "t6", text: "`./labs/lab verify ssia s01` phải đạt 15/15." },
+      { id: "t4", kind: "dissect", text: "Dừng app, chạy lại với `--logging.level.org.springframework.security=TRACE` và gọi `/orders` một lần. Từ dòng DEBUG `Will secure any request with filters: …` và dòng TRACE `Trying to match request against DefaultSecurityFilterChain defined as '…'`, ghi vào sổ tay (mỗi dòng `KHOÁ=giá trị`) năm khoá: `CHAIN_BEAN` (tên bean của chain), `FILTERS` (simple name của mọi filter, cách nhau dấu phẩy, đúng thứ tự), `FILTER_COUNT`, `BEFORE_BASIC` (filter đứng ngay trước `BasicAuthenticationFilter`), `AFTER_CSRF` (filter đứng ngay sau `CsrfFilter`). Ghi xong mới mở lời giải để đối chiếu; cả năm giá trị đều đọc được từ log của chính app bạn." },
+      { id: "t5", text: "Chạy `mvn -q -pl order -am test`: ba trong bốn test gốc của order đỏ với `expected: 201 but was: 401` (tương tự cho 422 và 503). Sửa `OrderTest` và `OrderCatalogDownTest` mà không tắt bảo mật: thêm `spring-boot-starter-security-test` (scope `test`), chuyển sang `@AutoConfigureMockMvc` + `MockMvc`, gắn `@WithMockUser` lên lớp, thêm `.with(csrf())` cho mỗi POST. Giữ nguyên tên lớp và tên phương thức (các buổi sau nhắc tới chúng). Đừng \"xanh hoá\" bằng `@AutoConfigureMockMvc(addFilters = false)` hay loại auto-configuration bảo mật: một `GET /orders` ẩn danh gửi qua MockMvc của hai lớp test đó vẫn phải nhận 401. Cũng đừng thêm cho test một `SecurityFilterChain` riêng có `csrf(c -> c.disable())` thay cho `.with(csrf())`: một `POST /orders` đã đăng nhập nhưng không có token CSRF gửi qua cùng MockMvc đó vẫn phải nhận 403. Lớp test `S01TestsKeepSecurityTest` trong Cách xử lý kiểm đúng hai điều này; chép nó vào project để tự chấm." },
+      { id: "t6", text: "Tự kiểm theo danh sách ở mục Kết quả mong muốn (curl, sổ tay, `mvn -q -pl order -am test`). Đạt hết thì `git add -A && git commit -m \"xong buổi s01\" && git tag s01`." },
     ],
     hints: [
       "Starter vào `<dependencies>` của `order/pom.xml`, không phải pom cha: chặng này chỉ bảo vệ `order`. Sau khi sửa pom phải `package` lại, nếu không `java -jar` vẫn chạy jar cũ không có bảo mật.",
-      "Mật khẩu đổi mỗi lần khởi động, kể cả mỗi lần chạy test. Đừng chép nó vào đâu: `S01DefaultUserTest` đọc tên và mật khẩu từ bean `SecurityProperties` của chính context test.",
+      "Mật khẩu đổi mỗi lần khởi động, kể cả mỗi lần chạy test. Đừng chép nó vào đâu: mỗi lần chạy lại app, lấy mật khẩu mới từ dòng `Using generated security password` của lần chạy đó (trong mã, tên và mật khẩu này nằm ở bean `SecurityProperties`).",
       "Không thấy dòng `Will secure any request with filters`? Nó ở mức DEBUG của logger `o.s.s.web.DefaultSecurityFilterChain`, in một lần lúc khởi động. Các dòng TRACE `Invoking <Filter> (i/n)` khi bạn gọi một request cũng cho thứ tự và tổng số.",
       "`FILTERS` dùng simple name (`CsrfFilter`, không `org.springframework.security.web.csrf.CsrfFilter`). Có một filter không thuộc gói `org.springframework.security` — vẫn tính.",
       "Test gốc không biên dịch sau khi sửa? Boot 4 chuyển `AutoConfigureMockMvc` sang gói `org.springframework.boot.webmvc.test.autoconfigure`; `@WithMockUser` và `csrf()` nằm trong `spring-security-test`, do `spring-boot-starter-security-test` kéo vào.",
@@ -101,7 +103,7 @@ Mọi phản hồi, kể cả 200, có thêm \`X-Content-Type-Options: nosniff\`
 \`\`\`
 
 \`\`\`bash
-cd labs/ssia/work
+# ở gốc project shop/
 mvn -q -pl order -am package -DskipTests && java -jar order/target/order.jar
 \`\`\`
 
@@ -147,22 +149,21 @@ DEBUG … o.s.s.web.DefaultSecurityFilterChain : Will secure any request with fi
 TRACE … o.s.security.web.FilterChainProxy : Trying to match request against DefaultSecurityFilterChain defined as 'managementSecurityFilterChain' in [class path resource [org/springframework/boot/security/autoconfigure/actuate/web/servlet/ManagementWebSecurityAutoConfiguration.class]] matching [any request] …
 \`\`\`
 
-\`\`\`bash
-mkdir -p answers
-cat > answers/s01.env <<'EOF'
+Sổ tay của buổi (đối chiếu từng khoá với giá trị bạn đã ghi):
+
+\`\`\`text
 CHAIN_BEAN=managementSecurityFilterChain
 FILTERS=DisableEncodeUrlFilter,WebAsyncManagerIntegrationFilter,SecurityContextHolderFilter,HeaderWriterFilter,CorsFilter,CsrfFilter,LogoutFilter,UsernamePasswordAuthenticationFilter,DefaultResourcesFilter,DefaultLoginPageGeneratingFilter,DefaultLogoutPageGeneratingFilter,BasicAuthenticationFilter,RequestCacheAwareFilter,SecurityContextHolderAwareRequestFilter,AnonymousAuthenticationFilter,ExceptionTranslationFilter,AuthorizationFilter
 FILTER_COUNT=17
 BEFORE_BASIC=DefaultLogoutPageGeneratingFilter
 AFTER_CSRF=LogoutFilter
-EOF
 \`\`\`
 
 \`CorsFilter\` là của \`org.springframework.web.filter\` (chain actuator gọi \`http.cors(withDefaults())\`). Ba filter \`Default…\` vẽ trang login/logout và tài nguyên của chúng — có mặt vì chain bật \`formLogin\`.
 
 **4. Test gốc đỏ — chẩn đoán rồi sửa**
 
-*Triệu chứng.* Verify sau khi thêm starter: \`test gốc: catalog sập → 503 (thực tế: thất bại (failure): … expected: 503 … but was: 401)\`, tương tự 201 và 422; riêng \`readinessIsUp\` xanh.
+*Triệu chứng.* \`mvn -q -pl order -am test\` sau khi thêm starter: \`unreachableCatalogIs503\` đỏ với \`expected: 503 … but was: 401\`, tương tự 201 và 422; riêng \`readinessIsUp\` xanh.
 *Bằng chứng.* Test gốc gửi request thật bằng \`HttpClient\` không có \`Authorization\` — đúng như \`curl -i localhost:8082/orders\` ở bước 2: chain trả 401 trước khi tới controller. Health mở nên readiness xanh.
 *Nguyên nhân.* Không phải bug nghiệp vụ: test chưa có danh tính. *Sửa:* cho test một user giả mà vẫn đi qua chuỗi filter.
 
@@ -194,7 +195,290 @@ class OrderTest {
 }
 \`\`\`
 
-\`@AutoConfigureMockMvc\` gắn các filter của context (gồm \`springSecurityFilterChain\`) vào MockMvc, nên test vẫn đi qua chain. Phần \`spring-boot-starter-security-test\` thêm là \`SecurityMockMvcAutoConfiguration\`, nối SecurityContext của test vào request để \`@WithMockUser\` có tác dụng. Đo trên order: thay starter bằng riêng \`org.springframework.security:spring-security-test\` thì vẫn biên dịch, chain vẫn chạy, nhưng ba test đỏ lại với \`Status expected:<201> but was:<401>\` — user giả không tới được request. Bản đầy đủ: \`labs/ssia/sessions/s01/solution/order/src/test/java/shop/order/\`.`,
+\`@AutoConfigureMockMvc\` gắn các filter của context (gồm \`springSecurityFilterChain\`) vào MockMvc, nên test vẫn đi qua chain. Phần \`spring-boot-starter-security-test\` thêm là \`SecurityMockMvcAutoConfiguration\`, nối SecurityContext của test vào request để \`@WithMockUser\` có tác dụng. Đo trên order: thay starter bằng riêng \`org.springframework.security:spring-security-test\` thì vẫn biên dịch, chain vẫn chạy, nhưng ba test đỏ lại với \`Status expected:<201> but was:<401>\` — user giả không tới được request.
+
+**5. Tự chấm: test gốc xanh mà bảo mật vẫn bật**
+
+Lớp test dưới đây dựng lại đúng ApplicationContext của hai lớp test gốc, lấy MockMvc của chúng và gửi một \`GET /orders\` ẩn danh (phải 401) cùng một \`POST /orders\` đã đăng nhập nhưng thiếu token CSRF (phải 403). Chép vào \`order/src/test/java/lab/s01/S01TestsKeepSecurityTest.java\` rồi chạy \`mvn -q -pl order -am test\`: bốn test của nó phải xanh cùng bốn test gốc.
+
+\`\`\`java
+package lab.s01;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationContext;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.test.context.TestContextManager;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * s01: bộ test gốc của order xanh lại mà KHÔNG tắt bảo mật. Dựng lại đúng ApplicationContext mà
+ * shop.order.OrderTest / OrderCatalogDownTest của bạn dùng (cùng annotation, cùng properties; Spring
+ * dùng chung bộ nhớ đệm context nên không khởi động thêm), lấy MockMvc của context đó và gửi một
+ * GET /orders không đăng nhập: chuỗi filter bảo mật phải chặn (401). addFilters = false hay loại
+ * auto-configuration bảo mật sẽ làm request lọt qua (200). Thêm một POST /orders đã đăng nhập (SecurityContext
+ * đặt sẵn trong session, không phụ thuộc user nào của app) nhưng không có token CSRF: CsrfFilter phải từ chối
+ * (403). Một cấu hình bảo mật riêng cho test có csrf().disable() làm POST lọt tới controller.
+ */
+class S01TestsKeepSecurityTest {
+
+  private static MockMvc mockMvcOf(String testClass) throws Exception {
+    Class<?> c;
+    try {
+      c = Class.forName(testClass);
+    } catch (ClassNotFoundException e) {
+      throw new AssertionError("không thấy lớp test " + testClass);
+    }
+    ApplicationContext ctx = new TestContextManager(c).getTestContext().getApplicationContext();
+    String[] names = ctx.getBeanNamesForType(MockMvc.class);
+    if (names.length == 0) {
+      throw new AssertionError(testClass + " chưa dùng MockMvc (@AutoConfigureMockMvc)");
+    }
+    return ctx.getBean(names[0], MockMvc.class);
+  }
+
+  private static int anonymousOrders(String testClass) throws Exception {
+    return mockMvcOf(testClass).perform(get("/orders")).andReturn().getResponse().getStatus();
+  }
+
+  private static int authenticatedPostWithoutCsrf(String testClass) throws Exception {
+    SecurityContextImpl sc = new SecurityContextImpl(UsernamePasswordAuthenticationToken.authenticated(
+        "lab-s01", null, AuthorityUtils.createAuthorityList("ROLE_USER")));
+    return mockMvcOf(testClass)
+        .perform(post("/orders")
+            .sessionAttr(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, sc)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\\"productId\\":1,\\"qty\\":1}"))
+        .andReturn().getResponse().getStatus();
+  }
+
+  @Test
+  void orderTestKeepsSecurity() throws Exception {
+    int s = anonymousOrders("shop.order.OrderTest");
+    assertThat(s).withFailMessage("MockMvc của OrderTest cho GET /orders ẩn danh nhận %s, mong 401: bảo mật đang bị tắt trong test", s)
+        .isEqualTo(401);
+  }
+
+  @Test
+  void catalogDownTestKeepsSecurity() throws Exception {
+    int s = anonymousOrders("shop.order.OrderCatalogDownTest");
+    assertThat(s).withFailMessage("MockMvc của OrderCatalogDownTest cho GET /orders ẩn danh nhận %s, mong 401: bảo mật đang bị tắt trong test", s)
+        .isEqualTo(401);
+  }
+
+  @Test
+  void orderTestKeepsCsrf() throws Exception {
+    int s = authenticatedPostWithoutCsrf("shop.order.OrderTest");
+    assertThat(s).withFailMessage("MockMvc của OrderTest cho POST /orders đã đăng nhập, không token CSRF nhận %s, mong 403: CSRF đang bị tắt trong test", s)
+        .isEqualTo(403);
+  }
+
+  @Test
+  void catalogDownTestKeepsCsrf() throws Exception {
+    int s = authenticatedPostWithoutCsrf("shop.order.OrderCatalogDownTest");
+    assertThat(s).withFailMessage("MockMvc của OrderCatalogDownTest cho POST /orders đã đăng nhập, không token CSRF nhận %s, mong 403: CSRF đang bị tắt trong test", s)
+        .isEqualTo(403);
+  }
+}
+\`\`\`
+
+**Tệp đầy đủ của lời giải** (đường dẫn tính từ gốc project \`shop/\`; chép vào project nếu bạn bí, rồi chạy lại danh sách tự kiểm)
+
+**\`order/pom.xml\`**
+
+\`\`\`xml
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>ssia</groupId>
+    <artifactId>ssia-parent</artifactId>
+    <version>1.0</version>
+  </parent>
+  <artifactId>order</artifactId>
+
+  <dependencies>
+    <dependency>
+      <groupId>ssia</groupId>
+      <artifactId>common</artifactId>
+      <version>\${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>order</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>
+\`\`\`
+
+**\`order/src/test/java/shop/order/OrderCatalogDownTest.java\`**
+
+\`\`\`java
+package shop.order;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
+
+// Cổng 1 không có ai nghe: catalog "không kết nối được".
+// Từ s01: chạy qua MockMvc với @WithMockUser và token CSRF (xem OrderTest).
+@SpringBootTest(properties = "CATALOG_URL=http://localhost:1")
+@AutoConfigureMockMvc
+@WithMockUser
+class OrderCatalogDownTest {
+
+  @Autowired MockMvc mvc;
+
+  @Test
+  void unreachableCatalogIs503() throws Exception {
+    mvc.perform(post("/orders").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\\"productId\\":1,\\"qty\\":1}"))
+        .andExpect(status().isServiceUnavailable());
+  }
+}
+\`\`\`
+
+**\`order/src/test/java/shop/order/OrderTest.java\`**
+
+\`\`\`java
+package shop.order;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+// Từ s01 order có Spring Security: test nghiệp vụ chạy qua MockMvc (vẫn đi qua chuỗi filter bảo mật),
+// đăng nhập bằng @WithMockUser để không phụ thuộc user thật, và gửi token CSRF cho POST.
+@SpringBootTest
+@AutoConfigureMockMvc
+@WithMockUser
+class OrderTest {
+
+  static HttpServer fake;
+
+  static {
+    try {
+      fake = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+      fake.createContext("/products/1", x -> reply(x, 200, "{\\"id\\":1}"));
+      fake.createContext("/products/999", x -> reply(x, 404, "{}"));
+      fake.createContext("/products", x -> reply(x, 200, "[{\\"id\\":1,\\"name\\":\\"a\\"}]"));
+      fake.start();
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  static void reply(HttpExchange x, int code, String body) throws java.io.IOException {
+    byte[] b = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    x.getResponseHeaders().add("Content-Type", "application/json");
+    x.sendResponseHeaders(code, b.length);
+    x.getResponseBody().write(b);
+    x.close();
+  }
+
+  @DynamicPropertySource
+  static void props(DynamicPropertyRegistry r) {
+    r.add("CATALOG_URL", () -> "http://localhost:" + fake.getAddress().getPort());
+  }
+
+  @Autowired MockMvc mvc;
+
+  @Test
+  void createsOrderAndListsIt() throws Exception {
+    mvc.perform(post("/orders").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\\"productId\\":1,\\"qty\\":2}"))
+        .andExpect(status().isCreated())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("\\"productId\\":1")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("\\"qty\\":2")));
+    mvc.perform(get("/orders"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("\\"productId\\":1")));
+  }
+
+  @Test
+  void unknownProductIs422() throws Exception {
+    mvc.perform(post("/orders").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\\"productId\\":999,\\"qty\\":1}"))
+        .andExpect(status().isUnprocessableEntity());
+  }
+
+  @Test
+  void readinessIsUp() throws Exception {
+    mvc.perform(get("/actuator/health/readiness"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("\\"UP\\"")));
+  }
+}
+\`\`\``,
     work: {
       patterns: [
         "Thêm Spring Security vào một service đang chạy: thứ hỏng đầu tiên là bộ test hiện có (401 khắp nơi), và POST vẫn hỏng dù đã đăng nhập vì CSRF.",
@@ -211,7 +495,7 @@ class OrderTest {
         {
           text: "Sự cố: bạn đã chuyển `OrderTest` sang MockMvc + `@WithMockUser`, test GET xanh, nhưng `createsOrderAndListsIt` và `unknownProductIs422` đỏ với `Status expected:<201> but was:<403>` (và `<422> but was:<403>`). Trong 6 phút, tìm bằng chứng trong log xem ai trả 403 và sửa — không tắt bảo mật.",
           timeLimitMin: 6,
-          solution: "**Triệu chứng.** 403 chỉ ở POST; GET cùng lớp xanh, nên user giả đã tới request (không phải 401).\n\n**Bằng chứng.** Chạy lại riêng lớp đó với log DEBUG của security truyền cho JVM test, rồi đọc tệp output:\n```bash\ncd labs/ssia/work\nmvn -q -pl order -am test -Dtest='shop.order.OrderTest' -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.test.redirectTestOutputToFile=true \"-DargLine=-Xshare:off -Dlogging.level.org.springframework.security=DEBUG\"\ngrep -E 'Securing POST|CsrfFilter|AccessDeniedHandlerImpl' order/target/surefire-reports/shop.order.OrderTest-output.txt\n```\n```text\nDEBUG o.s.security.web.FilterChainProxy      : Securing POST /orders\nDEBUG o.s.security.web.csrf.CsrfFilter       : Invalid CSRF token found for http://localhost/orders\nDEBUG o.s.s.w.access.AccessDeniedHandlerImpl : Responding with 403 status code\n```\n**Nguyên nhân.** `CsrfFilter` chặn mọi POST không mang token CSRF, kể cả khi đã đăng nhập. MockMvc không có lượt `/error` nên bạn thấy đúng 403 (curl qua cổng thật thì thấy 401 — s02 giải thích).\n\n**Sửa.** Thêm `.with(csrf())` (`SecurityMockMvcRequestPostProcessors.csrf`) cho mỗi POST: MockMvc gửi kèm một token hợp lệ. Tắt CSRF cho API là quyết định của chương 9, không phải cách làm test xanh.",
+          solution: "**Triệu chứng.** 403 chỉ ở POST; GET cùng lớp xanh, nên user giả đã tới request (không phải 401).\n\n**Bằng chứng.** Chạy lại riêng lớp đó với log DEBUG của security truyền cho JVM test, rồi đọc tệp output (lệnh chạy ở gốc project):\n```bash\nmvn -q -pl order -am test -Dtest='shop.order.OrderTest' -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.test.redirectTestOutputToFile=true \"-DargLine=-Xshare:off -Dlogging.level.org.springframework.security=DEBUG\"\ngrep -E 'Securing POST|CsrfFilter|AccessDeniedHandlerImpl' order/target/surefire-reports/shop.order.OrderTest-output.txt\n```\n```text\nDEBUG o.s.security.web.FilterChainProxy      : Securing POST /orders\nDEBUG o.s.security.web.csrf.CsrfFilter       : Invalid CSRF token found for http://localhost/orders\nDEBUG o.s.s.w.access.AccessDeniedHandlerImpl : Responding with 403 status code\n```\n**Nguyên nhân.** `CsrfFilter` chặn mọi POST không mang token CSRF, kể cả khi đã đăng nhập. MockMvc không có lượt `/error` nên bạn thấy đúng 403 (curl qua cổng thật thì thấy 401 — s02 giải thích).\n\n**Sửa.** Thêm `.with(csrf())` (`SecurityMockMvcRequestPostProcessors.csrf`) cho mỗi POST: MockMvc gửi kèm một token hợp lệ. Tắt CSRF cho API là quyết định của chương 9, không phải cách làm test xanh.",
         },
       ],
     },
@@ -219,19 +503,24 @@ class OrderTest {
       "`curl -i` trước khi nghĩ: mã trạng thái, `WWW-Authenticate`, `Set-Cookie`, `Location` đã kể gần hết câu chuyện.",
       "Thấy `Using generated security password` trong log của một môi trường thật nghĩa là cấu hình bảo mật thật chưa được nạp — coi là lỗi, không phải cảnh báo vô hại.",
       "401 cho một đường dẫn không tồn tại là bình thường: chain chạy trước DispatcherServlet.",
-      "Tự chạy `mvn -q test` trong workspace bạn sẽ thấy dòng `OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended` (đo được trên cả JDK 21 và 25): JVM chạy test tắt chia sẻ class (CDS) cho phần còn lại vì Mockito tự gắn agent. Vô hại; verify thêm `-DargLine=-Xshare:off` để không in dòng này.",
-      "Verify ghi log của test vào `order/target/surefire-reports/<lớp>-output.txt` thay vì in ra màn hình: muốn xem Spring Boot đã khởi động thế nào trong test, mở tệp đó.",
-      "Bí hẳn ở một buổi, hoặc muốn so với lời giải tham chiếu: `./labs/lab restore ssia <buổi đang làm>` (ở đây `s01`). Lệnh hỏi xác nhận, commit mọi thay đổi của bạn (kể cả tệp chưa theo dõi) vào một nhánh `backup/<thời điểm>` rồi dựng workspace ở cuối buổi đó bằng lời giải tham chiếu và chạy verify. Lấy lại code của mình: mục \"Lấy lại code của bạn\" trong `labs/ssia/README.md`.",
+      "Chạy `mvn -q test` bạn sẽ thấy dòng `OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended` (đo được trên cả JDK 21 và 25): JVM chạy test tắt chia sẻ class (CDS) cho phần còn lại vì Mockito tự gắn agent. Vô hại; thêm `-DargLine=-Xshare:off` để không in dòng này.",
+      "Thêm `-Dmaven.test.redirectTestOutputToFile=true` thì log của test được ghi vào `order/target/surefire-reports/<lớp>-output.txt` thay vì in ra màn hình: muốn xem Spring Boot đã khởi động thế nào trong test, mở tệp đó.",
+      "Bí hẳn ở một buổi, hoặc muốn so với lời giải tham chiếu: cuối mục Cách xử lý của mỗi buổi có bản đầy đủ của mọi tệp lời giải tạo hoặc sửa. Trước khi chép đè, commit mọi thay đổi của bạn (kể cả tệp chưa theo dõi) và đặt một nhánh `backup/<thời điểm>`; cách quay lui và lấy lại code của mình nằm ở mục A.6 của phụ lục A.",
     ],
     outcome: {
-      md: `order đã có Spring Security mặc định, bạn biết chain nào đang chạy và từng filter đứng ở đâu, bộ test gốc xanh lại mà bảo mật vẫn bật. Trên máy:
+      md: `order đã có Spring Security mặc định, bạn biết chain nào đang chạy và từng filter đứng ở đâu, bộ test gốc xanh lại mà bảo mật vẫn bật. Không có công cụ chấm: bạn tự kiểm từng dòng dưới đây trên project của mình (app chạy bằng jar vừa \`package\`).
 
-\`\`\`bash
-./labs/lab verify ssia s01
-\`\`\`
+| Kiểm | Phải thấy |
+|---|---|
+| \`curl -i localhost:8082/orders\` | \`401\`, kèm header \`WWW-Authenticate\` bắt đầu bằng \`Basic\` |
+| \`curl -i -u user:<mật khẩu trong log> localhost:8082/orders\` | \`200\` |
+| \`curl -i -u user:sai localhost:8082/orders\` | \`401\` |
+| Sổ tay: \`CHAIN_BEAN\` | đúng tên bean trong dòng TRACE \`Trying to match request against DefaultSecurityFilterChain defined as '…'\` của app bạn, và khớp lời giải |
+| Sổ tay: \`FILTERS\`, \`FILTER_COUNT\`, \`BEFORE_BASIC\`, \`AFTER_CSRF\` | đúng thứ tự trong dòng DEBUG \`Will secure any request with filters: …\` của app bạn, và khớp lời giải |
+| \`mvn -q -pl order -am test\` | bốn test gốc xanh: \`createsOrderAndListsIt\` (POST có CSRF → 201), \`unknownProductIs422\`, \`readinessIsUp\`, \`unreachableCatalogIs503\` |
+| \`S01TestsKeepSecurityTest\` (mã ở Cách xử lý, chép vào project) | bốn test xanh: MockMvc của \`OrderTest\` và \`OrderCatalogDownTest\` vẫn trả 401 cho \`GET /orders\` ẩn danh và 403 cho \`POST /orders\` đã đăng nhập thiếu token CSRF |
 
-Verify chạy Maven một lần (test của buổi ở \`order/src/test/java/lab/s01/\` và bốn test gốc của order), đo chain từ \`FilterChainProxy\` của context test để so với \`answers/s01.env\`. Output của test nằm trong \`order/target/surefire-reports/\`.`,
-      verifyOutput: "lab: kiểm s01\n  ✓ GET /orders không credential → 401\n  ✓ 401 kèm WWW-Authenticate: Basic\n  ✓ user mặc định + mật khẩu sinh ra → 200\n  ✓ mật khẩu sai → 401\n  ✓ answers/s01.env: CHAIN_BEAN khớp bean đang chạy\n  ✓ answers/s01.env: FILTERS đúng thứ tự thật\n  ✓ answers/s01.env: FILTER_COUNT, BEFORE_BASIC, AFTER_CSRF\n  ✓ test gốc: tạo và liệt kê đơn (POST có CSRF)\n  ✓ test gốc: sản phẩm không có → 422\n  ✓ test gốc: readiness UP\n  ✓ test gốc: catalog sập → 503\n  ✓ MockMvc của OrderTest vẫn chặn GET /orders ẩn danh\n  ✓ MockMvc của OrderCatalogDownTest vẫn chặn GET /orders ẩn danh\n  ✓ MockMvc của OrderTest vẫn đòi CSRF cho POST đã đăng nhập\n  ✓ MockMvc của OrderCatalogDownTest vẫn đòi CSRF cho POST đã đăng nhập\n  → 15/15 đạt",
+Đạt hết thì commit và đặt tag \`s01\`.`,
       projectDelta: "order là service đầu tiên của shop có bảo mật: endpoint nghiệp vụ đòi HTTP Basic, health vẫn mở cho probe, bộ test gốc đi qua chuỗi filter bảo mật bằng MockMvc.",
     },
     review: [
@@ -239,7 +528,7 @@ Verify chạy Maven một lần (test của buổi ở \`order/src/test/java/lab
       { q: "Cùng `GET /orders` không credential: curl nhận 401, trình duyệt bị chuyển tới `/login`. Ai quyết định?", a: "Entry point mà `ExceptionTranslationFilter` gọi: `DelegatingAuthenticationEntryPoint` chọn theo request — đòi `text/html` (không phải XHR) thì trang form login (302), còn lại dùng `BasicAuthenticationEntryPoint` (401 + `WWW-Authenticate: Basic`)." },
       { q: "Sau một request Basic thành công, request sau có cần gửi lại credential không? Bằng chứng?", a: "Có. Response 200 không có `Set-Cookie`: `BasicAuthenticationFilter` không lưu SecurityContext vào session, mỗi request xác thực lại. Cookie `JSESSIONID` chỉ xuất hiện ở response 401, do request được lưu lại để chuyển tiếp sau khi đăng nhập." },
       { q: "Vì sao `readinessIsUp` vẫn xanh còn ba test gốc khác đỏ 401?", a: "`/actuator/health/readiness` thuộc endpoint health mà chain actuator mở sẵn; ba test kia gọi `/orders`, cần xác thực." },
-      { q: "`answers/s01.env` được chấm thế nào mà không có đáp án viết sẵn trong test?", a: "Test lấy `FilterChainProxy` từ ApplicationContext, chọn chain khớp `GET /orders`, đọc danh sách filter và tên bean của chain đó ngay lúc chấm, rồi so với tệp của bạn." },
+      { q: "Không đọc log, làm sao lấy danh sách filter và tên bean của chain đang phục vụ `GET /orders` từ chính app đang chạy?", a: "Lấy bean `FilterChainProxy` từ ApplicationContext, chọn `SecurityFilterChain` khớp request `GET /orders`, đọc `getFilters()` và tên bean của chain đó. Đó là nguồn sự thật để đối chiếu năm khoá trong sổ tay: giá trị đo trên app của bạn, không phải đáp án chép sẵn." },
     ],
   },
 
@@ -319,20 +608,21 @@ flowchart TD
       { book: "Hình 2.2: filter gọi một authentication manager, manager gọi provider.", now: "Trên order, đối tượng mà `BasicAuthenticationFilter` gọi là một lớp bọc, phía sau là hai `ProviderManager` lồng nhau (của chain và toàn cục); provider xác thực username/password nằm ở một trong hai.", why: "Sách vẽ ở mức contract; đây là chi tiết hiện thực của bản đang chạy — chính là đáp án của nhiệm vụ mổ xẻ." },
     ],
     refs: [
+      { label: "Phụ lục A — Ứng dụng shop khởi đầu: mã nguồn bản gốc, lệnh build và quy ước làm việc (commit, quay lui, sổ tay)", href: "#/docs/springsec-A" },
       { label: "Sách, chương 2 — mục 2.2 Bức tranh tổng thể về thiết kế class (hình 2.2) và mục 2.3.1 (lỗi thiếu PasswordEncoder)", href: "#/docs/springsec-02" },
       { label: "Spring Security 7.1 — Servlet Authentication Architecture: SecurityContextHolder, ProviderManager (có cha), AuthenticationProvider", href: "https://docs.spring.io/spring-security/reference/7.1/servlet/authentication/architecture.html#servlet-authentication-providermanager" },
       { label: "Spring Security 7.1 — DaoAuthenticationProvider", href: "https://docs.spring.io/spring-security/reference/7.1/servlet/authentication/passwords/dao-authentication-provider.html" },
       { label: "Spring Security 7.1 — Password Storage: DelegatingPasswordEncoder và định dạng {id}", href: "https://docs.spring.io/spring-security/reference/7.1/features/authentication/password-storage.html#authentication-password-storage-dpe" },
       { label: "Spring Security 7.1 — Architecture: Logging", href: "https://docs.spring.io/spring-security/reference/7.1/servlet/architecture.html#servlet-logging" },
     ],
-    stateIn: "Đầu ra s01: order có bảo mật mặc định, `answers/s01.env` đúng, test gốc xanh. `./labs/lab begin ssia s02` kiểm đầu vào bằng verify của s01, chép test vào `order/src/test/java/lab/s02/` và gỡ `S01DefaultUserTest` (khai trong `labs/ssia/sessions/s02/retire`): sau sự cố của buổi này order có user riêng, user mặc định của Boot không còn. Debugger: mở `labs/ssia/work` trong IDE như một project Maven và chạy `shop.order.OrderApplication` ở chế độ Debug.",
-    stateOut: "order có bean `UserDetailsService` với user `john` / `12345` (mật khẩu lưu dạng `{noop}12345`), không còn user mặc định; `answers/s02.env` mô tả đúng đường đi của một lần đăng nhập Basic.",
+    stateIn: "Đầu ra s01 (tag `s01` trong project của bạn): order có bảo mật mặc định, sổ tay s01 đã đối chiếu, test gốc xanh. Debugger: mở thư mục `shop/` trong IDE như một project Maven và chạy `shop.order.OrderApplication` ở chế độ Debug.",
+    stateOut: "order có bean `UserDetailsService` với user `john` / `12345` (mật khẩu lưu dạng `{noop}12345`), không còn user mặc định; sổ tay s02 ghi đúng đường đi của một lần đăng nhập Basic; đã commit và đặt tag `s02`.",
     tasks: [
-      { id: "t1", text: "`./labs/lab begin ssia s02`. Chạy order với `--logging.level.org.springframework.security=TRACE`, gọi `/orders` ba lần: mật khẩu đúng, mật khẩu sai, không credential. Lưu ba đoạn log và đánh dấu dòng đầu tiên mà chúng khác nhau." },
-      { id: "t2", kind: "dissect", text: "Chạy `OrderApplication` từ IDE ở chế độ Debug, đặt breakpoint trong `BasicAuthenticationFilter.doFilterInternal` (ở lời gọi `authenticate`), gọi `curl -u user:<mật khẩu> localhost:8082/orders`, rồi Step Into cho tới `PasswordEncoder.matches`. Viết `answers/s02.env` (simple name của lớp): `MANAGER_WRAPPER` (lớp của đối tượng mà filter gọi `authenticate()`), `LOCAL_PROVIDERS` (provider của ProviderManager đầu tiên, cách nhau dấu phẩy), `PROVIDER` (provider thực sự xác thực username/password), `PROVIDER_IN` (`local` nếu provider đó thuộc ProviderManager đầu tiên, `parent` nếu thuộc ProviderManager cha), `USER_DETAILS_SERVICE` và `PASSWORD_ENCODER` (lớp mà provider đó giữ — không phải lớp bên trong encoder gọi tới)." },
+      { id: "t1", text: "Bắt đầu từ cuối buổi s01 (tag `s01` của bạn: `curl -i localhost:8082/orders` → 401, user `user` + mật khẩu trong log → 200, `mvn -q -pl order -am test` xanh). Chạy order với `--logging.level.org.springframework.security=TRACE`, gọi `/orders` ba lần: mật khẩu đúng, mật khẩu sai, không credential. Lưu ba đoạn log và đánh dấu dòng đầu tiên mà chúng khác nhau." },
+      { id: "t2", kind: "dissect", text: "Chạy `OrderApplication` từ IDE ở chế độ Debug, đặt breakpoint trong `BasicAuthenticationFilter.doFilterInternal` (ở lời gọi `authenticate`), gọi `curl -u user:<mật khẩu> localhost:8082/orders`, rồi Step Into cho tới `PasswordEncoder.matches`. Mở thư mục `shop/` trong IDE như một project Maven để chạy Debug. Ghi vào sổ tay sáu khoá (simple name của lớp): `MANAGER_WRAPPER` (lớp của đối tượng mà filter gọi `authenticate()`), `LOCAL_PROVIDERS` (provider của ProviderManager đầu tiên, cách nhau dấu phẩy), `PROVIDER` (provider thực sự xác thực username/password), `PROVIDER_IN` (`local` nếu provider đó thuộc ProviderManager đầu tiên, `parent` nếu thuộc ProviderManager cha), `USER_DETAILS_SERVICE` và `PASSWORD_ENCODER` (lớp mà provider đó giữ — không phải lớp bên trong encoder gọi tới)." },
       { id: "t3", text: "Vẫn tại breakpoint: xem `SecurityContextHolder.getContextHolderStrategy()` và trường `securityContextRepository` của filter. SecurityContext nằm ở đâu, có vào session không? Đối chiếu với `curl -i`: response 200 có `Set-Cookie` không?" },
-      { id: "t4", text: "Gây sự cố: `./labs/lab break ssia st02-no-prefix` (lab commit code của bạn trước). Một đồng nghiệp vừa thêm user `john` / `12345` cho order. Build, chạy, `curl -i -u john:12345 localhost:8082/orders`. Chẩn đoán theo trình tự (triệu chứng → log → stack trace → nguyên nhân) rồi sửa sao cho john đăng nhập được bằng đúng `12345`, không đổi username/mật khẩu, không tắt bảo mật. Đừng đọc `labs/ssia/breaks/` trước khi làm xong." },
-      { id: "t5", text: "Sau khi sửa, kiểm lại `answers/s02.env`: verify đo trên app lúc chấm, nên nếu cách sửa của bạn đổi lớp mà provider giữ thì đáp án cũng đổi. `./labs/lab verify ssia s02` phải đạt 7/7." },
+      { id: "t4", text: "Tự gây sự cố `st02-no-prefix`: commit code của bạn trước, rồi đóng vai một đồng nghiệp vừa thêm user `john` / `12345` cho order. Tạo `order/src/main/java/shop/order/config/ProjectConfig.java`: lớp `@Configuration` `ProjectConfig` (package `shop.order.config`) với đúng một bean `UserDetailsService userDetailsService()` trả `new InMemoryUserDetailsManager(User.withUsername(\"john\").password(\"12345\").authorities(\"read\").build())`; không khai bean nào khác. Build, chạy, `curl -i -u john:12345 localhost:8082/orders`. Chẩn đoán theo trình tự (triệu chứng → log → stack trace → nguyên nhân) rồi sửa sao cho john đăng nhập được bằng đúng `12345`, không đổi username/mật khẩu, không tắt bảo mật. Đừng mở Cách xử lý trước khi làm xong." },
+      { id: "t5", text: "Sau khi sửa, đo lại sáu khoá của sổ tay s02 trên app đã sửa (lặp lại phiên Debug của t2 với `john:12345`): nếu cách sửa của bạn đổi lớp mà provider giữ thì giá trị cũng đổi. Tự kiểm theo mục Kết quả mong muốn, đối chiếu sổ tay với lời giải, rồi commit và đặt tag `s02`." },
     ],
     hints: [
       "Ba đoạn TRACE giống nhau tới `Invoking BasicAuthenticationFilter (12/17)`. Dòng ngay sau tách chúng: `Found username 'user' in Basic Authorization header` hoặc `Did not process authentication request since failed to find username and password in Basic Authorization header`. Với mật khẩu sai, tiếp theo là `Failed to authenticate since password does not match stored value`.",
@@ -378,15 +668,15 @@ Hai trường hợp lỗi đều kết thúc bằng thêm một lượt \`Securi
 5. \`DaoAuthenticationProvider.additionalAuthenticationChecks\` → \`passwordEncoder.matches(…)\` trên một \`DelegatingPasswordEncoder\`; mật khẩu lưu là \`{noop}<uuid>\` nên nó giao cho encoder của id \`noop\`.
 6. \`createSuccessAuthentication\` trả token đã xác thực về filter; filter \`setContext\` vào \`SecurityContextHolder\` (\`ThreadLocalSecurityContextHolderStrategy\`) và \`saveContext\` bằng \`RequestAttributeSecurityContextRepository\` → không có session, không \`Set-Cookie\`.
 
-\`\`\`bash
-cat > answers/s02.env <<'EOF'
+Sổ tay của buổi:
+
+\`\`\`text
 MANAGER_WRAPPER=ObservationAuthenticationManager
 LOCAL_PROVIDERS=AnonymousAuthenticationProvider
 PROVIDER=DaoAuthenticationProvider
 PROVIDER_IN=parent
 USER_DETAILS_SERVICE=InMemoryUserDetailsManager
 PASSWORD_ENCODER=DelegatingPasswordEncoder
-EOF
 \`\`\`
 
 Sau khi sửa sự cố bằng tiền tố \`{noop}\`, cả sáu giá trị không đổi (bean của đồng nghiệp cũng là \`InMemoryUserDetailsManager\`).
@@ -426,7 +716,38 @@ UserDetails john = User.withUsername("john")
     .build();
 \`\`\`
 
-\`curl -u john:12345 localhost:8082/orders\` → \`[]\`. Chọn tiền tố thay vì bean \`NoOpPasswordEncoder\`: \`NoOpPasswordEncoder\` mang \`@Deprecated\` trong 7.1.2, còn tiền tố giữ đường để chương 4 chuyển sang \`{bcrypt}\` mà không đổi cấu hình. Bản lời giải: \`labs/ssia/sessions/s02/solution/\`.`,
+\`curl -u john:12345 localhost:8082/orders\` → \`[]\`. Chọn tiền tố thay vì bean \`NoOpPasswordEncoder\`: \`NoOpPasswordEncoder\` mang \`@Deprecated\` trong 7.1.2, còn tiền tố giữ đường để chương 4 chuyển sang \`{bcrypt}\` mà không đổi cấu hình.
+
+**Tệp đầy đủ của lời giải** (đường dẫn tính từ gốc project \`shop/\`)
+
+**\`order/src/main/java/shop/order/config/ProjectConfig.java\`**
+
+\`\`\`java
+package shop.order.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+
+/** User nội bộ gọi API của order, giữ trong bộ nhớ cho tới khi có bảng users (chương 3). */
+@Configuration
+public class ProjectConfig {
+
+  @Bean
+  UserDetailsService userDetailsService() {
+    // Sửa sự cố st02-no-prefix: chưa có bean PasswordEncoder nên DaoAuthenticationProvider dùng
+    // DelegatingPasswordEncoder; nó chọn encoder theo tiền tố {id}. {noop} = so chuỗi nguyên văn.
+    UserDetails john = User.withUsername("john")
+        .password("{noop}12345")
+        .authorities("read")
+        .build();
+    return new InMemoryUserDetailsManager(john);
+  }
+}
+\`\`\``,
     work: {
       patterns: [
         "Sau một thay đổi cấu hình, đăng nhập trả 401 cho cả mật khẩu đúng: trước khi sửa gì, phân biệt \"sai thông tin\" (chỉ DEBUG, `Bad credentials`) với \"lỗi trong lúc xác thực\" (ERROR + stack trace).",
@@ -454,14 +775,18 @@ UserDetails john = User.withUsername("john")
       "Đừng sửa lỗi thiếu tiền tố bằng `NoOpPasswordEncoder`: nó `@Deprecated` và khoá bạn vào mật khẩu chữ thường; `{noop}` vẫn đi qua `DelegatingPasswordEncoder` nên đổi sang `{bcrypt}` sau này không cần đổi cấu hình.",
     ],
     outcome: {
-      md: `Bạn đã đi trọn một lần đăng nhập Basic qua các lớp thật của 7.1.2, phân biệt được "sai mật khẩu" với "lỗi trong lúc xác thực", và sửa sự cố \`st02-no-prefix\`. Trên máy:
+      md: `Bạn đã đi trọn một lần đăng nhập Basic qua các lớp thật của 7.1.2, phân biệt được "sai mật khẩu" với "lỗi trong lúc xác thực", và sửa sự cố \`st02-no-prefix\`. Tự kiểm trên project của bạn (build lại rồi chạy jar):
 
-\`\`\`bash
-./labs/lab verify ssia s02
-\`\`\`
+| Kiểm | Phải thấy |
+|---|---|
+| \`curl -i -u john:12345 localhost:8082/orders\` | \`200\` |
+| \`curl -i -u john:54321 localhost:8082/orders\` | \`401\` |
+| Log khởi động | không còn dòng \`Using generated security password\`: user mặc định của Boot đã mất (\`curl -u user:<gì cũng được>\` → \`401\`) |
+| Log của request \`john:12345\` | không còn dòng ERROR \`IllegalArgumentException … password encoding prefix\` |
+| Sổ tay: \`MANAGER_WRAPPER\`, \`LOCAL_PROVIDERS\`, \`PROVIDER\`, \`PROVIDER_IN\`, \`USER_DETAILS_SERVICE\`, \`PASSWORD_ENCODER\` | khớp những gì bạn thấy trong debugger khi đi từ \`BasicAuthenticationFilter\` (lớp bọc, hai ProviderManager, provider, UserDetailsService, encoder), và khớp lời giải |
+| \`mvn -q -pl order -am test\` | xanh (test gốc dùng \`@WithMockUser\` nên không phụ thuộc user nào của app) |
 
-Verify đăng nhập bằng HTTP vào một context test chạy trên cổng ngẫu nhiên, rồi đi theo các đối tượng mà \`BasicAuthenticationFilter\` đang giữ (lớp bọc, các ProviderManager, provider, UserDetailsService, encoder) để so với \`answers/s02.env\`.`,
-      verifyOutput: "lab: kiểm s02\n  ✓ john:12345 → 200, john + mật khẩu sai → 401\n  ✓ user mặc định của Spring Boot không còn\n  ✓ answers/s02.env: MANAGER_WRAPPER\n  ✓ answers/s02.env: LOCAL_PROVIDERS\n  ✓ answers/s02.env: PROVIDER, PROVIDER_IN\n  ✓ answers/s02.env: USER_DETAILS_SERVICE\n  ✓ answers/s02.env: PASSWORD_ENCODER\n  → 7/7 đạt",
+Sáu khoá sổ tay là phần tự đối chiếu: không có gì đo hộ bạn ngoài debugger của chính bạn. Đạt hết thì commit và đặt tag \`s02\`.`,
       projectDelta: "order có user nội bộ `john` khai bằng bean `UserDetailsService` (mật khẩu `{noop}12345`, sẽ chuyển sang băm ở chương 4); user mặc định của Boot không còn.",
     },
     review: [
@@ -532,26 +857,27 @@ Cách thứ hai là lý do sách khuyên "chọn một kiểu và bám theo": nh
       { book: "Chain tự viết: `anyRequest().authenticated()` hoặc `permitAll()` cho mọi request.", now: "Phải tự mở health: `requestMatchers(EndpointRequest.to(HealthEndpoint.class)).permitAll()` (Boot 4: `org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest`, `org.springframework.boot.health.actuate.endpoint.HealthEndpoint`).", why: "Khi có bean SecurityFilterChain, `ManagementWebSecurityAutoConfiguration` lùi lại hoàn toàn; app của sách không có actuator nên không gặp." },
     ],
     refs: [
+      { label: "Phụ lục A — Ứng dụng shop khởi đầu: mã nguồn bản gốc, lệnh build và quy ước làm việc (commit, quay lui, sổ tay)", href: "#/docs/springsec-A" },
       { label: "Sách, chương 2 — mục 2.3 Ghi đè các cấu hình mặc định (2.3.1 → 2.3.5)", href: "#/docs/springsec-02" },
       { label: "Spring Security 7.1 — Java Configuration: HttpSecurity, nhiều lớp cấu hình", href: "https://docs.spring.io/spring-security/reference/7.1/servlet/configuration/java.html" },
       { label: "Spring Security 7.1 — In-Memory Authentication", href: "https://docs.spring.io/spring-security/reference/7.1/servlet/authentication/passwords/in-memory.html" },
       { label: "Spring Boot 4.1 — Spring Security: khi nào auto-configuration lùi lại", href: "https://docs.spring.io/spring-boot/4.1/reference/web/spring-security.html#web.security.spring-mvc" },
       { label: "Spring Boot 4.1 — Actuator: bảo mật endpoint (EndpointRequest)", href: "https://docs.spring.io/spring-boot/4.1/reference/actuator/endpoints.html#actuator.endpoints.security" },
     ],
-    stateIn: "Đầu ra s02: order có `ProjectConfig` với bean UserDetailsService (john, `{noop}12345`), chain vẫn là `managementSecurityFilterChain`. `./labs/lab begin ssia s03` kiểm đầu vào bằng verify của s02, chép test vào `order/src/test/java/lab/s03/`, và gỡ `S01AnswersTest`, `S02AnswersTest` (khai trong `labs/ssia/sessions/s03/retire`): đáp án của hai buổi đó mô tả chain và provider trước khi bạn ghi đè. `answers/s01.env` vẫn ở lại — buổi này đọc khoá `FILTERS` của nó.",
-    stateOut: "order có hai lớp cấu hình của bạn: một lớp khai `SecurityFilterChain` (health mở, còn lại HTTP Basic), một lớp khai `UserDetailsService` và `PasswordEncoder`; `ProjectConfig` đã xoá; `answers/s03.env` mô tả chain mới.",
+    stateIn: "Đầu ra s02 (tag `s02`): order có `ProjectConfig` với bean UserDetailsService (john, `{noop}12345`), chain vẫn là `managementSecurityFilterChain`. Sổ tay s01 và s02 mô tả chain và provider trước khi bạn ghi đè; buổi này đọc lại khoá `FILTERS` của sổ tay s01.",
+    stateOut: "order có hai lớp cấu hình của bạn: một lớp khai `SecurityFilterChain` (health mở, còn lại HTTP Basic), một lớp khai `UserDetailsService` và `PasswordEncoder`; `ProjectConfig` đã xoá; sổ tay s03 mô tả chain mới; đã commit và đặt tag `s03`.",
     tasks: [
-      { id: "t1", text: "`./labs/lab begin ssia s03`. Trên app hiện tại, ghi lại `curl -i localhost:8082/actuator/health/liveness` và `curl -i localhost:8082/login` để so sau." },
+      { id: "t1", text: "Bắt đầu từ cuối buổi s02 (tag `s02`: `ProjectConfig` với john / `{noop}12345`, `curl -u john:12345 localhost:8082/orders` → 200). Trên app hiện tại, ghi lại `curl -i localhost:8082/actuator/health/liveness` và `curl -i localhost:8082/login` để so sau." },
       { id: "t2", text: "Viết lớp cấu hình luật web (tên tuỳ bạn, ví dụ `WebAuthorizationConfig` trong `shop.order.config`) với một bean `SecurityFilterChain`: `httpBasic`; `/actuator/health` cùng các đường dẫn con của nó (`liveness`, `readiness`) mở cho người chưa đăng nhập; mọi request khác `authenticated()`. Không mở `/actuator` hay `/actuator/**`." },
-      { id: "t3", text: "Viết lớp cấu hình quản lý user (ví dụ `UserManagementConfig`) với bean `UserDetailsService` giữ user `john` / `12345` và bean `PasswordEncoder`. Xoá `ProjectConfig`. Verify kiểm: đúng một bean mỗi loại, provider xác thực Basic dùng đúng instance đó, và bean chain không nằm cùng lớp với hai bean kia." },
-      { id: "t4", kind: "dissect", text: "Chạy lại với `--logging.level.org.springframework.security=DEBUG`, đọc dòng `Will secure any request with filters:` mới và viết `answers/s03.env`: `FILTER_COUNT` (số filter của chain của bạn), `REMOVED_FILTERS` (các filter có trong `FILTERS` của `answers/s01.env` mà nay không còn, cách nhau dấu phẩy, thứ tự tuỳ ý), `LOGIN_PAGE_STATUS` (mã trạng thái của `curl -i localhost:8082/login` khi không đăng nhập). Với mỗi filter đã mất, viết một câu: lời gọi nào của chain actuator đã thêm nó." },
-      { id: "t5", text: "Thử cách của listing 2.10 rồi bỏ đi: bỏ bean UserDetailsService, đăng ký john bằng `http.userDetailsService(new InMemoryUserDetailsManager(...))` trong chain, bean PasswordEncoder là `NoOpPasswordEncoder` (mật khẩu `12345` trần). Khởi động: log còn `Using generated security password` không? Gọi `/orders` bằng `user` và mật khẩu đó. Giải thích kết quả bằng hai ProviderManager của s02. Trước khi thử, commit t3 vào git của workspace (`git add -A && git commit -m t3` trong `labs/ssia/work`); thử xong chạy `git stash -u` — cả tệp đã sửa lẫn tệp mới tạo vào stash, cây làm việc về đúng t3 (`git stash drop` nếu không cần giữ)." },
-      { id: "t6", text: "`./labs/lab verify ssia s03` đạt 11/11. Chạy thêm cả bộ test: `cd labs/ssia/work && mvn -q test` — test còn hiệu lực của s01, s02 và test gốc vẫn xanh." },
+      { id: "t3", text: "Viết lớp cấu hình quản lý user (ví dụ `UserManagementConfig`) với bean `UserDetailsService` giữ user `john` / `12345` và bean `PasswordEncoder`. Xoá `ProjectConfig`. Tiêu chí: đúng một bean mỗi loại, provider xác thực Basic dùng đúng hai instance đó, và bean chain không nằm cùng lớp với hai bean kia." },
+      { id: "t4", kind: "dissect", text: "Chạy lại với `--logging.level.org.springframework.security=DEBUG`, đọc dòng `Will secure any request with filters:` mới và ghi vào sổ tay: `FILTER_COUNT` (số filter của chain của bạn), `REMOVED_FILTERS` (các filter có trong `FILTERS` của sổ tay s01 mà nay không còn, cách nhau dấu phẩy, thứ tự tuỳ ý), `LOGIN_PAGE_STATUS` (mã trạng thái của `curl -i localhost:8082/login` khi không đăng nhập). Với mỗi filter đã mất, viết một câu: lời gọi nào của chain actuator đã thêm nó." },
+      { id: "t5", text: "Thử cách của listing 2.10 rồi bỏ đi: bỏ bean UserDetailsService, đăng ký john bằng `http.userDetailsService(new InMemoryUserDetailsManager(...))` trong chain, bean PasswordEncoder là `NoOpPasswordEncoder` (mật khẩu `12345` trần). Khởi động: log còn `Using generated security password` không? Gọi `/orders` bằng `user` và mật khẩu đó. Giải thích kết quả bằng hai ProviderManager của s02. Trước khi thử, commit t3 vào git của project (`git add -A && git commit -m t3` ở gốc `shop/`); thử xong chạy `git stash -u` — cả tệp đã sửa lẫn tệp mới tạo vào stash, cây làm việc về đúng t3 (`git stash drop` nếu không cần giữ)." },
+      { id: "t6", text: "Tự kiểm theo mục Kết quả mong muốn. Chạy thêm cả bộ test ở gốc project: `mvn -q test` — test gốc và `S01TestsKeepSecurityTest` của s01 (nếu bạn đã chép vào) vẫn xanh. Đạt hết thì commit và đặt tag `s03`." },
     ],
     hints: [
       "Chỉ ghi `.requestMatchers(\"/actuator/health\").permitAll()` thì `/actuator/health/liveness` vẫn 401: mẫu đường dẫn đó chỉ khớp đúng một đường dẫn. Cách Boot tự làm: `.requestMatchers(EndpointRequest.to(HealthEndpoint.class)).permitAll()` — khớp health và mọi nhóm con, theo `management.endpoints.web.base-path`.",
       "`john:12345` bị 401 sau khi thêm bean `NoOpPasswordEncoder`? NoOp so nguyên chuỗi: mật khẩu đã lưu `{noop}12345` khác `12345`. Hoặc bỏ tiền tố, hoặc dùng `PasswordEncoderFactories.createDelegatingPasswordEncoder()` làm bean (nó hiểu `{noop}`).",
-      "Verify báo SecurityFilterChain và UserDetailsService \"cùng khai trong\" một lớp: test nhìn lớp chứa phương thức `@Bean`, không nhìn tên. Chuyển bean chain sang một lớp `@Configuration` khác.",
+      "SecurityFilterChain và UserDetailsService \"cùng khai trong\" một lớp là chưa đạt yêu cầu tách: tiêu chí nhìn lớp chứa phương thức `@Bean`, không nhìn tên lớp. Chuyển bean chain sang một lớp `@Configuration` khác.",
       "`REMOVED_FILTERS`: đặt dòng `Will secure any request with filters` của s01 cạnh dòng mới. Mỗi filter mất đi đều do một lời gọi của chain actuator mà chain của bạn không có — xem lại mã của `managementSecurityFilterChain` ở mục Tư duy của s01.",
       "Đừng thêm `throws Exception` chỉ vì sách có: trong 7.1.2 `HttpSecurity.build()` và các phương thức cấu hình không khai checked exception.",
     ],
@@ -622,12 +948,12 @@ curl -i -H 'Accept: text/html' localhost:8082/orders    # 401 + WWW-Authenticate
 DEBUG … o.s.s.web.DefaultSecurityFilterChain : Will secure any request with filters: DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter, HeaderWriterFilter, CsrfFilter, LogoutFilter, BasicAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter, ExceptionTranslationFilter, AuthorizationFilter
 \`\`\`
 
-\`\`\`bash
-cat > answers/s03.env <<'EOF'
+Sổ tay của buổi:
+
+\`\`\`text
 FILTER_COUNT=12
 REMOVED_FILTERS=CorsFilter,UsernamePasswordAuthenticationFilter,DefaultResourcesFilter,DefaultLoginPageGeneratingFilter,DefaultLogoutPageGeneratingFilter
 LOGIN_PAGE_STATUS=401
-EOF
 \`\`\`
 
 \`CorsFilter\` do \`http.cors(withDefaults())\` của chain actuator; bốn filter còn lại do \`formLogin(withDefaults())\` (xử lý \`POST /login\`, vẽ trang login/logout và tài nguyên của chúng). \`LogoutFilter\` vẫn còn vì \`HttpSecurity\` bật logout sẵn.
@@ -650,7 +976,75 @@ curl -s -o /dev/null -w '%{http_code}\\n' -u john:12345 localhost:8082/orders   
 
 **6. Provider tự viết (mục 2.3.4) — để biết, không giữ**
 
-Một \`@Component\` hiện thực \`AuthenticationProvider\` (listing 2.13) làm log khởi động có \`WARN … Global AuthenticationManager configured with an AuthenticationProvider bean. UserDetailsService beans will not be used by Spring Security for automatically configuring username/password login…\`, và ProviderManager cha chỉ còn provider đó. Chương 6 mới viết provider thật. Bản lời giải: \`labs/ssia/sessions/s03/solution/\`.`,
+Một \`@Component\` hiện thực \`AuthenticationProvider\` (listing 2.13) làm log khởi động có \`WARN … Global AuthenticationManager configured with an AuthenticationProvider bean. UserDetailsService beans will not be used by Spring Security for automatically configuring username/password login…\`, và ProviderManager cha chỉ còn provider đó. Chương 6 mới viết provider thật.
+
+**Tệp đầy đủ của lời giải** (đường dẫn tính từ gốc project \`shop/\`). Lời giải cũng **xoá** \`order/src/main/java/shop/order/config/ProjectConfig.java\`.
+
+**\`order/src/main/java/shop/order/config/UserManagementConfig.java\`**
+
+\`\`\`java
+package shop.order.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+
+/** Quản lý user và mật khẩu của order: ai tồn tại, mật khẩu kiểm bằng gì. */
+@Configuration
+public class UserManagementConfig {
+
+  @Bean
+  UserDetailsService userDetailsService() {
+    UserDetails john = User.withUsername("john")
+        .password("{noop}12345")
+        .authorities("read")
+        .build();
+    return new InMemoryUserDetailsManager(john);
+  }
+
+  // Cùng loại encoder mà DaoAuthenticationProvider tự tạo khi không có bean, nhưng giờ là bean của bạn:
+  // inject được vào nơi khác (vd. khi tạo user mới) và đổi được ở một chỗ.
+  @Bean
+  PasswordEncoder passwordEncoder() {
+    return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+  }
+}
+\`\`\`
+
+**\`order/src/main/java/shop/order/config/WebAuthorizationConfig.java\`**
+
+\`\`\`java
+package shop.order.config;
+
+import static org.springframework.security.config.Customizer.withDefaults;
+
+import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+/** Luật ở mức endpoint của order: health mở cho probe, mọi thứ khác cần đăng nhập bằng HTTP Basic. */
+@Configuration
+public class WebAuthorizationConfig {
+
+  @Bean
+  SecurityFilterChain securityFilterChain(HttpSecurity http) {
+    http.httpBasic(withDefaults());
+    http.authorizeHttpRequests(c -> c
+        // /actuator/health và /actuator/health/** (liveness, readiness), theo base-path của actuator
+        .requestMatchers(EndpointRequest.to(HealthEndpoint.class)).permitAll()
+        .anyRequest().authenticated());
+    return http.build();
+  }
+}
+\`\`\``,
     work: {
       patterns: [
         "Bật bảo mật cho một service có probe Kubernetes: viết chain riêng mà quên health thì pod không bao giờ Ready (probe nhận 401).",
@@ -675,18 +1069,28 @@ Một \`@Component\` hiện thực \`AuthenticationProvider\` (listing 2.13) là
       "Thấy `Using generated security password` sau khi đã viết cấu hình nghĩa là vẫn còn một user mặc định ở AuthenticationManager cha: tìm xem bean UserDetailsService nào còn thiếu.",
       "Bean encoder của lời giải là `PasswordEncoderFactories.createDelegatingPasswordEncoder()` chứ không phải `NoOpPasswordEncoder` như sách: Delegating chọn encoder theo tiền tố `{noop}`, nên chương 4 đổi sang băm mà không phải đổi bean.",
       "Một app, một kiểu cấu hình: bean `UserDetailsService` + bean `PasswordEncoder` là kiểu khớp với Spring Boot, vì Boot lùi lại khi thấy bean.",
-      "Buổi này `begin` gỡ `S01AnswersTest` và `S02AnswersTest` (`labs/ssia/sessions/s03/retire`): đáp án của chúng mô tả chain và provider trước khi ghi đè. `S01ProtectedTest`, `S02LoginTest` vẫn đúng và vẫn chạy trong `mvn test`; nếu chạy lại `./labs/lab verify ssia s01`, các dòng của test đã gỡ sẽ báo `không chạy`.",
+      "Sổ tay s01 và s02 mô tả chain và provider trước khi bạn ghi đè: từ buổi này chúng không còn khớp app đang chạy (chain 12 filter thay vì 17, bean chain mang tên của bạn). Giữ nguyên chúng làm mốc so sánh, đừng sửa cho khớp. Các điều kiện hành vi của s01 và s02 thì vẫn đúng: `/orders` ẩn danh → 401, `john:12345` → 200.",
       "Không có `formLogin` thì không có `/login`: trình duyệt gọi `/orders` sẽ thấy hộp thoại Basic thay vì trang form.",
     ],
     outcome: {
-      md: `Cấu hình bảo mật của order giờ là của bạn, tách hai lớp, không còn user hay chain nào do Boot thêm hộ — và bạn biết vì sao cách viết của listing 2.10 nguy hiểm trên Boot. Trên máy:
+      md: `Cấu hình bảo mật của order giờ là của bạn, tách hai lớp, không còn user hay chain nào do Boot thêm hộ — và bạn biết vì sao cách viết của listing 2.10 nguy hiểm trên Boot. Tự kiểm trên project của bạn:
 
-\`\`\`bash
-./labs/lab verify ssia s03
-\`\`\`
+| Kiểm | Phải thấy |
+|---|---|
+| \`curl -i localhost:8082/actuator/health\` | \`200\` |
+| \`curl -i localhost:8082/actuator/health/liveness\` | \`200\` |
+| \`curl -i localhost:8082/actuator\` | \`401\` |
+| \`curl -i localhost:8082/orders\` | \`401\` |
+| \`curl -i -u john:12345 localhost:8082/orders\` | \`200\` |
+| Soát mã: bean \`SecurityFilterChain\` | đúng một bean, do bạn khai (không còn chain nào của \`org.springframework.*\`) |
+| Soát mã: bean \`UserDetailsService\` và \`PasswordEncoder\` | mỗi loại đúng một bean; trong debugger (như t2 của s02), \`DaoAuthenticationProvider\` giữ đúng hai instance đó |
+| Soát mã: hai lớp cấu hình | phương thức \`@Bean\` của chain nằm ở lớp khác với lớp khai \`UserDetailsService\` và \`PasswordEncoder\`; tên lớp tuỳ bạn |
+| Sổ tay: \`FILTER_COUNT\` | bằng số filter trong dòng \`Will secure any request with filters\` mới |
+| Sổ tay: \`REMOVED_FILTERS\` | đúng các filter có trong \`FILTERS\` của sổ tay s01 mà chain mới không còn (thứ tự tuỳ ý) |
+| Sổ tay: \`LOGIN_PAGE_STATUS\` | đúng mã của \`curl -i localhost:8082/login\` khi không đăng nhập |
+| \`mvn -q test\` | xanh |
 
-Verify chỉ nhìn bean theo kiểu của Spring Security và lớp khai báo chúng, nên tên lớp của bạn tuỳ ý; \`REMOVED_FILTERS\` được so với chain đang chạy và khoá \`FILTERS\` trong \`answers/s01.env\`.`,
-      verifyOutput: "lab: kiểm s03\n  ✓ /actuator/health không đăng nhập → 200\n  ✓ /actuator/health/liveness không đăng nhập → 200\n  ✓ /actuator không đăng nhập → 401\n  ✓ /orders không đăng nhập → 401\n  ✓ john:12345 → 200\n  ✓ đúng một SecurityFilterChain, do bạn khai\n  ✓ provider dùng bean UserDetailsService và PasswordEncoder của bạn\n  ✓ user/mật khẩu và luật web ở hai lớp cấu hình khác nhau\n  ✓ answers/s03.env: FILTER_COUNT\n  ✓ answers/s03.env: REMOVED_FILTERS\n  ✓ answers/s03.env: LOGIN_PAGE_STATUS\n  → 11/11 đạt",
+Ba dòng "soát mã" là phần tự đối chiếu với lời giải. Đạt hết thì commit và đặt tag \`s03\`.`,
       projectDelta: "order có `WebAuthorizationConfig` (luật endpoint) và `UserManagementConfig` (user, encoder). Các chương sau sửa đúng hai lớp này: chương 3 thay user trong bộ nhớ bằng DB, chương 4 đổi encoder, chương 5 thêm filter vào chain.",
     },
     review: [

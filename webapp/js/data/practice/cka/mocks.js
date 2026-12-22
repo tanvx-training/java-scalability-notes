@@ -1,9 +1,7 @@
 // Đề mock của chương trình CKA (spec mục 6, 12). Hình dạng: { id, title, durationMin,
 //   questions: [{ id, domain, weight, context, text, solution }] } — check-data PR10.
-// Id đề và id câu là khoá lưu tiến độ: đặt một lần, không đổi. Script dựng/chấm ở labs/cka/mocks/<id>/
-// (setup.sh, score.sh; bảng TABLE của score.sh phải trùng id, domain, weight dưới đây — check-data PR11). `solution`
-// của từng câu là cách làm của labs/cka/mocks/<id>/files/solve.sh (cùng lệnh; solve.sh chỉ thêm --dry-run | apply
-// để chạy lại được và vòng chờ), mà s52/apply.sh (m1) và s53/apply.sh (m2) chạy và đòi 100/100.
+// Id đề và id câu là khoá lưu tiến độ: đặt một lần, không đổi. Chỉ có nội dung: `solution`
+// của từng câu là cách làm đã chạy thật và đạt 100/100 trên cluster khi soạn đề.
 
 const M1_ALL = "Mọi câu làm trên `cka-cp` (control plane, user ubuntu, `kubectl`/`helm` sẵn), trừ khi câu ghi node khác. Tệp đáp án ghi vào `/opt/m1/` đúng tên câu yêu cầu. Câu nào cần đồ dựng sẵn thì có khối **Chuẩn bị**: chạy khối đó trước khi bấm giờ câu (đề thật đã dựng sẵn; khối này thay phần đó). Chuẩn bị chung, một lần: `alias k=kubectl`, rồi `sudo mkdir -p /opt/m1 && sudo chown $USER /opt/m1`.";
 const M2_ALL = "Mọi câu làm trên `cka-cp` (control plane, user ubuntu, `kubectl`/`kubeadm` sẵn), trừ khi câu ghi node khác. Tệp đáp án ghi vào `/opt/m2/` đúng tên câu yêu cầu. Câu nào cần đồ dựng sẵn thì có khối **Chuẩn bị**: chạy khối đó trước khi bấm giờ câu (đề thật đã dựng sẵn; khối này thay phần đó). Chuẩn bị chung, một lần: `alias k=kubectl`, `export do='--dry-run=client -o yaml'`, rồi `sudo mkdir -p /opt/m2 && sudo chown $USER /opt/m2`. Cluster dùng chung cho cả 16 câu (đề thật mỗi câu một cluster): sự cố ở một câu có thể làm câu khác chưa làm được — đọc lướt hết đề trước.";

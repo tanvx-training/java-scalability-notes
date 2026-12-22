@@ -1,4 +1,4 @@
-// 🛠️ Thực hành — module toàn cục: chương trình thực hành trên lab thật.
+// 🛠️ Thực hành — module toàn cục: chương trình thực hành theo buổi, chỉ có nội dung.
 // View này không biết chương trình cụ thể nào; mọi thứ riêng nằm ở data/practice/<id>/.
 //
 // Route: #/practice                 → danh sách chương trình (một chương trình thì vào thẳng)
@@ -90,7 +90,7 @@ function renderList(root) {
   }
   const state = practiceState();
   const page = h("div", { class: "page pr-page" },
-    pageHead("Thực hành", "Chương trình thực hành trên lab thật, từng buổi có tiêu chí xong rõ ràng."));
+    pageHead("Thực hành", "Chương trình thực hành theo buổi: bạn tự dựng môi trường, mỗi buổi có tiêu chí xong rõ ràng."));
   if (!PROGRAMS.length) {
     page.append(emptyState("Chưa có chương trình nào"));
   } else {

@@ -219,8 +219,8 @@ export function openOverlay({ title, head, body, foot, onClose, className = "" }
   const closeBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Đóng" }, icon("x"));
   panel.append(
     h("div", { class: "overlay-head" }, head || h("strong", {}, title || ""), closeBtn),
-    body,
-    foot || null);
+    body);
+  if (foot) panel.append(foot); // append() gốc in chữ "null" cho null
   const overlay = h("div", { class: "overlay" }, panel);
   let closed = false;
   function close() {
