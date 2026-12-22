@@ -22,7 +22,7 @@ function renderIndex(root) {
   cleanup();
   const page = h("div", { class: "page" });
   page.append(pageHead(
-    "🧪 Labs thực hành",
+    "Labs thực hành",
     `${labs.length} bài mô phỏng đề CKAD (100% thực hành). Mở cluster thật (minikube/kind/Killercoda), tự làm trong thời gian mục tiêu rồi mới xem lời giải.`
   ));
 
@@ -54,8 +54,8 @@ function renderIndex(root) {
               h("div", { class: "lab-title" }, `${lab.id.replace("lab", "Lab ")}. ${lab.title}`),
               h("div", { class: "flex flex-wrap", style: "margin-top:6px" },
                 domainBadge(lab.domain), diffBadge(lab.difficulty),
-                h("span", { class: "badge" }, `🎯 ${lab.timeLimitMin} phút`))),
-            h("span", { class: "faint" }, "Làm bài →")))
+                h("span", { class: "badge" }, `${lab.timeLimitMin} phút`))),
+            h("span", { class: "faint" }, "Làm bài")))
       );
     }
   }
@@ -77,17 +77,17 @@ function renderLab(root, lab) {
       h("h1", {}, `${lab.id.replace("lab", "Lab ")}. ${lab.title}`),
       h("div", { class: "flex flex-wrap", style: "margin-top:8px" },
         domainBadge(lab.domain), diffBadge(lab.difficulty),
-        h("span", { class: "badge" }, `🎯 Mục tiêu: ${lab.timeLimitMin} phút`)))
+        h("span", { class: "badge" }, `Mục tiêu: ${lab.timeLimitMin} phút`)))
   );
 
   // Đồng hồ bấm giờ
   let elapsed = 0;
   let running = false;
   const clock = h("span", { class: "exam-timer" }, "00:00");
-  const startBtn = h("button", { class: "btn btn-sm btn-primary" }, "▶ Bắt đầu");
+  const startBtn = h("button", { class: "btn btn-sm btn-primary" }, "Bắt đầu");
   startBtn.addEventListener("click", () => {
     running = !running;
-    startBtn.textContent = running ? "⏸ Tạm dừng" : "▶ Tiếp tục";
+    startBtn.textContent = running ? "Tạm dừng" : "Tiếp tục";
     if (running && !watchId) {
       watchId = setInterval(() => {
         if (!running) return;
@@ -117,7 +117,7 @@ function renderLab(root, lab) {
   });
   page.append(
     h("div", { class: "card" },
-      h("strong", {}, "📋 Đề bài"),
+      h("strong", {}, "Đề bài"),
       scenario,
       h("div", { style: "font-weight:700;margin-top:12px" }, "Yêu cầu:"),
       taskList)
@@ -129,7 +129,7 @@ function renderLab(root, lab) {
     lab.hints.forEach((hint, i) => {
       hintsWrap.append(
         h("details", { class: "reveal" },
-          h("summary", {}, `💡 Gợi ý ${i + 1}`),
+          h("summary", {}, `Gợi ý ${i + 1}`),
           h("div", { class: "reveal-body", html: inlineMd(hint) }))
       );
     });
@@ -143,7 +143,7 @@ function renderLab(root, lab) {
   mdInto(verifyBody, lab.verify);
   page.append(
     h("details", { class: "reveal" },
-      h("summary", {}, "🔓 Xem lời giải"),
+      h("summary", {}, "Xem lời giải"),
       solBody),
     h("details", { class: "reveal" },
       h("summary", {}, "✔️ Cách kiểm chứng (verify)"),

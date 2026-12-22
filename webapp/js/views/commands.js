@@ -3,7 +3,8 @@
 // Cơ chế chung: ghim mục hay dùng, lọc theo chứng chỉ, chế độ gọn
 // (thu nhỏ + ẩn sidebar để mở cạnh terminal), gợi ý tra docs trong phòng thi.
 
-import { h, pageHead, inlineMd, codeNode, certBadge } from "../lib/ui.js";
+import { h, pageHead, inlineMd, codeNode, certBadge, toast } from "../lib/ui.js";
+import { icon } from "../lib/icons.js";
 import { escapeHtml } from "../lib/markdown.js";
 import { store } from "../lib/store.js";
 import { commands } from "../data/kubernetes/commands.js";
@@ -17,10 +18,10 @@ const ALL_CMDS = [...commands, ...adminCommands];
 const CERT_KEYS = ["CKAD", "CKA", "CKS"];
 
 const TABS = [
-  { id: "", label: "⌨️ Lệnh" },
-  { id: "yaml", label: "📄 YAML mẫu" },
-  { id: "playbooks", label: "📋 Quy trình" },
-  { id: "examday", label: "🎒 Trước giờ thi" },
+  { id: "", label: "Lệnh" },
+  { id: "yaml", label: "YAML mẫu" },
+  { id: "playbooks", label: "Quy trình" },
+  { id: "examday", label: "Trước giờ thi" },
 ];
 
 let keyHandler = null;
@@ -34,11 +35,12 @@ export function cleanup() {
 const getPins = () => store.get("ref.pins", {});
 
 function pinButton(id, onChange) {
-  const btn = h("button", { class: "pin-btn", title: "Ghim mục này" });
+  const btn = h("button", { class: "pin-btn", type: "button", "aria-label": "Ghim mục này" }, icon("pin"));
   const sync = () => {
     const on = !!getPins()[id];
-    btn.textContent = on ? "★" : "☆";
     btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", String(on));
+    btn.title = on ? "Bỏ ghim" : "Ghim mục này lên đầu";
   };
   btn.addEventListener("click", (e) => {
     e.preventDefault();
@@ -89,12 +91,12 @@ const matchCert = (certs) => {
 
 function lessonChip(lesson) {
   if (!lesson) return null;
-  return h("a", { class: "chip", href: `#/roadmap/${lesson.track}/${lesson.item}` }, `🎓 ${lesson.label}`);
+  return h("a", { class: "chip", href: `#/roadmap/${lesson.track}/${lesson.item}` }, `${lesson.label}`);
 }
 
 function docsHintLine(hint) {
   if (!hint) return null;
-  return h("p", { class: "docs-hint", html: "📖 " + inlineMd(hint) });
+  return h("p", { class: "docs-hint", html: inlineMd(hint) });
 }
 
 function searchBox(placeholder) {
@@ -121,7 +123,7 @@ export function render(root, params) {
   const compactBtn = h("button", { class: "btn btn-sm" });
   const syncCompact = () => {
     const on = document.body.classList.contains("compact-mode");
-    compactBtn.textContent = on ? "🗖 Thoát chế độ gọn" : "🗜️ Chế độ gọn";
+    compactBtn.textContent = on ? "Thoát chế độ gọn" : "Chế độ gọn";
   };
   compactBtn.addEventListener("click", () => {
     const on = !document.body.classList.contains("compact-mode");
@@ -134,11 +136,11 @@ export function render(root, params) {
   page.append(
     h("div", { class: "page-head" },
       h("div", { class: "flex spread flex-wrap" },
-        h("h1", {}, "⚡ Thực hành nhanh"),
+        h("h1", {}, "Thực hành nhanh"),
         compactBtn),
       h("p", { class: "sub" },
         "Tra cứu khi đang làm lab: lệnh, YAML mẫu và quy trình thuộc lòng — kèm gợi ý tìm trong docs được phép dùng lúc thi. Nhấn ",
-        h("span", { class: "kbd" }, "/"), " để tìm, ☆ để ghim mục hay dùng lên đầu.")),
+        h("span", { class: "kbd" }, "/"), " để tìm, bấm ghim để đưa mục hay dùng lên đầu.")),
     h("div", { class: "tab-bar" },
       TABS.map((t) =>
         h("a", {
@@ -185,18 +187,18 @@ function renderCommands(body) {
 
   function row(c) {
     const cat = COMMAND_CATEGORIES[c.category];
-    const copyBtn = h("button", { class: "icon-btn", title: "Copy lệnh" }, "📋");
+    const copyBtn = h("button", { class: "icon-btn", type: "button", title: "Copy lệnh", "aria-label": "Copy lệnh" }, icon("copy"));
     copyBtn.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(c.cmd); copyBtn.textContent = "✓"; }
-      catch { copyBtn.textContent = "✗"; }
-      setTimeout(() => (copyBtn.textContent = "📋"), 1200);
+      try { await navigator.clipboard.writeText(c.cmd); copyBtn.replaceChildren(icon("check")); }
+      catch { toast("Trình duyệt chặn copy. Hãy chọn lệnh rồi copy tay.", "error"); }
+      setTimeout(() => copyBtn.replaceChildren(icon("copy")), 1200);
     });
     return h("div", { class: "cmd-row", id: c.id },
       h("div", { class: "cmd-desc" },
         pinButton(c.id, refresh),
-        cat ? h("span", { class: "badge badge-blue" }, cat.label) : null,
+        cat ? h("span", { class: "badge" }, cat.label) : null,
         (c.certs || []).map((k) => certBadge(k)),
-        h("span", {}, c.desc)),
+        h("span", { html: inlineMd(c.desc) })),
       h("div", { class: "cmd-line" },
         h("code", { html: escapeHtml(c.cmd) }), copyBtn));
   }
@@ -218,7 +220,7 @@ function renderCommands(body) {
     counter.textContent = `${matched.length} lệnh`;
     list.innerHTML = "";
     if (pinned.length) {
-      list.append(h("div", { class: "pin-head" }, "📌 Đã ghim"));
+      list.append(h("div", { class: "pin-head" }, "Đã ghim"));
       pinned.forEach((c) => list.append(row(c)));
       list.append(h("hr", { class: "sep" }));
     }
@@ -268,7 +270,7 @@ function renderYaml(body) {
         pinButton(s.id, refresh)));
     const code = codeNode(s.code);
     if (code) el.append(code);
-    if (s.note) el.append(h("p", { class: "small", style: "margin:8px 0 0", html: "💡 " + inlineMd(s.note) }));
+    if (s.note) el.append(h("p", { class: "small", style: "margin:8px 0 0", html: inlineMd(s.note) }));
     const hint = docsHintLine(s.docsHint);
     if (hint) el.append(hint);
     const lc = lessonChip(s.lesson);
@@ -293,7 +295,7 @@ function renderYaml(body) {
     counter.textContent = `${matched.length} mẫu`;
     list.innerHTML = "";
     if (pinned.length) {
-      list.append(h("div", { class: "pin-head" }, "📌 Đã ghim"));
+      list.append(h("div", { class: "pin-head" }, "Đã ghim"));
       pinned.forEach((s) => list.append(card(s)));
       list.append(h("hr", { class: "sep" }));
     }
@@ -335,9 +337,9 @@ function renderPlaybooks(body) {
       h("summary", {},
         h("span", { class: "flex flex-wrap", style: "display:inline-flex" },
           pinButton(pb.id, refresh),
-          h("span", {}, `${pb.icon} ${pb.title}`),
+          h("span", {}, `${pb.title}`),
           certBadge(pb.cert),
-          h("span", { class: "badge badge-amber" }, `⏱️ < ${pb.timeTargetMin} phút`))),
+          h("span", { class: "badge badge-amber" }, `< ${pb.timeTargetMin} phút`))),
       bodyEl);
   }
 
@@ -349,7 +351,7 @@ function renderPlaybooks(body) {
     counter.textContent = `${matched.length} quy trình — mỗi quy trình có chỉ tiêu thời gian như phòng thi`;
     list.innerHTML = "";
     if (pinned.length) {
-      list.append(h("div", { class: "pin-head" }, "📌 Đã ghim"));
+      list.append(h("div", { class: "pin-head" }, "Đã ghim"));
       pinned.forEach((x) => list.append(card(x)));
       list.append(h("hr", { class: "sep" }));
     }
@@ -370,12 +372,11 @@ function renderExamDay(body) {
     for (const e of examDay.filter((x) => matchCert([x.cert]))) {
       const card = h("div", { class: "card", style: "margin-bottom:14px" },
         h("div", { class: "flex flex-wrap" },
-          h("span", { style: "font-size:24px" }, e.icon),
           h("strong", { style: "font-size:17px" }, e.cert),
           certBadge(e.cert),
           h("span", { class: "badge badge-green" }, `Đậu ≥ ${e.passScore}`),
           h("span", { class: "badge" }, e.duration)),
-        h("div", { style: "font-weight:700;margin:12px 0 4px" }, `⚙️ ${e.setup.title}`));
+        h("div", { style: "font-weight:700;margin:12px 0 4px" }, `${e.setup.title}`));
       const code = codeNode(e.setup.code);
       if (code) card.append(code);
 
@@ -385,10 +386,10 @@ function renderExamDay(body) {
           h("ul", { class: `examday-list${cls ? " " + cls : ""}` },
             items.map((it) => h("li", { html: inlineMd(it) }))));
 
-      section("🕐 Chiến lược thời gian", e.timePlan);
-      section("🧠 Phải thuộc lòng", e.mustKnow);
-      section("💀 Bẫy chết người", e.fatalTraps, "danger");
-      card.append(h("p", { class: "docs-hint" }, `📖 Docs được phép mở: ${e.docsAllowed}`));
+      section("Chiến lược thời gian", e.timePlan);
+      section("Phải thuộc lòng", e.mustKnow);
+      section("Bẫy chết người", e.fatalTraps, "danger");
+      card.append(h("p", { class: "docs-hint" }, `Docs được phép mở: ${e.docsAllowed}`));
       list.append(card);
     }
   }

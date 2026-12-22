@@ -1,6 +1,7 @@
 // Tiện ích UI dùng chung: tạo DOM, badge, copy code, render markdown vào node,
-// toast, dialog xác nhận, overlay, thẻ số liệu.
+// toast, dialog xác nhận, overlay.
 
+import { icon } from "./icons.js";
 import { renderMarkdown, codeBlockHtml } from "./markdown.js";
 import { CERTS, DOMAINS, DIFFICULTY } from "../data/meta.js";
 
@@ -115,22 +116,8 @@ export function sectionTitle(text, count, extra) {
     extra || null);
 }
 
-// Thẻ số liệu: { icon, num, label, href, extra, tone }
-export function statCard({ icon, num, label, href, extra, tone }) {
-  const inner = [
-    icon ? h("div", { class: "stat-ico" }, icon) : null,
-    h("div", { class: `stat-num${tone ? ` text-${tone}` : ""}` }, String(num)),
-    h("div", { class: "stat-label" }, label),
-    extra ? h("div", { class: "stat-extra" }, extra) : null,
-  ];
-  return href
-    ? h("a", { class: "card card-link stat-card", href }, inner)
-    : h("div", { class: "card stat-card" }, inner);
-}
-
-export function emptyState(icon, title, desc, action) {
+export function emptyState(title, desc, action) {
   return h("div", { class: "empty" },
-    h("div", { class: "big" }, icon),
     h("p", {}, h("strong", {}, title)),
     desc ? h("p", { class: "small" }, desc) : null,
     action || null);
@@ -229,7 +216,7 @@ let openOverlays = 0;
 export function openOverlay({ title, head, body, foot, onClose, className = "" }) {
   const root = document.getElementById("overlay-root") || document.body;
   const panel = h("div", { class: `overlay-panel ${className}`, role: "dialog", "aria-modal": "true" });
-  const closeBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Đóng" }, "✕");
+  const closeBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Đóng" }, icon("x"));
   panel.append(
     h("div", { class: "overlay-head" }, head || h("strong", {}, title || ""), closeBtn),
     body,

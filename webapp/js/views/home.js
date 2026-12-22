@@ -3,6 +3,7 @@
 // Con đường › Lĩnh vực › Module, chọn một nút để xem module của nó.
 
 import { h } from "../lib/ui.js";
+import { icon } from "../lib/icons.js";
 import { store } from "../lib/store.js";
 import { FIELDS, FIELD_ORDER } from "../data/fields.js";
 import { PATH_ORDER, PATHS, SPINE, pathOfField } from "../data/paths.js";
@@ -14,7 +15,6 @@ import { pathTree, spineNode, crumbOf, fieldModules, fieldPct, toneOf, STATUS_LA
 import { planSummary, fmtRange } from "../lib/plan.js";
 import { PROGRAMS } from "../data/practice/index.js";
 import { practiceState, orderedSessions, doneCount } from "../lib/practice.js";
-import { planCard } from "./dashboard.js";
 
 // Màn hẹp (cây và khung chi tiết xếp chồng): bấm nút là vào thẳng lĩnh vực.
 const narrow = () => window.matchMedia("(max-width: 1100px)").matches;
@@ -25,21 +25,17 @@ const bar = (pct, tone) =>
 export function render(root) {
   const page = h("div", { class: "page page-wide home" });
   const ps = planSummary();
-  const week = ps.started && !ps.finished ? `Tuần ${ps.n} / ${ps.total} · ${fmtRange(ps.entry.dates)} · ` : "";
 
   page.append(h("header", { class: "page-head" },
-    h("div", { class: "eyebrow" }, "DevPrep"),
     h("h1", {}, "Tổng quan"),
-    h("p", { class: "sub" }, `${week}${FIELD_ORDER.length} lĩnh vực trên ${PATH_ORDER.length} con đường và 1 trục xuyên suốt`)));
+    h("p", { class: "sub" }, `${FIELD_ORDER.length} lĩnh vực trên ${PATH_ORDER.length} con đường và một trục xuyên suốt.`)));
 
   // ---- Hôm nay ----
-  const plan = planCard();
-  plan.classList.remove("mb-4");
-  page.append(h("section", { class: "home-today", "aria-label": "Hôm nay" }, plan, continueCard(), practiceCard()));
+  page.append(h("section", { class: "home-today", "aria-label": "Hôm nay" }, continueBlock(), weekBlock(ps), practiceBlock()));
 
   // ---- Cây + chi tiết nút đang chọn ----
-  const detail = h("section", { class: "card home-detail", "aria-live": "polite" });
-  const tree = h("section", { class: "card home-tree", "aria-label": "Cây kiến thức" });
+  const detail = h("section", { class: "home-detail", "aria-live": "polite" });
+  const tree = h("section", { class: "home-tree", "aria-label": "Cây kiến thức" });
   const split = h("div", { class: "home-split" }, tree, h("aside", { class: "home-aside" }, detail, spineCard()));
   page.append(split);
 
@@ -47,7 +43,9 @@ export function render(root) {
     sel: FIELDS[store.get("home.sel")] ? store.get("home.sel") : currentField(),
     open: store.get("home.open", {}),
   };
-  const isOpen = (pid) => state.open[pid] ?? true;
+  // Chưa tự mở/đóng thì chỉ mở con đường đang học dở hoặc chứa nút đang chọn.
+  const selPath = pathOfField(state.sel);
+  const isOpen = (pid) => state.open[pid] ?? (pid === selPath || pathTree().some((p) => p.id === pid && p.pct > 0));
 
   const pick = (id) => {
     if (narrow()) { goToField(id); return; }
@@ -78,11 +76,11 @@ export function render(root) {
 
 function drawTree(el, state, isOpen, pick, setAll, toggle) {
   el.innerHTML = "";
+  const allOpen = PATH_ORDER.every(isOpen);
   el.append(
     h("div", { class: "home-tree-head" },
       h("h2", {}, "Cây kiến thức"),
-      h("button", { class: "btn btn-sm", type: "button", onclick: () => setAll(true) }, "Mở hết"),
-      h("button", { class: "btn btn-sm", type: "button", onclick: () => setAll(false) }, "Thu gọn")),
+      h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => setAll(!allOpen) }, allOpen ? "Thu gọn" : "Mở hết")),
     h("div", { class: "tree-legend", "aria-label": "Chú giải" },
       ["done", "active", "todo", "optional"].map((s) =>
         h("span", { class: `is-${s}` }, h("i", { class: "tree-node", "aria-hidden": "true" }),
@@ -97,8 +95,8 @@ function drawTree(el, state, isOpen, pick, setAll, toggle) {
       h("span", { class: "path-badge", "aria-hidden": "true" }, String(p.steps)),
       h("span", { class: "tree-title" }, h("strong", {}, p.label),
         h("small", {}, `${p.steps} ${p.steps > 1 ? "chặng" : "lĩnh vực"}${p.fields.some((f) => f.optional) ? ` + ${p.fields.length - p.steps} nền tuỳ chọn` : ""}`)),
-      h("span", { class: "tree-prog" }, bar(p.pct, p.tone), h("span", { class: "tree-pct" }, `${p.pct}%`)),
-      chev());
+      h("span", { class: "tree-prog" }, p.pct ? bar(p.pct, p.tone) : null, h("span", { class: "tree-pct" }, `${p.pct}%`)),
+      icon("chevron-right", "tree-chev"));
     const lead = p.fields[0] && p.fields[0].status !== "todo" ? "var(--tone)" : "var(--border)";
     const li = h("li", { class: `tree-branch tone-${p.tone}${open ? " open" : ""}`, style: `--lead:${lead}` }, head);
     if (open) {
@@ -114,8 +112,7 @@ function drawTree(el, state, isOpen, pick, setAll, toggle) {
             h("span", { class: "tree-num" }, f.num),
             h("span", { class: "tree-name" }, f.label,
               STATUS_LABEL[st] ? h("span", { class: `tree-chip is-${st}` }, STATUS_LABEL[st]) : null),
-            h("span", { class: "tree-mods-count" }, `${fieldModules(f.id).length} module`),
-            h("span", { class: "tree-prog" }, bar(f.pct, p.tone), h("span", { class: "tree-pct" }, `${f.pct}%`))));
+            h("span", { class: "tree-prog" }, f.pct ? bar(f.pct, p.tone) : null, h("span", { class: `tree-pct${f.pct ? "" : " zero"}` }, `${f.pct}%`))));
       })));
     }
     branches.append(li);
@@ -126,17 +123,8 @@ function drawTree(el, state, isOpen, pick, setAll, toggle) {
     h("button", { class: "tree-row tree-row-path", type: "button", "aria-pressed": String(state.sel === sp.id), onclick: () => pick(sp.id) },
       h("span", { class: "path-badge spine", "aria-hidden": "true" }, String(sp.stages)),
       h("span", { class: "tree-title" }, h("strong", {}, sp.label), h("small", {}, `${FIELDS[sp.id].label} · ${sp.stages} giai đoạn đi qua cả ba con đường`)),
-      h("span", { class: "tree-prog" }, bar(sp.pct, "accent"), h("span", { class: "tree-pct" }, `${sp.pct}%`)))));
+      h("span", { class: "tree-prog" }, sp.pct ? bar(sp.pct, "accent") : null, h("span", { class: "tree-pct" }, `${sp.pct}%`)))));
   el.append(branches);
-}
-
-function chev() {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "tree-chev");
-  svg.innerHTML = '<path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
-  return svg;
 }
 
 // ---------- Khung chi tiết nút đang chọn ----------
@@ -150,54 +138,71 @@ function drawDetail(el, id) {
   el.append(
     h("div", { class: "home-crumb" }, [c.pathLabel, c.step ? (c.step.includes("/") ? `chặng ${c.step}` : c.step) : null].filter(Boolean).join(" › ")),
     h("h2", {}, f.label),
-    h("p", { class: "muted small mt0" }, f.desc),
+    h("p", { class: "muted small mt0 clamp-3" }, f.desc),
     h("div", { class: "tree-prog wide" }, bar(pct, c.tone), h("span", { class: "tree-pct" }, `${pct}%`)),
     h("p", { class: "faint small mt-2 mb0" }, fieldSummary(id).text),
-    h("div", { class: "nav-title home-mods-title" }, "Module của nút này"),
-    h("ul", { class: "tree-mods home-mods" }, mods.map((m) =>
+    h("h3", { class: "home-mods-title" }, "Vào thẳng"),
+    h("ul", { class: "home-mods" }, mods.map((m) =>
       h("li", {}, h("a", { href: m.href, onclick: (e) => { e.preventDefault(); goToField(id, m.href); } },
-        h("span", { class: "grow" }, m.label), h("span", { class: "faint" }, m.group))))),
+        m.label)))),
     h("button", { class: "btn btn-primary home-go", type: "button", onclick: () => goToField(id) }, "Vào lĩnh vực này"));
 }
 
-// ---------- Thẻ "Hôm nay" ----------
+// ---------- Hôm nay: học tiếp (chính) · tuần này · thực hành ----------
 
-function continueCard() {
+function continueBlock() {
   const recent = recentItems().filter((r) => FIELDS[r.field]).slice(0, 3);
-  const card = h("div", { class: "card home-card" }, h("div", { class: "card-head" }, h("strong", {}, "Tiếp tục")));
   if (!recent.length) {
-    card.append(h("p", { class: "muted small mt0 mb0" }, "Chưa có mục nào mở gần đây. Chọn một lĩnh vực trong cây bên dưới để bắt đầu."));
-    return card;
+    const f = currentField();
+    return h("div", { class: "lead-panel" },
+      h("h2", {}, `Bắt đầu với ${FIELDS[f].label}`),
+      h("p", {}, "Bạn chưa mở bài nào. Hướng dẫn học cho biết nên đọc gì trước, hoặc chọn một lĩnh vực khác trong cây bên dưới."),
+      h("div", { class: "flex flex-wrap" }, h("button", { class: "btn btn-primary", type: "button", onclick: () => goToField(f, "#/guide") }, "Mở hướng dẫn học")));
   }
   const [first, ...rest] = recent;
   const go = (r) => (e) => { e.preventDefault(); goToField(r.field, r.href); };
-  const c = crumbOf(first.field);
-  const fieldLabel = FIELDS[first.field].label;
-  // Element.append in chữ "null" cho null — lọc trước (khác h(), vốn bỏ qua null).
-  card.append(...[
-    h("div", { class: "home-crumb" }, [c.pathLabel, fieldLabel].filter(Boolean).join(" › ")),
-    h("div", { class: "home-recent-title" }, first.title),
-    first.sub && first.sub !== fieldLabel ? h("div", { class: "muted small" }, first.sub) : null,
-    rest.length ? h("ul", { class: "home-recent" }, rest.map((r) =>
-      h("li", {}, h("a", { href: r.href, onclick: go(r) }, r.title)))) : null,
-    h("a", { class: "btn btn-primary btn-sm home-card-cta", href: first.href, onclick: go(first) }, "Học tiếp"),
-  ].filter(Boolean));
-  return card;
+  return h("div", { class: "lead-panel" },
+    h("p", { class: "lead-meta" }, [FIELDS[first.field].label, first.sub].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(", ")),
+    h("h2", {}, first.title),
+    h("div", { class: "flex flex-wrap" }, h("a", { class: "btn btn-primary", href: first.href, onclick: go(first) }, "Học tiếp")),
+    rest.length ? h("ul", { class: "plain-list lead-more" }, rest.map((r) =>
+      h("li", {}, h("a", { href: r.href, onclick: go(r) }, r.title), h("small", {}, FIELDS[r.field].label)))) : null);
 }
 
-function practiceCard() {
+const meter = (label, value, pct, cls = "") =>
+  h("div", { class: "meter" }, h("span", {}, label), h("strong", {}, value),
+    h("div", { class: `progress thin${cls}` }, h("span", { style: `width:${pct}%` })));
+
+function weekBlock(ps) {
+  const head = (title, link) => h("div", { class: "today-head" }, h("h2", {}, title), h("a", { href: "#/planner" }, link));
+  if (!ps.started) {
+    return h("div", { class: "today-block" }, head("Kế hoạch 104 tuần", "Xem trước"),
+      h("p", { class: "muted mt0 mb0" }, "Lịch chưa bắt đầu. Mở để xem tuần 1 và đặt ngày bắt đầu."));
+  }
+  if (ps.finished) {
+    return h("div", { class: "today-block" }, head("Kế hoạch 104 tuần", "Mở lịch"),
+      h("p", { class: "muted mt0 mb0" }, "Đã qua tuần 104. Xem review quý 8 và quyết định 24 tháng tiếp theo."));
+  }
+  const { entry, progress, hours, hoursTarget } = ps;
+  const hp = Math.min(100, Math.round((hours.total / hoursTarget) * 100));
+  return h("div", { class: "today-block" },
+    head(`Tuần ${ps.n} trên ${ps.total}`, "Mở tuần này"),
+    h("p", { class: "faint mt0 mb-1" }, fmtRange(entry.dates)),
+    h("p", { class: "mt0 mb-3" }, entry.focus),
+    entry.rest ? h("p", { class: "muted mb0" }, "Tuần nghỉ") : meter("Việc", `${progress.done}/${progress.total}`, progress.pct, progress.complete ? " green" : ""),
+    meter("Giờ học", `${hours.total}/${hoursTarget}h`, hp, hp >= 80 ? " green" : ""),
+    entry.ms ? h("p", { class: "faint mt-2 mb0" }, `Mốc: ${entry.ms.label}`) : null);
+}
+
+function practiceBlock() {
   const { done } = practiceState();
-  return h("div", { class: "card home-card" },
-    h("div", { class: "card-head" }, h("strong", {}, "Thực hành"), h("a", { class: "small", href: "#/practice" }, "Tất cả chương trình")),
+  return h("div", { class: "today-block" },
+    h("div", { class: "today-head" }, h("h2", {}, "Thực hành"), h("a", { href: "#/practice" }, "Xem tất cả")),
     h("ul", { class: "home-programs" }, PROGRAMS.map((p) => {
       const total = orderedSessions(p).length;
       const n = doneCount(p, done);
-      const pct = total ? Math.round((n / total) * 100) : 0;
-      const tone = toneOf(pathOfField(p.field));
       return h("li", {}, h("a", { href: `#/practice/${p.id}` },
-        h("span", { class: "grow" }, p.label),
-        bar(pct, tone),
-        h("span", { class: "tree-pct" }, `${n}/${total}`)));
+        meter(p.label, `${n}/${total}`, total ? Math.round((n / total) * 100) : 0)));
     })));
 }
 
@@ -210,7 +215,7 @@ function spineCard() {
     const st = t ? trackStats(t) : null;
     return { i, t, st, label: s.path ? PATHS[s.path].label : "DevOps nền tảng", tone: s.path ? toneOf(s.path) : null, note: s.note };
   });
-  return h("section", { class: "card home-spine", "aria-label": "Trục xuyên suốt" },
+  return h("section", { class: "home-spine", "aria-label": "Trục xuyên suốt" },
     h("div", { class: "card-head" }, h("h2", {}, SPINE.label), h("span", { class: "faint small" }, `${stages.length} giai đoạn`)),
     h("p", { class: "muted small mt0" }, SPINE.desc),
     h("ol", { class: "spine-rail" }, stages.map((s, i) => {

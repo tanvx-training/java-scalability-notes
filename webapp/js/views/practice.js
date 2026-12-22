@@ -77,7 +77,7 @@ const domainOf = (program, session) =>
 
 function renderMissing(root, pid, desc) {
   root.append(h("div", { class: "page pr-page" },
-    emptyState("🛠️", "Không tìm thấy", desc || `Chưa có chương trình thực hành “${pid}”.`,
+    emptyState("Không tìm thấy", desc || `Chưa có chương trình thực hành “${pid}”.`,
       h("a", { class: "btn", href: "#/practice" }, "← Về danh sách chương trình"))));
 }
 
@@ -90,17 +90,17 @@ function renderList(root) {
   }
   const state = practiceState();
   const page = h("div", { class: "page pr-page" },
-    pageHead("🛠️ Thực hành", "Chương trình thực hành trên lab thật, từng buổi có tiêu chí xong rõ ràng.", "Kế hoạch"));
+    pageHead("Thực hành", "Chương trình thực hành trên lab thật, từng buổi có tiêu chí xong rõ ràng."));
   if (!PROGRAMS.length) {
-    page.append(emptyState("🛠️", "Chưa có chương trình nào"));
+    page.append(emptyState("Chưa có chương trình nào"));
   } else {
-    page.append(h("div", { class: "grid grid-2" }, PROGRAMS.map((p) => {
+    page.append(h("ul", { class: "row-list" }, PROGRAMS.map((p) => {
       const total = orderedSessions(p).length;
       const n = doneCount(p, state.done);
-      return h("a", { class: "card card-link card-accent", href: `#/practice/${p.id}` },
-        h("div", { class: "card-head" }, h("strong", {}, `${p.icon} ${p.label}`), h("span", { class: "faint" }, `${n}/${total} buổi`)),
-        h("p", { class: "muted small mt0" }, p.name),
-        h("div", { class: "progress thin" }, h("span", { style: `width:${total ? Math.round((n / total) * 100) : 0}%` })));
+      return h("li", {}, h("a", { class: "row-link", href: `#/practice/${p.id}` },
+        h("span", { class: "row-text" }, h("strong", {}, `${p.label}`), h("small", {}, p.name)),
+        h("span", { class: "row-figure" }, h("strong", {}, `${n}/${total}`), h("small", {}, "buổi đã xong"),
+          h("span", { class: "progress thin" }, h("span", { style: `width:${total ? Math.round((n / total) * 100) : 0}%` })))));
     })));
   }
   root.append(page);
@@ -122,16 +122,16 @@ function renderHome(root, program) {
   const page = h("div", { class: "page pr-page" });
   page.append(
     crumbs(program),
-    pageHead(`${program.icon} ${program.label}`, program.name, "Thực hành"),
+    pageHead(`${program.label}`, program.name),
     h("div", { class: "card mb-4" },
       h("div", { class: "flex" },
         h("strong", {}, `${n} / ${total} buổi`),
         h("div", { class: `progress grow${pct >= 100 ? " green" : ""}` }, h("span", { style: `width:${pct}%` })),
         pace ? h("span", { class: "faint" }, pace) : null),
       h("div", { class: "chip-row mt-3" },
-        h("a", { class: "chip", href: `#/practice/${program.id}/skills` }, "🧩 Bản đồ kỹ năng"),
-        hasProject(program) ? h("a", { class: "chip", href: `#/practice/${program.id}/project` }, "🏗️ Project") : null,
-        hasMockPage(program) ? h("a", { class: "chip", href: `#/practice/${program.id}/mock` }, "⏱️ Đề mock") : null)));
+        h("a", { class: "chip", href: `#/practice/${program.id}/skills` }, "Bản đồ kỹ năng"),
+        hasProject(program) ? h("a", { class: "chip", href: `#/practice/${program.id}/project` }, "Project") : null,
+        hasMockPage(program) ? h("a", { class: "chip", href: `#/practice/${program.id}/mock` }, "Đề mock") : null)));
 
   page.append(todayBlock(program, state, next));
   if (hasProject(program)) page.append(projectBlock(program, state));
@@ -149,9 +149,9 @@ const hasProject = (program) => !!(program.project && (program.project.summary |
 const hasMockPage = (program) => (program.mocks || []).length > 0 || hasExam(program);
 
 function todayBlock(program, state, next) {
-  const box = h("div", { class: "card card-accent mb-4" });
+  const box = h("div", { class: "card mb-4" });
   if (!next) {
-    box.append(h("div", { class: "card-head" }, h("strong", {}, "🎉 Đã xong toàn bộ chương trình")),
+    box.append(h("div", { class: "card-head" }, h("strong", {}, "Đã xong toàn bộ chương trình")),
       h("p", { class: "muted mt0 mb0" }, hasMockPage(program)
         ? "Mọi buổi đều đã hoàn thành. Làm các đề mock để tổng duyệt trước ngày thi."
         : "Mọi buổi đều đã hoàn thành."));
@@ -161,11 +161,11 @@ function todayBlock(program, state, next) {
   const stage = stageOf(program, next);
   const domain = domainOf(program, next);
   box.append(
-    h("div", { class: "card-head" }, h("strong", {}, `▶ Buổi hôm nay: ${idx} · ${next.title}`)),
+    h("div", { class: "card-head" }, h("strong", {}, `Buổi hôm nay: ${idx} · ${next.title}`)),
     h("div", { class: "chip-row mb-3" },
       stage ? h("span", { class: "badge" }, stage.title) : null,
       domain ? h("span", { class: "badge badge-blue" }, `${domain.label} ${domain.weight}%`) : null,
-      next.durationMin ? h("span", { class: "badge" }, `⏱ ${next.durationMin} phút`) : null));
+      next.durationMin ? h("span", { class: "badge" }, `${next.durationMin} phút`) : null));
 
   if (!isPublished(next)) {
     box.append(h("p", { class: "muted mt0 mb0" },
@@ -202,7 +202,7 @@ function todayBlock(program, state, next) {
       : h("p", { class: "muted mt0" }, "Chưa có câu ôn từ buổi trước."),
     savedNote ? h("div", { class: "card mt-2" }, h("strong", { class: "small" }, "Ghi chú của bạn ở buổi trước"), h("p", { class: "mt-1 mb0", style: "white-space:pre-wrap" }, savedNote)) : null,
   ];
-  const step3 = h("a", { class: "btn btn-primary", href: `#/practice/${program.id}/${next.id}` }, `Bắt đầu buổi ${idx} →`);
+  const step3 = h("a", { class: "btn btn-primary", href: `#/practice/${program.id}/${next.id}` }, `Bắt đầu buổi ${idx}`);
 
   const steps = [];
   if (step1.length || note) steps.push([startStepTitle(program), step1, note]);
@@ -229,11 +229,11 @@ function projectBlock(program, state) {
   const have = pieces.filter((p) => p.have).length;
   const firstMissing = pieces.findIndex((p) => !p.have);
   return h("div", { class: "card mb-4" },
-    h("div", { class: "card-head" }, h("strong", {}, "🏗️ Project đang lớn dần"), h("span", { class: "faint" }, `${have}/${pieces.length} phần`)),
+    h("div", { class: "card-head" }, h("strong", {}, "Project đang lớn dần"), h("span", { class: "faint" }, `${have}/${pieces.length} phần`)),
     program.project.summary ? h("p", { class: "muted small mt0", html: inlineMd(program.project.summary) }) : null,
     h("div", { class: "chip-row" }, pieces.map((p, i) =>
-      h("span", { class: `badge ${p.have ? "badge-green" : i === firstMissing ? "badge-blue" : ""}`, style: p.have || i === firstMissing ? null : "opacity:.55" },
-        p.have ? `✓ ${p.piece.label}` : p.piece.label))),
+      h("span", { class: `badge ${p.have ? "badge-green" : i === firstMissing ? "badge-blue" : ""}` },
+        p.piece.label))),
     h("a", { class: "btn btn-ghost btn-sm mt-3", href: `#/practice/${program.id}/project` }, "Xem sơ đồ hệ thống"));
 }
 
@@ -241,7 +241,7 @@ function stagesBlock(program, state, next) {
   const rows = stageProgress(program, state.done);
   const curStage = next ? next.stage : null;
   const box = h("div", { class: "card mb-4" },
-    h("div", { class: "card-head" }, h("strong", {}, `🗺️ Lộ trình ${rows.length} chặng`)));
+    h("div", { class: "card-head" }, h("strong", {}, `Lộ trình ${rows.length} chặng`)));
   rows.forEach(({ stage, done, total }, i) => {
     const complete = total > 0 && done === total;
     const list = h("ul", { class: "pr-sessions" }, stage.sessions.map((id) => {
@@ -270,7 +270,7 @@ function stagesBlock(program, state, next) {
 
 function coverageBlock(program, state) {
   return h("div", { class: "card mb-4" },
-    h("div", { class: "card-head" }, h("strong", {}, "🎓 Độ phủ đề thi"),
+    h("div", { class: "card-head" }, h("strong", {}, "Độ phủ đề thi"),
       h("span", { class: "faint" }, [passPctOf(program) == null ? null : `đậu từ ${passPctOf(program)}%`,
         typeof program.exam.durationMin === "number" ? `${program.exam.durationMin} phút` : null].filter(Boolean).join(" · "))),
     domainCoverage(program, state.done).map(({ domain, done, total }) => {
@@ -290,7 +290,7 @@ function latestMock(program, state) {
 
 function mockBlock(program, rec) {
   return h("div", { class: "card mb-4" },
-    h("div", { class: "card-head" }, h("strong", {}, "⏱️ Điểm mock gần nhất"), h("span", { class: "faint" }, `${rec.mock} · ${rec.date}`)),
+    h("div", { class: "card-head" }, h("strong", {}, "Điểm mock gần nhất"), h("span", { class: "faint" }, `${rec.mock} · ${rec.date}`)),
     h("div", { class: "flex" }, passBadge(program, rec.total)),
     h("a", { class: "btn btn-ghost btn-sm mt-3", href: `#/practice/${program.id}/mock` }, "Mở đề mock"));
 }
@@ -298,8 +298,8 @@ function mockBlock(program, rec) {
 // ---------- Trang một buổi ----------
 
 const SKILL_GROUPS = [
-  ["command", "⌨️ Lệnh"], ["yaml", "📄 YAML"], ["code", "💻 Code"], ["procedure", "🧭 Quy trình"],
-  ["concept", "💡 Khái niệm"], ["docs", "🔖 Trang docs"], ["path", "📁 File và đường dẫn"],
+  ["command", "Lệnh"], ["yaml", "YAML"], ["code", "Code"], ["procedure", "Quy trình"],
+  ["concept", "Khái niệm"], ["docs", "Trang docs"], ["path", "File và đường dẫn"],
 ];
 // Cùng đích với lib/search.js: loại ref → trang Thực hành nhanh.
 const REF_HREF = { command: "#/commands", snippet: "#/commands/yaml", playbook: "#/commands/playbooks" };
@@ -340,7 +340,7 @@ function skillsBlock(program, session) {
     for (const r of group) body.append(h("tr", {}, h("td", {}, skillLink(program, r.skill)), h("td", { class: "muted" }, r.level)));
   }
   table.append(body);
-  return block("🧰 Sau buổi này bạn làm được", h("div", { class: "table-wrap" }, table));
+  return block("Sau buổi này bạn làm được", h("div", { class: "table-wrap" }, table));
 }
 
 function sessionHead(program, session, idx) {
@@ -349,10 +349,10 @@ function sessionHead(program, session, idx) {
   const req = (session.requires || []).map((id) => findSession(program, id)).filter(Boolean);
   return [
     crumbs(program, `Buổi ${idx}`),
-    pageHead(`${idx}. ${session.title}`, stage ? stage.title : "", `${program.label} · Buổi ${idx}`),
+    pageHead(`${idx}. ${session.title}`, stage ? stage.title : ""),
     h("div", { class: "chip-row mb-4" },
       domain ? h("span", { class: "badge badge-blue" }, `${domain.label} ${domain.weight}%`) : null,
-      session.durationMin ? h("span", { class: "badge" }, `⏱ ${session.durationMin} phút`) : null,
+      session.durationMin ? h("span", { class: "badge" }, `${session.durationMin} phút`) : null,
       req.map((r) => h("a", { class: "badge", href: `#/practice/${program.id}/${r.id}` }, `Cần: ${r.title}`))),
   ];
 }
@@ -365,15 +365,15 @@ function renderSession(root, program, session) {
   const page = h("div", { class: "page pr-page" }, sessionHead(program, session, idx));
 
   if ((session.goals || []).length) {
-    page.append(block("🎯 Mục tiêu", h("ul", { class: "pr-list" }, session.goals.map((g) => h("li", { html: inlineMd(g) })))));
+    page.append(block("Mục tiêu", h("ul", { class: "pr-list" }, session.goals.map((g) => h("li", { html: inlineMd(g) })))));
   }
   // Native append(null) in ra chữ "null": chỉ nối các khối có thật.
   const add = (...nodes) => page.append(...nodes.filter(Boolean));
   add(skillsBlock(program, session));
 
   if (!isPublished(session)) {
-    if (hasLab(program)) add(stateBlock("📥 Trạng thái đầu vào", session.stateIn), stateBlock("📤 Trạng thái đầu ra", session.stateOut));
-    page.append(emptyState("🚧", "Nội dung buổi này sẽ phát hành ở đợt sau", "Khung buổi đã có; nhiệm vụ, gợi ý và lời giải sẽ bổ sung sau."));
+    if (hasLab(program)) add(stateBlock("Trạng thái đầu vào", session.stateIn), stateBlock("Trạng thái đầu ra", session.stateOut));
+    page.append(emptyState("Nội dung buổi này sẽ phát hành ở đợt sau", "Khung buổi đã có; nhiệm vụ, gợi ý và lời giải sẽ bổ sung sau."));
     page.append(sessionNav(program, session));
     pushRecentSession(program, session, idx);
     root.append(page);
@@ -387,32 +387,32 @@ function renderSession(root, program, session) {
 
   if (session.kind === "mock") {
     // Buổi mock: thêm liên kết sang danh sách đề, rồi hiện đủ khối bài học như buổi thường.
-    page.append(block("⏱️ Làm đề mock",
+    page.append(block("Làm đề mock",
       h("p", { class: "muted mt0" }, hasLab(program)
         ? "Buổi này làm trọn một đề thi thử bấm giờ trên cluster lab, rồi dán dòng kết quả vào app để xem điểm theo domain."
         : "Buổi này làm trọn một đề thi thử bấm giờ trên cluster của bạn, rồi tự chấm từng câu theo lời giải để xem điểm theo domain."),
-      h("a", { class: "btn btn-primary", href: `#/practice/${program.id}/mock` }, "Mở danh sách đề mock →")));
+      h("a", { class: "btn btn-primary", href: `#/practice/${program.id}/mock` }, "Mở danh sách đề mock")));
   }
 
   if (session.foundation) {
-    page.append(block(`🧱 Nền tảng cần cho buổi này${session.foundation.area ? ` · ${skillAreaLabel(program, session.foundation.area)}` : ""}`, md(session.foundation.md)));
+    page.append(block(`Nền tảng cần cho buổi này${session.foundation.area ? ` · ${skillAreaLabel(program, session.foundation.area)}` : ""}`, md(session.foundation.md)));
   }
-  page.append(block("🧠 Tư duy", md(session.mindset)));
+  page.append(block("Tư duy", md(session.mindset)));
   add(bookDiffBlock(session));
   if ((session.refs || []).length) {
-    page.append(block("📖 Tham chiếu", h("ul", { class: "pr-list" }, session.refs.map((r) => {
+    page.append(block("Tham chiếu", h("ul", { class: "pr-list" }, session.refs.map((r) => {
       const ext = !String(r.href).startsWith("#/");
       return h("li", {}, h("a", ext ? { href: r.href, target: "_blank", rel: "noopener" } : { href: r.href }, r.label, ext ? " ↗" : ""));
     }))));
   }
   const baseCmd = baseRestoreCmd(program, session);
-  if (baseCmd) page.append(block("🔁 Đưa lab về trạng thái gốc", h("p", { class: "muted mt0" }, BASE_RESTORE_TEXT), cmd(baseCmd)));
-  if (hasLab(program)) add(stateBlock("📥 Trạng thái đầu vào", session.stateIn));
+  if (baseCmd) page.append(block("Đưa lab về trạng thái gốc", h("p", { class: "muted mt0" }, BASE_RESTORE_TEXT), cmd(baseCmd)));
+  if (hasLab(program)) add(stateBlock("Trạng thái đầu vào", session.stateIn));
   page.append(tasksBlock(program, session, state));
   page.append(hintsBlock(session));
   add(examBlock(program, session));
   if ((session.tips || []).length) {
-    page.append(block("⚡ Tips", h("ul", { class: "pr-list" }, session.tips.map((t) => h("li", { html: inlineMd(t) })))));
+    page.append(block("Tips", h("ul", { class: "pr-list" }, session.tips.map((t) => h("li", { html: inlineMd(t) })))));
   }
   page.append(outcomeBlock(program, session));
   page.append(finishBlock(program, session, state));
@@ -425,21 +425,21 @@ function renderSession(root, program, session) {
 function renderBorrowed(root, program, session, idx) {
   const source = getProgram(session.borrow.program);
   const page = h("div", { class: "page pr-page" }, sessionHead(program, session, idx));
-  if (session.why) page.append(block(`🎯 Góc ${program.label}`, md(session.why)));
+  if (session.why) page.append(block(`Góc ${program.label}`, md(session.why)));
   const hint = restoreHint(program, session, source);
   const hintCmd = hint ? labCmd(source, "restore", { session: hint.session }) : null;
   if (hintCmd) {
-    page.append(block("🔁 Trước buổi này",
+    page.append(block("Trước buổi này",
       h("p", { class: "muted mt0" }, `Bạn đã bỏ qua vài buổi của ${source.label}. Lệnh này đưa lab tới cuối buổi ngay trước, đi qua mốc snapshot:`),
       cmd(hintCmd)));
   }
-  page.append(h("p", {}, h("a", { class: "btn btn-primary", href: `#/practice/${source.id}/${session.borrow.session}` }, `Mở buổi đầy đủ bên ${source.label} →`)));
+  page.append(h("p", {}, h("a", { class: "btn btn-primary", href: `#/practice/${source.id}/${session.borrow.session}` }, `Mở buổi đầy đủ bên ${source.label}`)));
 
   const t = doneTarget(program, session);
   const doneBtn = h("button", { class: "btn" });
   const paint = () => {
     const on = isDone(program, session.id, practiceState().done);
-    doneBtn.textContent = on ? "✓ Đã hoàn thành (bấm để bỏ)" : "Đánh dấu hoàn thành";
+    doneBtn.textContent = on ? "Đã hoàn thành (bấm để bỏ)" : "Đánh dấu hoàn thành";
     doneBtn.className = on ? "btn" : "btn btn-primary";
   };
   doneBtn.addEventListener("click", () => {
@@ -472,14 +472,14 @@ function tasksBlock(program, session, state) {
     return h("label", { class: "pr-task", for: box.id }, box, ...(isDissect(t) ? [h("span", { class: "badge" }, "mổ xẻ"), " "] : []), h("span", { html: inlineMd(t.text) }));
   }));
   refresh();
-  return h("div", { class: "card mb-4" }, h("div", { class: "card-head" }, h("strong", {}, "📋 Nhiệm vụ"), count), list);
+  return h("div", { class: "card mb-4" }, h("div", { class: "card-head" }, h("strong", {}, "Nhiệm vụ"), count), list);
 }
 
 function hintsBlock(session) {
   const hints = session.hints || [];
   return h("div", { class: "mb-4" },
-    hints.map((t, i) => reveal(`💡 Gợi ý ${i + 1}`, h("p", { class: "mt0 mb0", html: inlineMd(t) }))),
-    session.solution ? reveal("🔓 Cách xử lý", md(session.solution)) : null);
+    hints.map((t, i) => reveal(`Gợi ý ${i + 1}`, h("p", { class: "mt0 mb0", html: inlineMd(t) }))),
+    session.solution ? reveal("Cách xử lý", md(session.solution)) : null);
 }
 
 function bookDiffBlock(session) {
@@ -489,7 +489,7 @@ function bookDiffBlock(session) {
     h("thead", {}, h("tr", {}, h("th", {}, "Sách"), h("th", {}, "Bản đang chạy"), h("th", {}, "Vì sao"))),
     h("tbody", {}, rows.map((r) => h("tr", {},
       h("td", { html: inlineMd(r.book) }), h("td", { html: inlineMd(r.now) }), h("td", { class: "muted", html: inlineMd(r.why) })))));
-  return block("📕 Khác với sách", h("div", { class: "table-wrap" }, table));
+  return block("Khác với sách", h("div", { class: "table-wrap" }, table));
 }
 
 function examBlock(program, session) {
@@ -498,12 +498,12 @@ function examBlock(program, session) {
   const exam = hasExam(program);
   // Chương trình không có đề thi: chỉ hiện khối khi buổi có câu luyện hay dạng câu để làm.
   if (!hasPracticeBlock(program, session)) return null;
-  const box = block(exam ? `🎓 Trong đề thi${domain ? ` · ${domain.label} ${domain.weight}%` : ""}` : workBlockTitle(program));
+  const box = block(exam ? `Trong đề thi${domain ? ` · ${domain.label} ${domain.weight}%` : ""}` : workBlockTitle(program));
   if ((ex.patterns || []).length) {
     box.append(h("p", { class: "muted small mt0" }, "Dạng câu thường gặp:"),
       h("ul", { class: "pr-list" }, ex.patterns.map((t) => h("li", { html: inlineMd(t) }))));
   }
-  if (ex.timeTargetMin) box.append(h("p", { class: "small" }, exam ? "⏱ Thời gian mục tiêu trong phòng thi: " : "⏱ Thời gian mục tiêu: ", h("strong", {}, `${ex.timeTargetMin} phút`), " cho mỗi câu dạng này."));
+  if (ex.timeTargetMin) box.append(h("p", { class: "small" }, exam ? "Thời gian mục tiêu trong phòng thi: " : "Thời gian mục tiêu: ", h("strong", {}, `${ex.timeTargetMin} phút`), " cho mỗi câu dạng này."));
   (ex.drills || []).forEach((d, i) => {
     const slot = h("span", { class: "pr-drill-clock" });
     const det = h("details", { class: "reveal" },
@@ -527,7 +527,7 @@ function examBlock(program, session) {
 function outcomeBlock(program, session) {
   const o = session.outcome || {};
   const verify = labCmd(program, "verify", { session: session.id });
-  return block("✅ Kết quả mong muốn", md(o.md),
+  return block("Kết quả mong muốn", md(o.md),
     o.verifyOutput && hasLab(program) ? [h("p", { class: "small muted mb-1" }, "Output kỳ vọng của ", verify ? h("code", {}, verify) : "bước kiểm", ":"), cmd(o.verifyOutput)] : null,
     o.projectDelta ? h("p", { class: "small mt-2 mb0" }, h("strong", {}, "Project thay đổi: "), h("span", { html: inlineMd(o.projectDelta) })) : null);
 }
@@ -536,7 +536,7 @@ function finishBlock(program, session, state) {
   const doneBtn = h("button", { class: "btn" });
   const paint = () => {
     const on = isDone(program, session.id, practiceState().done);
-    doneBtn.textContent = on ? "✓ Đã hoàn thành (bấm để bỏ)" : "Đánh dấu hoàn thành";
+    doneBtn.textContent = on ? "Đã hoàn thành (bấm để bỏ)" : "Đánh dấu hoàn thành";
     doneBtn.className = on ? "btn" : "btn btn-primary";
   };
   doneBtn.addEventListener("click", () => {
@@ -618,7 +618,7 @@ function renderSkills(root, program) {
 
   root.append(h("div", { class: "page pr-page" },
     crumbs(program, "Kỹ năng"),
-    pageHead("🧩 Bản đồ kỹ năng", "Mục lục mọi kỹ năng của chương trình: học ở buổi nào, dùng lại ở buổi nào.", `${program.label} · Kỹ năng`),
+    pageHead("Bản đồ kỹ năng", "Mục lục mọi kỹ năng của chương trình: học ở buổi nào, dùng lại ở buổi nào.", `${program.label} · Kỹ năng`),
     h("div", { class: "card mb-4" }, kindBar, areaBar),
     total,
     h("div", { class: "table-wrap" },
@@ -634,15 +634,15 @@ function renderProject(root, program) {
   const pieces = projectPieces(program, state.done);
   const page = h("div", { class: "page pr-page" },
     crumbs(program, "Project"),
-    pageHead("🏗️ Project xuyên suốt", "Hệ thống lớn dần qua từng chặng.", `${program.label} · Project`));
+    pageHead("Project xuyên suốt", "Hệ thống lớn dần qua từng chặng.", `${program.label} · Project`));
   const add = (...n) => page.append(...n.filter(Boolean));
   if (!hasProject(program)) {
-    add(emptyState("🏗️", "Chương trình này không có project xuyên suốt"));
+    add(emptyState("Chương trình này không có project xuyên suốt"));
     root.append(page);
     return;
   }
   if (program.project.summary) add(h("div", { class: "card mb-4" }, h("p", { class: "mt0 mb0", html: inlineMd(program.project.summary) })));
-  if (program.project.architectureMd) add(block("🧭 Kiến trúc", md(program.project.architectureMd)));
+  if (program.project.architectureMd) add(block("Kiến trúc", md(program.project.architectureMd)));
 
   const body = h("tbody", {}, pieces.map(({ piece, have }) => {
     const sid = piece.sinceSession;
@@ -651,15 +651,15 @@ function renderProject(root, program) {
     return h("tr", {},
       h("td", {}, piece.label),
       h("td", {}, link ? [link, s ? ` · ${s.title}` : ""] : h("span", { class: "faint" }, "—")),
-      h("td", {}, have ? h("span", { class: "badge badge-green" }, "✓ đã có") : h("span", { class: "faint" }, "chưa")));
+      h("td", {}, have ? h("span", { class: "badge badge-green" }, "đã có") : h("span", { class: "faint" }, "chưa")));
   }));
-  add(block("🧱 Các mảnh của project",
+  add(block("Các mảnh của project",
     h("div", { class: "table-wrap" }, h("table", { class: "table" },
       h("thead", {}, h("tr", {}, h("th", {}, "Mảnh"), h("th", {}, "Hoàn thành ở buổi"), h("th", {}, "Trạng thái"))), body))));
 
   const stages = (program.stages || []).filter((st) => st.projectMilestone);
   if (stages.length) {
-    add(block("🚩 Mốc từng chặng", h("ul", { class: "pr-list" }, stages.map((st) =>
+    add(block("Mốc từng chặng", h("ul", { class: "pr-list" }, stages.map((st) =>
       h("li", {}, h("strong", {}, st.title), ": ", h("span", { html: inlineMd(st.projectMilestone) }))))));
   }
   root.append(page);
@@ -700,7 +700,7 @@ function mockHistory(program, state) {
   if (!mine.length) return null;
   const doms = examDomains(program);
   const pp = passPctOf(program);
-  return block("📈 Lịch sử các lần làm",
+  return block("Lịch sử các lần làm",
     h("div", { class: "table-wrap" }, h("table", { class: "table" },
       h("thead", {}, h("tr", {}, h("th", {}, "Ngày"), h("th", {}, "Đề"), h("th", {}, "Tổng"),
         doms.map((d) => h("th", { title: d.label }, d.label.split(" ")[0])))),
@@ -729,15 +729,15 @@ function renderMockIndex(root, program) {
   const mocks = program.mocks || [];
   const page = h("div", { class: "page pr-page" },
     crumbs(program, "Đề mock"),
-    pageHead("⏱️ Đề mock", hasExam(program) ? examLine(program) : "", `${program.label} · Mock`));
+    pageHead("Đề mock", hasExam(program) ? examLine(program) : "", `${program.label} · Mock`));
   const add = (...n) => page.append(...n.filter(Boolean));
   if (!mocks.length) {
     add(hasExam(program)
-      ? emptyState("⏱️", "Đề mock phát hành ở đợt cuối", "Hoàn thành các buổi trước rồi quay lại làm đề tổng duyệt.")
-      : emptyState("⏱️", "Chương trình này không có đề mock"));
+      ? emptyState("Đề mock phát hành ở đợt cuối", "Hoàn thành các buổi trước rồi quay lại làm đề tổng duyệt.")
+      : emptyState("Chương trình này không có đề mock"));
   } else {
     add(h("div", { class: "grid grid-2 mb-4" }, mocks.map((m) =>
-      h("a", { class: "card card-link card-accent", href: `#/practice/${program.id}/mock/${m.id}` },
+      h("a", { class: "card card-link", href: `#/practice/${program.id}/mock/${m.id}` },
         h("div", { class: "card-head" }, h("strong", {}, m.title), h("span", { class: "faint" }, `${m.durationMin} phút`)),
         h("p", { class: "muted small mt0 mb0" }, `${(m.questions || []).length} câu`)))));
   }
@@ -749,7 +749,7 @@ function renderMockPage(root, program, mock) {
   const questions = mock.questions || [];
   const page = h("div", { class: "page pr-page" },
     crumbs(program, mock.title),
-    pageHead(`⏱️ ${mock.title}`,
+    pageHead(`${mock.title}`,
       [`${mock.durationMin} phút`, `${questions.length} câu`, passPctOf(program) == null ? null : `đậu từ ${passPctOf(program)}%`].filter(Boolean).join(" · "),
       `${program.label} · Mock`));
   const add = (...n) => page.append(...n.filter(Boolean));
@@ -757,13 +757,13 @@ function renderMockPage(root, program, mock) {
   // Không có lệnh chấm của lab: bạn tự chấm từng câu theo lời giải.
   const selfScore = !labCmd(program, "mockScore");
   const startCmd = mockCmd(program, mock, "start");
-  add(block("📋 Trước khi làm",
+  add(block("Trước khi làm",
     h("div", { class: "chip-row mb-3" }, examDomains(program).map((d) => h("span", { class: "badge badge-blue" }, `${d.label} ${d.weight}%`))),
     startCmd ? [h("p", { class: "muted small mt0" }, "Dựng đề trên lab:"), startCmd] : null));
 
   // Đồng hồ: gắn el vào DOM trước khi start() (timer tự dừng nếu el chưa gắn).
   const clockSlot = h("span", { class: "pr-mock-clock" });
-  const startBtn = h("button", { class: "btn btn-primary", type: "button" }, "▶ Bắt đầu đếm giờ");
+  const startBtn = h("button", { class: "btn btn-primary", type: "button" }, "Bắt đầu đếm giờ");
   startBtn.addEventListener("click", () => {
     startBtn.disabled = true;
     const cd = createCountdown({ totalSec: mock.durationMin * 60, onEnd: () => toast(selfScore ? "Hết giờ. Tự chấm từng câu bên dưới." : "Hết giờ. Chấm đề và dán dòng kết quả bên dưới.", "info", 6000) });
@@ -791,7 +791,7 @@ function renderMockPage(root, program, mock) {
     solutionSlots.set(q.id, slot);
     let scoreRow = null;
     if (selfScore) {
-      if (q.solution) slot.append(reveal("🔓 Xem lời giải", md(q.solution)));
+      if (q.solution) slot.append(reveal("Xem lời giải", md(q.solution)));
       const sc = h("input", { class: "input", type: "number", min: "0", max: String(q.weight), step: "1", placeholder: "0", style: "width:6rem", "aria-label": `Điểm câu ${i + 1}` });
       scoreInputs.set(q.id, sc);
       scoreRow = h("label", { class: "small muted flex mt-2" }, "Điểm bạn tự chấm: ", sc, ` / ${q.weight}`);
@@ -807,7 +807,7 @@ function renderMockPage(root, program, mock) {
       slot, scoreRow].filter(Boolean));
     return card;
   }));
-  add(h("div", { class: "card-head" }, h("strong", {}, "📝 Danh sách câu"), markCount), list);
+  add(h("div", { class: "card-head" }, h("strong", {}, "Danh sách câu"), markCount), list);
 
   // Dán kết quả.
   const input = h("input", { class: "input grow", type: "text", placeholder: "devprep-mock:v1:…", "aria-label": "Dòng kết quả mock" });
@@ -816,7 +816,7 @@ function renderMockPage(root, program, mock) {
   const showSolutions = () => {
     for (const q of questions) {
       const slot = solutionSlots.get(q.id);
-      if (slot && q.solution) slot.replaceChildren(reveal("🔓 Lời giải", md(q.solution)));
+      if (slot && q.solution) slot.replaceChildren(reveal("Lời giải", md(q.solution)));
     }
   };
   const localDate = () => {
@@ -851,10 +851,10 @@ function renderMockPage(root, program, mock) {
     input.value = "";
   };
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
-  add(selfScore ? block("📥 Tự chấm",
+  add(selfScore ? block("Tự chấm",
     h("p", { class: "muted small mt0" }, "Làm xong, mở lời giải từng câu, đối chiếu rồi nhập điểm bạn tự chấm (số nguyên từ 0 đến điểm tối đa của câu; câu để trống tính 0):"),
     h("div", { class: "flex mt-2" }, h("button", { class: "btn btn-primary", type: "button", onclick: submitScores }, "Lưu điểm")),
-    err, out) : block("📥 Kết quả",
+    err, out) : block("Kết quả",
     h("p", { class: "muted small mt0" }, "Sau khi làm xong, chấm đề rồi dán dòng kết quả in ra:"), mockCmd(program, mock, "score"),
     h("div", { class: "flex mt-2" }, input, h("button", { class: "btn btn-primary", type: "button", onclick: submit }, "Lưu kết quả")),
     err, out));

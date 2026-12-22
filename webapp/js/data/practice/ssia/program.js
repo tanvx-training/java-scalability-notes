@@ -34,7 +34,7 @@ export const program = {
     },
   },
   labels: {
-    workBlock: "🧩 Trong công việc",
+    workBlock: "Trong công việc",
     startStep: "Chuẩn bị workspace",
   },
   book: { label: "Spring Security in Action, ấn bản 2", docPrefix: "springsec-" },

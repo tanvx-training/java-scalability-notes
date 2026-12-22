@@ -108,7 +108,7 @@ function withBookRefs(weeks) {
     const refs = bookCrossref[w.id];
     if (!refs) return w;
     const chips = refs.map((id) => ({
-      label: `📖 ${docTitle.get(id) ?? id}`,
+      label: `${docTitle.get(id) ?? id}`,
       href: `#/docs/${id}`,
     }));
     return { ...w, resources: [...(w.resources ?? []), ...chips] };

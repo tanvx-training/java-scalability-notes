@@ -63,12 +63,12 @@ const KEY_LABELS = {
 
 export function render(root) {
   const page = h("div", { class: "page" });
-  page.append(pageHead("⚙️ Cài đặt & tiến độ",
+  page.append(pageHead("Cài đặt & tiến độ",
     "Mọi thứ lưu ngay trên trình duyệt này. Xuất tệp JSON để mang tiến độ sang máy khác hoặc sao lưu trước khi xoá cache."));
 
   // ---- Giao diện ----
   const themeSeg = h("div", { class: "seg", role: "group", "aria-label": "Giao diện" });
-  const themeOpts = [["light", "☀️ Sáng"], ["dark", "🌙 Tối"], ["system", "🖥️ Theo hệ thống"]];
+  const themeOpts = [["light", "Sáng"], ["dark", "Tối"], ["system", "Theo hệ thống"]];
   function syncTheme() {
     const cur = currentThemePref();
     themeSeg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === cur));
@@ -106,7 +106,7 @@ export function render(root) {
     if (qz.total) bits.push(`câu hỏi ${qz.seen}/${qz.total}`);
     if (mx.total) bits.push(`tiêu chí ${mx.done}/${mx.total}`);
     return h("tr", {},
-      h("td", {}, `${f.icon} ${f.label}`),
+      h("td", {}, `${f.label}`),
       h("td", {}, bits.join(" · ") || "—"));
   });
   const ex = examStats();
@@ -114,7 +114,7 @@ export function render(root) {
     sectionTitle("Tiến độ đã lưu"),
     h("div", { class: "card" },
       h("p", { class: "muted small mt0" },
-        `🔥 Chuỗi hiện tại ${st.current} ngày · dài nhất ${st.best} ngày · ${st.totalDays} ngày có học` +
+        `Chuỗi hiện tại ${st.current} ngày · dài nhất ${st.best} ngày · ${st.totalDays} ngày có học` +
         (ex.count ? ` · ${ex.count} lượt thi thử (đậu ${ex.passCount})` : "")),
       h("div", { class: "table-wrap" }, h("table", { class: "storage-table" }, h("tbody", {}, rows)))));
 
@@ -204,7 +204,7 @@ export function render(root) {
         : h("p", { class: "muted small mt0 mb0" }, "Chưa có gì được lưu."),
       h("div", { class: "settings-row mt-3" },
         h("div", { class: "s-label" }, h("strong", { class: "text-red" }, "Đặt lại toàn bộ"), h("small", {}, "Xoá sạch mọi khoá kubeprep.* trên trình duyệt này. Không hoàn tác được.")),
-        h("button", { class: "btn btn-danger", type: "button", onclick: resetAll }, "🗑️ Xoá hết"))));
+        h("button", { class: "btn btn-danger", type: "button", onclick: resetAll }, "Xoá hết"))));
 
   page.append(
     sectionTitle("Về DevPrep"),

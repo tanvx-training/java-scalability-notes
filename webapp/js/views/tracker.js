@@ -31,7 +31,7 @@ export function render(root, params) {
   const matrix = getMatrices(currentField())[0];
   if (!matrix) {
     root.append(h("div", { class: "page" },
-      pageHead("📊 Ma trận năng lực", "Lĩnh vực này chưa có ma trận năng lực.")));
+      pageHead("Ma trận năng lực", "Lĩnh vực này chưa có ma trận năng lực.")));
     return;
   }
   renderMatrix(root, matrix, params[0]);
@@ -59,16 +59,16 @@ function renderMatrix(root, matrix, focusModuleId) {
   }
 
   page.append(pageHead(
-    `📊 ${matrix.title}`,
+    `${matrix.title}`,
     `${matrix.modules.length} module năng lực, ${allCriteria.length} tiêu chí tự đánh giá theo 4 cấp độ. ` +
     "Tick khi bạn tự tin trình bày được tiêu chí đó mà không cần nhìn tài liệu."
   ));
 
-  const nextBtn = h("button", { class: "btn btn-primary btn-sm" }, "▶ Tiêu chí kế tiếp");
+  const nextBtn = h("button", { class: "btn btn-primary btn-sm" }, "Tiêu chí kế tiếp");
   const openers = new Map();
   nextBtn.addEventListener("click", () => {
     const next = allCriteria.find((c) => !checked[c.id]);
-    if (!next) { toast("Bạn đã đạt toàn bộ tiêu chí của ma trận! 🎉", "success"); return; }
+    if (!next) { toast("Bạn đã đạt toàn bộ tiêu chí của ma trận! ", "success"); return; }
     openers.get(next.id)?.();
   });
 
@@ -141,7 +141,7 @@ function renderMatrix(root, matrix, focusModuleId) {
           h("div", { class: "muted small" }, mod.summary),
           h("div", { class: "progress", style: "margin-top:7px;height:5px;max-width:220px" }, modBar)),
         MATRIX_PATHS[mod.id] && PATHS[MATRIX_PATHS[mod.id]]
-          ? h("span", { class: "badge badge-purple", title: "Con đường học tương ứng" }, `${PATHS[MATRIX_PATHS[mod.id]].icon} ${PATHS[MATRIX_PATHS[mod.id]].label}`)
+          ? h("span", { class: "badge badge-purple", title: "Con đường học tương ứng" }, `${PATHS[MATRIX_PATHS[mod.id]].label}`)
           : null,
         h("span", { class: "badge" }, `trọng số ${mod.weight}%`),
         modCount),
