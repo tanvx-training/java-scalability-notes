@@ -16,8 +16,9 @@
 // mở đầu bằng "CKA — " hoặc "SAA — " để người học chọn nhánh của mình. Tuần
 // này không có "Mục tiêu:" trong nguồn nên `goal` viết từ tiêu đề mục.
 //
-// KHÔNG cross-link sang lĩnh vực "kubernetes": mọi link #/docs/<id> trong
-// file này chỉ trỏ tới sj-00…sj-04 (bất biến #3b trong check-data.mjs).
+// Cross-link: dòng "**Đọc thêm.**" của mỗi mục và `resources` của mỗi tuần trỏ sang chương sách
+// thuộc lĩnh vực khác (track Senior Java là trục xuyên suốt nên bất biến #3b cho phép). Chỉ link
+// chương thật sự nói về việc của mục đó; tuần không có sách nào trong kho thì để trống.
 //
 // Tuần 25–26 trong nguồn không có "Mục tiêu:" lẫn "Hoàn thành khi:" — `goal`
 // được viết lại từ tiêu đề mục, `doneWhen` bị bỏ qua (không bịa).
@@ -32,12 +33,20 @@ export const seniorJavaGd3 = [
     resources: [
       { label: "Giai đoạn 3 — bản đầy đủ", href: "#/docs/sj-03" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Kubernetes in Action: Giới thiệu Kubernetes", href: "#/docs/k8sbook-01" },
+      { label: "Kubernetes in Action: Khám phá Kubernetes API và mô hình đối tượng", href: "#/docs/k8sbook-04" },
+      { label: "Kubernetes: Up and Running: Triển khai một Kubernetes Cluster", href: "#/docs/kuar-03" },
+      { label: "Kubernetes in Action: Triển khai ứng dụng đầu tiên trên Kubernetes", href: "#/docs/k8sbook-03" },
+      { label: "Kubernetes in Action: Tự động hóa việc cập nhật ứng dụng với Deployment", href: "#/docs/k8sbook-15" },
+      { label: "CKAD Study Guide: Deployments", href: "#/docs/ckadbook-10" },
     ],
     items: [
       {
         id: "sj-gd3-w1-1",
         text: "Học kiến trúc control plane vs worker, vẽ tay sơ đồ 'ai gọi ai khi kubectl apply'",
         lesson: `**Việc cần làm.** Học kiến trúc (2 buổi qua khóa CKA section đầu): control plane (api-server, etcd, scheduler, controller-manager) vs worker (kubelet, kube-proxy). Vẽ tay sơ đồ, chú thích "ai gọi ai khi tôi gõ kubectl apply".
+
+**Đọc thêm.** Kubernetes in Action: [Giới thiệu Kubernetes](#/docs/k8sbook-01), [Khám phá Kubernetes API và mô hình đối tượng](#/docs/k8sbook-04)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 1–2](#/docs/sj-03)`,
       },
@@ -46,12 +55,16 @@ export const seniorJavaGd3 = [
         text: "Tạo cluster local bằng kind, config extraPortMappings port 80/443 cho Ingress tuần sau",
         lesson: `**Việc cần làm.** Tạo cluster local: \`kind create cluster --config kind.yaml\` (config có \`extraPortMappings\` port 80/443 để tuần sau làm Ingress — lấy mẫu trong docs kind phần ingress).
 
+**Đọc thêm.** Kubernetes: Up and Running: [Triển khai một Kubernetes Cluster](#/docs/kuar-03) · Kubernetes in Action: [Triển khai ứng dụng đầu tiên trên Kubernetes](#/docs/k8sbook-03)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 1–2](#/docs/sj-03)`,
       },
       {
         id: "sj-gd3-w1-3",
         text: "Deploy app giai đoạn 2 lên kind: viết deployment.yaml 2 replicas bằng mẹo dry-run",
         lesson: `**Việc cần làm.** Deploy app của giai đoạn 2: viết \`deployment.yaml\` (image từ ghcr, replicas 2) + apply. Mẹo tạo YAML nhanh (kỹ năng thi CKA): \`kubectl create deployment app --image=... --dry-run=client -o yaml > deployment.yaml\` rồi sửa, không gõ chay từ đầu.
+
+**Đọc thêm.** Kubernetes in Action: [Tự động hóa việc cập nhật ứng dụng với Deployment](#/docs/k8sbook-15) · CKAD Study Guide: [Deployments](#/docs/ckadbook-10)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 1–2](#/docs/sj-03)`,
       },
@@ -60,12 +73,16 @@ export const seniorJavaGd3 = [
         text: "Luyện bộ lệnh kubectl phản xạ 15 phút/ngày, xem ReplicaSet tự tạo lại pod",
         lesson: `**Việc cần làm.** Luyện bộ lệnh phản xạ mỗi ngày 15 phút: \`kubectl get pods -o wide\`, \`describe pod\`, \`logs -f\`, \`exec -it -- sh\`, \`scale --replicas=3\`, \`delete pod\` (xem ReplicaSet tự tạo lại — self-healing tận mắt).
 
+**Đọc thêm.** Kubernetes: Up and Running: [Các lệnh kubectl thông dụng](#/docs/kuar-04) · Kubernetes in Action: [Mở rộng quy mô và duy trì pod với ReplicaSet](#/docs/k8sbook-14)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 1–2](#/docs/sj-03)`,
       },
       {
         id: "sj-gd3-w1-5",
         text: "Thực hành rolling update: set image, rollout status, rollout undo",
         lesson: `**Việc cần làm.** Rolling update: đổi tag image → \`kubectl set image deployment/app app=<image:tag-mới>\` → \`kubectl rollout status\` xem pod thay dần → \`kubectl rollout undo\` quay lại. Ghi chú: điều kiện để rolling không gây downtime là readiness probe đúng (làm tuần 5–6 — ghi TODO).
+
+**Đọc thêm.** Kubernetes in Action: [Tự động hóa việc cập nhật ứng dụng với Deployment](#/docs/k8sbook-15) · CKAD Study Guide: [Deployment Strategies](#/docs/ckadbook-11) · Kubernetes: Up and Running: [Deployment](#/docs/kuar-10)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 1–2](#/docs/sj-03)`,
       },
@@ -81,6 +98,8 @@ export const seniorJavaGd3 = [
         text: "Set alias k=kubectl và $do dùng suốt giai đoạn và khi đi thi",
         lesson: `**Việc cần làm.** Set alias ngay từ giờ (dùng suốt giai đoạn + đi thi): \`alias k=kubectl\`, \`export do="--dry-run=client -o yaml"\`.
 
+**Đọc thêm.** CKA Study Guide: [Tương tác với Kubernetes](#/docs/ckabook-03) · Luyện thi CKA: [CKA Cheat Sheet — Tra cứu nhanh](#/docs/cka-cheat-sheet)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 1–2](#/docs/sj-03)`,
       },
     ],
@@ -95,12 +114,20 @@ export const seniorJavaGd3 = [
     resources: [
       { label: "Giai đoạn 3 — bản đầy đủ", href: "#/docs/sj-03" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Kubernetes in Action: Expose pod bằng Service", href: "#/docs/k8sbook-11" },
+      { label: "CKA Study Guide: Service", href: "#/docs/ckabook-17" },
+      { label: "Kubernetes: Up and Running: Service Discovery", href: "#/docs/kuar-07" },
+      { label: "Kubernetes in Action: Sử dụng Ingress để định tuyến lưu lượng đến Service", href: "#/docs/k8sbook-12" },
+      { label: "CKA Study Guide: Ingress", href: "#/docs/ckabook-18" },
+      { label: "Kubernetes: Up and Running: Cân bằng tải HTTP với Ingress", href: "#/docs/kuar-08" },
     ],
     items: [
       {
         id: "sj-gd3-w2-1",
         text: "Lab 3 loại Service: ClusterIP với DNS nội bộ, NodePort, hiểu LoadBalancer",
         lesson: `**Việc cần làm.** Học 3 loại Service qua lab tuần tự: tạo ClusterIP cho app → từ 1 pod tạm (\`kubectl run tmp --image=busybox -it --rm -- sh\`) \`wget -qO- http://app-service\` để thấy DNS nội bộ (\`<service>.<namespace>.svc.cluster.local\`) hoạt động. Đổi sang NodePort → curl từ máy host. Hiểu LoadBalancer là gì (trên cloud mới có thật).
+
+**Đọc thêm.** Kubernetes in Action: [Expose pod bằng Service](#/docs/k8sbook-11) · CKA Study Guide: [Service](#/docs/ckabook-17) · Kubernetes: Up and Running: [Service Discovery](#/docs/kuar-07)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 3–4](#/docs/sj-03)`,
       },
@@ -109,6 +136,8 @@ export const seniorJavaGd3 = [
         text: "Cài ingress-nginx cho kind, viết Ingress rule host app.localtest.me",
         lesson: `**Việc cần làm.** Cài ingress-nginx cho kind (manifest chính thức trong docs kind). Viết Ingress resource: rule host \`app.localtest.me\` (domain này tự trỏ 127.0.0.1, khỏi sửa /etc/hosts) → service app. Curl kiểm chứng.
 
+**Đọc thêm.** Kubernetes in Action: [Sử dụng Ingress để định tuyến lưu lượng đến Service](#/docs/k8sbook-12) · CKA Study Guide: [Ingress](#/docs/ckabook-18) · Kubernetes: Up and Running: [Cân bằng tải HTTP với Ingress](#/docs/kuar-08)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 3–4](#/docs/sj-03)`,
       },
       {
@@ -116,12 +145,16 @@ export const seniorJavaGd3 = [
         text: "Lab 2 service sau 1 Ingress, route theo path /api và /echo",
         lesson: `**Việc cần làm.** Lab 2 service sau 1 Ingress: deploy thêm 1 app echo bất kỳ, route theo path \`/api\` và \`/echo\`. Đây là mô hình thật của mọi cụm production.
 
+**Đọc thêm.** Kubernetes in Action: [Sử dụng Ingress để định tuyến lưu lượng đến Service](#/docs/k8sbook-12)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 3–4](#/docs/sj-03)`,
       },
       {
         id: "sj-gd3-w2-4",
         text: "Ghi chú Feynman truy vết request: browser → ingress → Service → Endpoints → Pod",
         lesson: `**Việc cần làm.** Truy vết 1 request và viết ghi chú Feynman: browser → port máy → ingress controller pod → Service → Endpoints → Pod. Dùng \`kubectl get endpoints app-service\` để thấy Service thực chất chỉ là danh sách IP pod.
+
+**Đọc thêm.** Kubernetes in Action: [Expose pod bằng Service](#/docs/k8sbook-11), [Sử dụng Ingress để định tuyến lưu lượng đến Service](#/docs/k8sbook-12)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 3–4](#/docs/sj-03)`,
       },
@@ -137,12 +170,20 @@ export const seniorJavaGd3 = [
     resources: [
       { label: "Giai đoạn 3 — bản đầy đủ", href: "#/docs/sj-03" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Kubernetes in Action: Cấu hình ứng dụng với ConfigMap và Secret", href: "#/docs/k8sbook-08" },
+      { label: "CKA Study Guide: ConfigMap và Secret", href: "#/docs/ckabook-10" },
+      { label: "Kubernetes: Up and Running: ConfigMap và Secret", href: "#/docs/kuar-13" },
+      { label: "Kubernetes in Action: Quản lý vòng đời của pod và sức khỏe của container", href: "#/docs/k8sbook-06" },
+      { label: "CKAD Study Guide: Container Probes", href: "#/docs/ckadbook-14" },
+      { label: "CKA Study Guide: Yêu cầu tài nguyên, giới hạn và quota", href: "#/docs/ckabook-13" },
     ],
     items: [
       {
         id: "sj-gd3-w3-1",
         text: "Tách config ra ConfigMap/Secret, tự kiểm chứng Secret chỉ base64 không mã hóa",
         lesson: `**Việc cần làm.** ConfigMap/Secret: tách config app ra ConfigMap (inject qua \`envFrom\`), password DB vào Secret. Tự kiểm chứng giới hạn của Secret: \`kubectl get secret db -o jsonpath='{.data.password}' | base64 -d\` → chỉ là base64, không phải mã hóa → hiểu vì sao production cần RBAC chặt hoặc external secret manager.
+
+**Đọc thêm.** Kubernetes in Action: [Cấu hình ứng dụng với ConfigMap và Secret](#/docs/k8sbook-08) · CKA Study Guide: [ConfigMap và Secret](#/docs/ckabook-10) · Kubernetes: Up and Running: [ConfigMap và Secret](#/docs/kuar-13)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 5–6](#/docs/sj-03)`,
       },
@@ -151,12 +192,16 @@ export const seniorJavaGd3 = [
         text: "Khai báo liveness/readiness/startup probe trỏ đúng path Actuator health",
         lesson: `**Việc cần làm.** Probe đúng cho Spring Boot: bật \`management.endpoint.health.probes.enabled=true\` (Boot tự bật khi chạy trên K8s) → có \`/actuator/health/liveness\` và \`/readiness\`. Khai báo trong deployment: livenessProbe + readinessProbe trỏ đúng 2 path đó, thêm startupProbe cho app khởi động chậm. Hiểu vai trò từng cái: startup bảo vệ lúc khởi động, readiness quyết định nhận traffic, liveness quyết định restart.
 
+**Đọc thêm.** Kubernetes in Action: [Quản lý vòng đời của pod và sức khỏe của container](#/docs/k8sbook-06) · CKAD Study Guide: [Container Probes](#/docs/ckadbook-14)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 5–6](#/docs/sj-03)`,
       },
       {
         id: "sj-gd3-w3-3",
         text: "Ép readiness và liveness DOWN bằng AvailabilityChangeEvent để phân biệt hai probe",
         lesson: `**Việc cần làm.** Kiểm chứng probe: thêm endpoint admin ép readiness DOWN (Boot có \`AvailabilityChangeEvent\`) → pod bị rút khỏi Endpoints (không nhận traffic) nhưng KHÔNG restart. Ép liveness DOWN → pod restart. Trải nghiệm này giúp không bao giờ nhầm 2 probe.
+
+**Đọc thêm.** Kubernetes in Action: [Quản lý vòng đời của pod và sức khỏe của container](#/docs/k8sbook-06)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 5–6](#/docs/sj-03)`,
       },
@@ -165,12 +210,16 @@ export const seniorJavaGd3 = [
         text: "Đặt requests/limits container và dùng MaxRAMPercentage=75.0 thay Xmx cứng",
         lesson: `**Việc cần làm.** Resources + JVM (kiến thức ăn tiền phỏng vấn): đặt \`resources.requests\` (cpu 250m, memory 512Mi) và \`limits\` (memory 768Mi). JVM flag dùng \`-XX:MaxRAMPercentage=75.0\` thay vì Xmx cứng — JVM tự tính theo limit của container.
 
+**Đọc thêm.** CKA Study Guide: [Yêu cầu tài nguyên, giới hạn và quota](#/docs/ckabook-13) · Java Under the Hood: [Chọn và tinh chỉnh GC cho container](#/docs/uh-13) · Well-Grounded Java Developer: [Chạy Java trong container](#/docs/wgjd-12)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 5–6](#/docs/sj-03)`,
       },
       {
         id: "sj-gd3-w3-5",
         text: "Lab OOMKilled chủ động: hạ limit 256Mi, đọc Exit Code 137, ghi chú Feynman",
         lesson: `**Việc cần làm.** Lab OOMKilled chủ động: hạ memory limit xuống 256Mi, bắn tải/gọi endpoint ăn heap → pod chết. Đọc \`kubectl describe pod\`: \`Last State: Terminated, Reason: OOMKilled, Exit Code: 137\`. Giải thích được chuỗi: heap + metaspace + thread stack + native > limit → kernel kill. Ghi chú Feynman "OOMKilled vs OutOfMemoryError — hai thứ khác nhau thế nào".
+
+**Đọc thêm.** Java Under the Hood: [Chọn và tinh chỉnh GC cho container](#/docs/uh-13), [Runtime Data Areas: stack, heap, metaspace, code cache và phần "ngoài heap"](#/docs/uh-04) · CKAD Study Guide: [Troubleshooting Pods và Containers](#/docs/ckadbook-15)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 5–6](#/docs/sj-03)`,
       },
@@ -186,12 +235,20 @@ export const seniorJavaGd3 = [
     resources: [
       { label: "Giai đoạn 3 — bản đầy đủ", href: "#/docs/sj-03" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Kubernetes in Action: Lưu trữ dữ liệu bền vững với PersistentVolume", href: "#/docs/k8sbook-10" },
+      { label: "Kubernetes in Action: Xử lý ứng dụng stateful với StatefulSet", href: "#/docs/k8sbook-16" },
+      { label: "Kubernetes in Action: Triển khai workload trên từng node với DaemonSet", href: "#/docs/k8sbook-17" },
+      { label: "CKA Study Guide: Lập lịch Pod", href: "#/docs/ckabook-14" },
+      { label: "CKA Study Guide: Persistent Volume", href: "#/docs/ckabook-16" },
+      { label: "CKAD Study Guide: Troubleshooting Pods và Containers", href: "#/docs/ckadbook-15" },
     ],
     items: [
       {
         id: "sj-gd3-w4-1",
         text: "Học nhanh PV/PVC/StorageClass, StatefulSet, DaemonSet, taint/toleration, nodeAffinity",
         lesson: `**Việc cần làm.** Học nhanh qua khóa CKA: PV/PVC/StorageClass (lab gắn PVC cho postgres trên kind), StatefulSet (hiểu khái niệm + khi nào cần, không cần sâu), DaemonSet, taint/toleration, nodeAffinity (lab đơn giản mỗi loại 1 lần theo khóa học).
+
+**Đọc thêm.** Kubernetes in Action: [Lưu trữ dữ liệu bền vững với PersistentVolume](#/docs/k8sbook-10), [Xử lý ứng dụng stateful với StatefulSet](#/docs/k8sbook-16), [Triển khai workload trên từng node với DaemonSet](#/docs/k8sbook-17) · CKA Study Guide: [Lập lịch Pod](#/docs/ckabook-14), [Persistent Volume](#/docs/ckabook-16)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 7–8](#/docs/sj-03)`,
       },
@@ -206,12 +263,16 @@ export const seniorJavaGd3 = [
 - readiness sai path → pod Running nhưng không vào Endpoints, service không có traffic
 - liveness sai path → pod restart liên tục dù app khỏe
 
+**Đọc thêm.** CKAD Study Guide: [Troubleshooting Pods và Containers](#/docs/ckadbook-15) · CKA Study Guide: [Xử lý sự cố ứng dụng](#/docs/ckabook-21)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 7–8](#/docs/sj-03)`,
       },
       {
         id: "sj-gd3-w4-3",
         text: "Đúc bảng chẩn đoán 1 trang: triệu chứng → lệnh kiểm tra → nguyên nhân",
         lesson: `**Việc cần làm.** Đúc bảng chẩn đoán 1 trang: TRIỆU CHỨNG → LỆNH KIỂM TRA (\`describe\` đọc Events, \`logs --previous\`, \`get endpoints\`) → NGUYÊN NHÂN THƯỜNG GẶP. In ra dán bàn làm việc.
+
+**Đọc thêm.** CKA Study Guide: [Xử lý sự cố ứng dụng](#/docs/ckabook-21), [Xử lý sự cố cluster](#/docs/ckabook-22)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 7–8](#/docs/sj-03)`,
       },
@@ -227,6 +288,8 @@ export const seniorJavaGd3 = [
     resources: [
       { label: "Giai đoạn 3 — bản đầy đủ", href: "#/docs/sj-03" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "CKAD Study Guide: Helm", href: "#/docs/ckadbook-12" },
+      { label: "CKA Study Guide: Helm và Kustomize", href: "#/docs/ckabook-08" },
     ],
     items: [
       {
@@ -234,12 +297,16 @@ export const seniorJavaGd3 = [
         text: "Mổ xẻ helm create demo, đọc từng file sinh ra rồi xóa phần thừa",
         lesson: `**Việc cần làm.** Học cấu trúc bằng cách mổ xẻ: \`helm create demo\` → đọc từng file sinh ra (Chart.yaml, values.yaml, templates/, _helpers.tpl) → xóa phần thừa.
 
+**Đọc thêm.** CKAD Study Guide: [Helm](#/docs/ckadbook-12) · CKA Study Guide: [Helm và Kustomize](#/docs/ckabook-08)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 9–10](#/docs/sj-03)`,
       },
       {
         id: "sj-gd3-w5-2",
         text: "Tự viết chart: deployment/service/ingress/configmap/hpa tham số hóa qua values",
         lesson: `**Việc cần làm.** Viết chart cho app của bạn (không copy nguyên mẫu): templates gồm deployment, service, ingress, configmap, hpa. Tham số hóa qua values: image.repository/tag, replicaCount, resources, ingress.host, env. Dùng \`{{ .Values.x }}\`, \`{{ include "app.fullname" . }}\`; điều kiện \`{{- if .Values.ingress.enabled }}\`.
+
+**Đọc thêm.** CKAD Study Guide: [Helm](#/docs/ckadbook-12) · CKA Study Guide: [Helm và Kustomize](#/docs/ckabook-08)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 9–10](#/docs/sj-03)`,
       },
@@ -262,6 +329,8 @@ export const seniorJavaGd3 = [
         text: "Diễn tập helm upgrade, helm history, helm rollback, so sánh với rollout undo",
         lesson: `**Việc cần làm.** Diễn tập vòng đời release: upgrade đổi tag image → \`helm history app\` → \`helm rollback app 1\`. So sánh với rollout undo của kubectl để hiểu Helm quản lý ở tầng release.
 
+**Đọc thêm.** CKA Study Guide: [Helm và Kustomize](#/docs/ckabook-08)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 9–10](#/docs/sj-03)`,
       },
     ],
@@ -276,6 +345,7 @@ export const seniorJavaGd3 = [
     resources: [
       { label: "Giai đoạn 3 — bản đầy đủ", href: "#/docs/sj-03" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "CKA Study Guide: Scale workload", href: "#/docs/ckabook-12" },
     ],
     items: [
       {
@@ -283,12 +353,16 @@ export const seniorJavaGd3 = [
         text: "Cài metrics-server trên kind, patch --kubelet-insecure-tls, kiểm chứng kubectl top pods",
         lesson: `**Việc cần làm.** Cài metrics-server trên kind (cần patch args \`--kubelet-insecure-tls\` — có trong docs/issue của kind). Kiểm chứng: \`kubectl top pods\` ra số.
 
+**Đọc thêm.** CKA Study Guide: [Scale workload](#/docs/ckabook-12)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 11–12](#/docs/sj-03)`,
       },
       {
         id: "sj-gd3-w6-2",
         text: "Tạo HPA trong chart: minReplicas 2, maxReplicas 5, target CPU 60%",
         lesson: `**Việc cần làm.** Tạo HPA qua chart của bạn: minReplicas 2, maxReplicas 5, target CPU 60%. Lưu ý: HPA tính theo % của **requests** — không đặt requests thì HPA mù; nối lại kiến thức tuần 5–6.
+
+**Đọc thêm.** CKA Study Guide: [Scale workload](#/docs/ckabook-12)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 11–12](#/docs/sj-03)`,
       },
@@ -303,6 +377,8 @@ export const seniorJavaGd3 = [
         id: "sj-gd3-w6-4",
         text: "Bắn tải k6 ramp 0→100 VUs, quan sát HPA scale 2→5 pod và co lại",
         lesson: `**Việc cần làm.** Bắn tải bằng k6: script ramp 0 → 100 VUs trong 3 phút giữ 5 phút. Mở 3 cửa sổ: \`kubectl get hpa -w\`, \`kubectl get pods -w\`, Grafana. Xem pod nở 2 → 5, CPU hạ, rồi co lại sau khi ngừng tải (co chậm ~5 phút là mặc định — hiểu stabilization window).
+
+**Đọc thêm.** CKA Study Guide: [Scale workload](#/docs/ckabook-12)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 11–12](#/docs/sj-03)`,
       },
@@ -458,6 +534,8 @@ export const seniorJavaGd3 = [
     resources: [
       { label: "Giai đoạn 3 — bản đầy đủ", href: "#/docs/sj-03" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "CKA Study Guide: Helm và Kustomize", href: "#/docs/ckabook-08" },
+      { label: "Kubernetes in Action: Sử dụng Ingress để định tuyến lưu lượng đến Service", href: "#/docs/k8sbook-12" },
     ],
     items: [
       {
@@ -471,6 +549,8 @@ export const seniorJavaGd3 = [
         id: "sj-gd3-w10-2",
         text: "Helm lên EKS: ingress-nginx (NLB), kube-prometheus-stack, chart app values-production",
         lesson: `**Việc cần làm.** Helm lên EKS: cài ingress-nginx (trên EKS nó tự tạo NLB — thấy LoadBalancer service "thật" lần đầu), kube-prometheus-stack, rồi chart app của bạn với values-production. Trỏ DNS (hoặc dùng thẳng hostname NLB) → app chạy trên EKS thật.
+
+**Đọc thêm.** CKA Study Guide: [Helm và Kustomize](#/docs/ckabook-08) · Kubernetes in Action: [Sử dụng Ingress để định tuyến lưu lượng đến Service](#/docs/k8sbook-12)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 19–20](#/docs/sj-03)`,
       },
@@ -515,12 +595,19 @@ export const seniorJavaGd3 = [
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
       { label: "kubernetes.io — docs", href: "https://kubernetes.io/docs/" },
       { label: "killer.sh", href: "https://killer.sh/" },
+      { label: "Luyện thi CKA: CKA Study Guide — Quản trị cluster", href: "#/docs/cka-study-guide" },
+      { label: "Luyện thi CKA: CKA Cheat Sheet — Tra cứu nhanh", href: "#/docs/cka-cheat-sheet" },
+      { label: "CKA Study Guide: Xử lý sự cố ứng dụng", href: "#/docs/ckabook-21" },
+      { label: "CKA Study Guide: Xử lý sự cố cluster", href: "#/docs/ckabook-22" },
+      { label: "CKA Study Guide: Chi tiết về kỳ thi và tài nguyên", href: "#/docs/ckabook-01" },
     ],
     items: [
       {
         id: "sj-gd3-w11-1",
         text: "CKA — Tuần 21–22: làm hết mock lab KodeKloud, luyện tốc độ và tra docs nhanh",
         lesson: `**Việc cần làm.** Tuần 21–22: làm hết mock lab KodeKloud (lightning lab + mock exam), mỗi bài bấm giờ. Luyện tốc độ: alias k, \`$do\`, tra docs kubernetes.io nhanh (thi được mở docs), imperative command thay vì viết YAML chay.
+
+**Đọc thêm.** Luyện thi CKA: [CKA Study Guide — Quản trị cluster](#/docs/cka-study-guide), [CKA Cheat Sheet — Tra cứu nhanh](#/docs/cka-cheat-sheet)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 21–24](#/docs/sj-03)`,
       },
@@ -529,12 +616,16 @@ export const seniorJavaGd3 = [
         text: "CKA — Tuần 23: killer.sh phiên 1 và phiên 2 cách nhau 3–4 ngày, chữa kỹ câu sai",
         lesson: `**Việc cần làm.** Tuần 23: killer.sh phiên 1 (khó hơn đề thật — điểm thấp đừng hoảng), chữa kỹ từng câu sai. Cách nhau 3–4 ngày làm phiên 2.
 
+**Đọc thêm.** CKA Study Guide: [Xử lý sự cố ứng dụng](#/docs/ckabook-21), [Xử lý sự cố cluster](#/docs/ckabook-22)
+
 **Nguồn.** [Giai đoạn 3 — Tuần 21–24](#/docs/sj-03)`,
       },
       {
         id: "sj-gd3-w11-3",
         text: "CKA — Tuần 24: thi, flag câu > 8 phút, luôn kiểm tra đúng cluster/namespace",
         lesson: `**Việc cần làm.** Tuần 24: thi. Mẹo thi: câu nào > 8 phút thì flag bỏ qua làm câu sau; luôn kiểm tra đang ở đúng cluster/namespace của câu hỏi (nguồn mất điểm số 1).
+
+**Đọc thêm.** CKA Study Guide: [Chi tiết về kỳ thi và tài nguyên](#/docs/ckabook-01) · Luyện thi CKA: [CKA Cheat Sheet — Tra cứu nhanh](#/docs/cka-cheat-sheet)
 
 **Nguồn.** [Giai đoạn 3 — Tuần 21–24](#/docs/sj-03)`,
       },

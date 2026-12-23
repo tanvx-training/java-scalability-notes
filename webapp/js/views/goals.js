@@ -3,7 +3,7 @@
 // Bấm một chủ đề mở bảng bên phải: câu hỏi tự kiểm, trạng thái, và đường dẫn tới
 // tài liệu, bài học, buổi thực hành của dự án. Màn hẹp: một cột, không vẽ đường nối.
 
-import { h, pageHead, openOverlay } from "../lib/ui.js";
+import { h, pageHead, openOverlay, answerDetails } from "../lib/ui.js";
 import { icon } from "../lib/icons.js";
 import { store } from "../lib/store.js";
 import { goToField } from "../lib/field.js";
@@ -16,7 +16,7 @@ import {
   STATUSES, STATUS_TEXT, resolveNode, nodeWork, nodeStatus, goalStats, goalDone, nextNode, goalProgress, setNodeStatus, findNode, nodeKey,
 } from "../lib/goals.js";
 import { loadState, unenrol, LEVEL_TEXT } from "../lib/review.js";
-import { goalNodeMemory, getItem, sync as syncReview } from "../lib/review-app.js";
+import { goalNodeMemory, getItem, goalAnswer, sync as syncReview } from "../lib/review-app.js";
 import { untilText } from "./review.js";
 
 const ctx = { docs: allDocs, tracks: allTracks, programs: PROGRAMS, goals: GOALS, fieldLabel: (id) => FIELDS[id]?.label ?? null };
@@ -229,6 +229,7 @@ function openPanel(goal, node, onChange, returnTo) {
   const seg = h("div", { class: "seg rm-status", role: "group", "aria-label": "Trạng thái của chủ đề" });
   // Lịch ôn của chủ đề: có khi đã chọn "Đã nắm" (roadmap theo tuần không có lịch ôn).
   const key = nodeKey(goal, node);
+  const nodeAnswer = goalAnswer(key);
   const memLine = h("p", { class: "faint rm-memory", "aria-live": "polite" });
   const drawMemory = () => {
     const mem = goalNodeMemory(key, loadState());
@@ -259,7 +260,8 @@ function openPanel(goal, node, onChange, returnTo) {
     h("div", { class: "rm-check" },
       h("h3", {}, "Tự kiểm"),
       h("p", {}, node.q),
-      h("p", { class: "faint" }, "Trả lời thành lời, không nhìn tài liệu. Trả lời trôi chảy rồi hãy chọn “Đã nắm”.")),
+      h("p", { class: "faint" }, "Trả lời thành lời, không nhìn tài liệu. Trả lời trôi chảy rồi hãy chọn “Đã nắm”."),
+      nodeAnswer ? answerDetails(nodeAnswer, "Trả lời xong rồi, xem đáp án mẫu") : null),
     seg,
     memLine,
     shared ? h("p", { class: "faint rm-shared" }, "Chủ đề này cũng nằm trong roadmap ",

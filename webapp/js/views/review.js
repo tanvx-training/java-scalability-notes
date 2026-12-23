@@ -3,7 +3,7 @@
 // chuẩn bị (số câu đến hạn, chỗ yếu, trí nhớ theo lĩnh vực) và phiên ôn từng câu.
 // Tệp cũng xuất `openRecall()` (gợi nhớ ngay khi đọc xong một tài liệu) và `homeReview()`.
 
-import { h, pageHead, sectionTitle, emptyState, inlineMd, codeNode, openOverlay, toast } from "../lib/ui.js";
+import { h, pageHead, sectionTitle, emptyState, inlineMd, codeNode, openOverlay, toast, modelAnswer, answerDetails } from "../lib/ui.js";
 import { icon } from "../lib/icons.js";
 import { FIELDS } from "../data/fields.js";
 import { allDocs } from "../data/index.js";
@@ -309,13 +309,7 @@ function reference(item) {
   if (item.kind === "card") {
     return h("div", { class: "explain-box ok" }, h("div", { html: inlineMd(item.answer.back) }), codeNode(item.answer.code));
   }
-  if (item.kind === "interview") {
-    return h("div", {},
-      item.answer.mustCover.length ? h("div", { class: "explain-box" },
-        h("strong", {}, "Ý phải có"), h("ul", {}, item.answer.mustCover.map((m) => h("li", { html: inlineMd(m) })))) : null,
-      h("div", { class: "explain-box ok" }, h("strong", {}, "Đáp án mẫu"), h("div", { html: inlineMd(item.answer.model) })),
-      linkList);
-  }
+  if (item.answer?.model) return h("div", {}, modelAnswer(item.answer), linkList);
   return h("div", { class: "explain-box" },
     h("strong", {}, "Tự đối chiếu"),
     h("p", {}, "Câu này không có đáp án mẫu. Nếu chưa chắc, mở lại phần liên quan rồi chấm theo đúng những gì bạn nhớ được trước khi mở."),
@@ -345,7 +339,8 @@ export function openRecall(items, { title = "Gợi nhớ nhanh" } = {}) {
     }, label)));
     draw(null);
     return h("section", { class: "recall-item" },
-      h("p", { class: "recall-q", html: inlineMd(item.prompt) }), area, seg, when);
+      h("p", { class: "recall-q", html: inlineMd(item.prompt) }), area,
+      item.answer?.model ? answerDetails(item.answer, "Trả lời xong rồi, xem đáp án mẫu") : null, seg, when);
   });
   overlay = openOverlay({
     title,

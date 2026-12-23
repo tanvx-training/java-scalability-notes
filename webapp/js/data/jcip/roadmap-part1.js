@@ -55,7 +55,7 @@ export const jcipWeeksPart1 = [
 
 **Bẫy.** Nghĩ rằng cứ làm mọi biến thành atomic là xong. Sách nói thẳng: khi một bất biến ràng buộc nhiều biến với nhau, các biến đó phải được đọc và ghi trong **cùng một** atomic operation — atomic từng biến riêng lẻ không cứu được. Bẫy thứ hai: tưởng \`synchronized\` trên method là bảo vệ method; nó bảo vệ **object**, và mọi method \`synchronized\` của cùng một object dùng chung một lock.
 
-**Tự kiểm tra.** Trong ví dụ servlet nhớ đệm, hai bất biến nào bị vi phạm khi dùng hai biến atomic riêng lẻ? Và nếu intrinsic lock không reentrant, đoạn mã lớp con gọi \`super\` sẽ xảy ra chuyện gì?`,
+**Tự kiểm tra.** Trong ví dụ servlet nhớ đệm, bất biến nào bị vi phạm khi dùng hai biến atomic riêng lẻ, và nó bị phá theo những cách nào? Và nếu intrinsic lock không reentrant, đoạn mã lớp con gọi \`super\` sẽ xảy ra chuyện gì?`,
       },
       {
         id: "jc-w1-4",

@@ -1602,3 +1602,16 @@ dialog.modal .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; 
 .rm-review { display: inline-block; margin-top: 8px; font-size: 14px; }
 .rm-memory { margin: -8px 0 0; font-size: 14px; }
 .review-reveal:focus { outline: none; }
+
+/* Đáp án mẫu của câu tự kiểm: gập sẵn ở bài học, bảng gợi nhớ và bảng chủ đề của roadmap. */
+.model-answer .explain-box > strong { display: block; margin-bottom: 4px; }
+.model-answer .explain-box ul { margin: 0; padding-left: 20px; }
+.model-answer .explain-box + .explain-box { margin-top: 10px; }
+.answer-details { margin: 12px 0; }
+.answer-details > summary { cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 500; width: fit-content; }
+.answer-details > summary:hover { text-decoration: underline; }
+.answer-details[open] > summary { margin-bottom: 10px; }
+.answer-details .explain-box { font-size: 15px; line-height: 1.55; }
+.rm-check .answer-details { margin: 12px 0 0; }
+.rm-check .answer-details p, .rm-check .answer-details .explain-box { font-size: 15px; }
+.recall-item .answer-details { margin: 0 0 12px; }

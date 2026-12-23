@@ -22,6 +22,8 @@ export const seniorJavaGd2 = [
       { label: "Giai đoạn 2 — bản đầy đủ", href: "#/docs/sj-02" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
       { label: "linuxjourney.com", href: "https://linuxjourney.com/" },
+      { label: "Lập trình hệ thống: Tiến trình", href: "#/docs/sysprog-04" },
+      { label: "Lập trình hệ thống: Tín hiệu", href: "#/docs/sysprog-13" },
     ],
     items: [
       {
@@ -59,6 +61,8 @@ export const seniorJavaGd2 = [
         text: "Thao tác vận hành hằng ngày: status, journalctl, kill và quan sát tự restart",
         lesson: `**Việc cần làm.** Thao tác vận hành hằng ngày: \`systemctl status myapp\`, xem log \`journalctl -u myapp -f\`, kill process xem systemd tự restart (\`Restart=on-failure\` hoạt động thật).
 
+**Đọc thêm.** Lập trình hệ thống: [Tiến trình](#/docs/sysprog-04), [Tín hiệu](#/docs/sysprog-13)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 1–2](#/docs/sj-02)`,
       },
       {
@@ -88,6 +92,8 @@ export const seniorJavaGd2 = [
       { label: "Giai đoạn 2 — bản đầy đủ", href: "#/docs/sj-02" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
       { label: "ssllabs.com/ssltest", href: "https://ssllabs.com/ssltest" },
+      { label: "Lập trình hệ thống: Lập trình mạng", href: "#/docs/sysprog-11" },
+      { label: "Java Scalability: Hành trình một request: từ TCP handshake đến Worker Thread", href: "#/docs/java-01" },
     ],
     items: [
       {
@@ -95,12 +101,16 @@ export const seniorJavaGd2 = [
         text: "Học DNS bằng tay: trỏ A record, dig +trace xem phân giải từng chặng",
         lesson: `**Việc cần làm.** Học DNS bằng tay: mua domain rẻ (hoặc DuckDNS miễn phí), trỏ A record về IP VPS. Dùng \`dig +trace tendomain.com\` xem quá trình phân giải từ root server xuống. Ghi chú lại từng chặng.
 
+**Đọc thêm.** Lập trình hệ thống: [Lập trình mạng](#/docs/sysprog-11)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 3–4](#/docs/sj-02)`,
       },
       {
         id: "sj-gd2-w2-2",
         text: "Quan sát TCP/HTTP bằng curl -v và ss -tlnp trên VPS",
         lesson: `**Việc cần làm.** Quan sát TCP/HTTP: \`curl -v http://tendomain.com\` đọc từng dòng (resolve → connect → request headers → response). \`ss -tlnp\` trên VPS xem app đang listen port nào.
+
+**Đọc thêm.** Java Scalability: [Hành trình một request: từ TCP handshake đến Worker Thread](#/docs/java-01) · Lập trình hệ thống: [Lập trình mạng](#/docs/sysprog-11)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 3–4](#/docs/sj-02)`,
       },
@@ -130,6 +140,8 @@ export const seniorJavaGd2 = [
         text: "Ghi chú Feynman: chuyện gì xảy ra khi mở https://tendomain.com",
         lesson: `**Việc cần làm.** Ghi chú Feynman: "Chuyện gì xảy ra khi user mở https://tendomain.com" — viết từ trải nghiệm thật: DNS → TCP → TLS → Nginx → app → response.
 
+**Đọc thêm.** Java Scalability: [Hành trình một request: từ TCP handshake đến Worker Thread](#/docs/java-01)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 3–4](#/docs/sj-02)`,
       },
     ],
@@ -145,12 +157,18 @@ export const seniorJavaGd2 = [
       { label: "Giai đoạn 2 — bản đầy đủ", href: "#/docs/sj-02" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
       { label: "spring.io — hướng dẫn Spring Boot Docker", href: "https://spring.io/" },
+      { label: "Kubernetes in Action: Tìm hiểu container và các ứng dụng được container hóa", href: "#/docs/k8sbook-02" },
+      { label: "Kubernetes: Up and Running: Tạo và chạy Container", href: "#/docs/kuar-02" },
+      { label: "CKAD Study Guide: Containers", href: "#/docs/ckadbook-04" },
+      { label: "Well-Grounded Java Developer: Chạy Java trong container", href: "#/docs/wgjd-12" },
     ],
     items: [
       {
         id: "sj-gd2-w3-1",
         text: "Đo hiện trạng: Dockerfile ngây thơ, ghi size, xem layer bằng docker history",
         lesson: `**Việc cần làm.** Đo hiện trạng: viết Dockerfile ngây thơ (\`FROM eclipse-temurin:21-jdk\`, COPY jar, ENTRYPOINT) → \`docker images\` ghi size (thường 450–600MB). \`docker history <image>\` xem layer nào to.
+
+**Đọc thêm.** Kubernetes in Action: [Tìm hiểu container và các ứng dụng được container hóa](#/docs/k8sbook-02) · Kubernetes: Up and Running: [Tạo và chạy Container](#/docs/kuar-02)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 5–6](#/docs/sj-02)`,
       },
@@ -167,6 +185,8 @@ export const seniorJavaGd2 = [
         lesson: `**Việc cần làm.** Bước 2 — multi-stage + tận dụng cache dependency:
 - Stage build: COPY \`pom.xml\` + \`mvnw\` TRƯỚC, chạy \`./mvnw dependency:go-offline\`, RỒI MỚI COPY \`src\` và \`./mvnw package -DskipTests\`. Thứ tự này khiến đổi code không phải tải lại dependency. Kiểm chứng: sửa 1 dòng code, build lại, xem log các layer dependency báo CACHED.
 
+**Đọc thêm.** Kubernetes: Up and Running: [Tạo và chạy Container](#/docs/kuar-02) · CKAD Study Guide: [Containers](#/docs/ckadbook-04)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 5–6](#/docs/sj-02)`,
       },
       {
@@ -174,12 +194,16 @@ export const seniorJavaGd2 = [
         text: "Spring Boot layered jar: extract layers, COPY theo thứ tự dependencies trước",
         lesson: `**Việc cần làm.** Bước 3 — Spring Boot layered jar: trong stage build chạy \`java -Djarmode=tools -jar app.jar extract --layers --destination extracted\` (Boot 3.3+; bản cũ dùng \`-Djarmode=layertools ... extract\`). Stage runtime COPY theo thứ tự: \`dependencies\` → \`spring-boot-loader\` → \`snapshot-dependencies\` → \`application\`. Giờ đổi code chỉ rebuild layer cuối vài trăm KB.
 
+**Đọc thêm.** Well-Grounded Java Developer: [Chạy Java trong container](#/docs/wgjd-12)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 5–6](#/docs/sj-02)`,
       },
       {
         id: "sj-gd2-w3-5",
         text: "An toàn: user non-root, healthcheck, hadolint và trivy sạch",
         lesson: `**Việc cần làm.** Bước 4 — an toàn: thêm \`RUN useradd -r appuser\` + \`USER appuser\`; \`EXPOSE 8080\`; healthcheck để sau cho compose. Chạy \`hadolint Dockerfile\` fix cảnh báo; \`trivy image <image>\` fix lỗi HIGH/CRITICAL (thường chỉ cần nâng base image tag mới nhất).
+
+**Đọc thêm.** Kubernetes: Up and Running: [Tạo và chạy Container](#/docs/kuar-02) · Well-Grounded Java Developer: [Chạy Java trong container](#/docs/wgjd-12)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 5–6](#/docs/sj-02)`,
       },
@@ -202,12 +226,15 @@ export const seniorJavaGd2 = [
     resources: [
       { label: "Giai đoạn 2 — bản đầy đủ", href: "#/docs/sj-02" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Well-Grounded Java Developer: Chạy Java trong container", href: "#/docs/wgjd-12" },
     ],
     items: [
       {
         id: "sj-gd2-w4-1",
         text: "Viết compose.yaml: app, postgres, redis; biến qua .env không hardcode",
         lesson: `**Việc cần làm.** Viết \`compose.yaml\` gồm: app (build từ Dockerfile), postgres (hoặc DB công ty), redis. Dùng env file \`.env\` cho biến, KHÔNG hardcode password, \`.env\` vào \`.gitignore\` (commit file \`.env.example\`).
+
+**Đọc thêm.** Well-Grounded Java Developer: [Chạy Java trong container](#/docs/wgjd-12)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 7–8](#/docs/sj-02)`,
       },
@@ -251,6 +278,8 @@ export const seniorJavaGd2 = [
     resources: [
       { label: "Giai đoạn 2 — bản đầy đủ", href: "#/docs/sj-02" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Well-Grounded Java Developer: Build với Gradle và Maven", href: "#/docs/wgjd-11" },
+      { label: "Well-Grounded Java Developer: Kiểm thử vượt ra ngoài JUnit", href: "#/docs/wgjd-14" },
     ],
     items: [
       {
@@ -258,12 +287,16 @@ export const seniorJavaGd2 = [
         text: "Tạo ci.yml: checkout → setup-java (temurin 21, cache maven) → mvnw verify",
         lesson: `**Việc cần làm.** Trong repo \`springboot-cicd-observability\`, tạo \`.github/workflows/ci.yml\`: trigger \`on: [push, pull_request]\`; các step: \`actions/checkout\` → \`actions/setup-java\` (distribution temurin, java 21, \`cache: maven\`) → \`./mvnw verify\`.
 
+**Đọc thêm.** Well-Grounded Java Developer: [Build với Gradle và Maven](#/docs/wgjd-11)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 9–10](#/docs/sj-02)`,
       },
       {
         id: "sj-gd2-w5-2",
         text: "Chạy thử Testcontainers trên ubuntu-latest, tự kiểm chứng Docker daemon sẵn có",
         lesson: `**Việc cần làm.** Testcontainers chạy được sẵn trên runner \`ubuntu-latest\` (có Docker daemon) — không cần config thêm. Chạy thử để tự kiểm chứng.
+
+**Đọc thêm.** Well-Grounded Java Developer: [Kiểm thử vượt ra ngoài JUnit](#/docs/wgjd-14)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 9–10](#/docs/sj-02)`,
       },
@@ -300,6 +333,8 @@ export const seniorJavaGd2 = [
     resources: [
       { label: "Giai đoạn 2 — bản đầy đủ", href: "#/docs/sj-02" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Kubernetes: Up and Running: Tạo và chạy Container", href: "#/docs/kuar-02" },
+      { label: "Luyện thi CKS: CKS Study Guide — Bảo mật Kubernetes", href: "#/docs/cks-study-guide" },
     ],
     items: [
       {
@@ -307,12 +342,16 @@ export const seniorJavaGd2 = [
         text: "Job build-push trên main: login ghcr.io, build-push-action tag SHA + latest",
         lesson: `**Việc cần làm.** Thêm job build-push (chỉ chạy trên main, \`needs: test\`): \`docker/login-action\` vào ghcr.io (dùng \`GITHUB_TOKEN\` có sẵn) → \`docker/build-push-action\` với tags: \`ghcr.io/<user>/app:\${{ github.sha }}\` và \`:latest\` chỉ cho staging. Quy tắc ghi vào README: production KHÔNG BAO GIỜ deploy tag \`latest\`, chỉ deploy tag SHA/semver — để rollback được và biết chính xác đang chạy gì.
 
+**Đọc thêm.** Kubernetes: Up and Running: [Tạo và chạy Container](#/docs/kuar-02)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 11–12](#/docs/sj-02)`,
       },
       {
         id: "sj-gd2-w6-2",
         text: "Thêm step scan trivy-action, exit-code 1 cho CRITICAL",
         lesson: `**Việc cần làm.** Thêm step scan: \`aquasecurity/trivy-action\` với \`exit-code: 1\` cho CRITICAL → image lỗi nặng không được push.
+
+**Đọc thêm.** Luyện thi CKS: [CKS Study Guide — Bảo mật Kubernetes](#/docs/cks-study-guide)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 11–12](#/docs/sj-02)`,
       },
@@ -389,6 +428,8 @@ export const seniorJavaGd2 = [
     resources: [
       { label: "Giai đoạn 2 — bản đầy đủ", href: "#/docs/sj-02" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Optimizing Cloud Native Java: Triển khai Observability trong Java", href: "#/docs/ocnj-11" },
+      { label: "Optimizing Cloud Native Java: Giới thiệu về Observability", href: "#/docs/ocnj-10" },
     ],
     items: [
       {
@@ -396,12 +437,16 @@ export const seniorJavaGd2 = [
         text: "Thêm actuator + micrometer-registry-prometheus, mở /actuator/prometheus",
         lesson: `**Việc cần làm.** Thêm dependency \`spring-boot-starter-actuator\` + \`micrometer-registry-prometheus\`; config \`management.endpoints.web.exposure.include=health,info,prometheus,metrics\`. Mở \`/actuator/prometheus\` đọc thử raw output — hiểu format \`tên_metric{label="..."} giá_trị\`.
 
+**Đọc thêm.** Optimizing Cloud Native Java: [Triển khai Observability trong Java](#/docs/ocnj-11)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 15–16](#/docs/sj-02)`,
       },
       {
         id: "sj-gd2-w8-2",
         text: "Thêm Prometheus vào compose, scrape /actuator/prometheus mỗi 15s",
         lesson: `**Việc cần làm.** Thêm Prometheus vào compose; \`prometheus.yml\` có \`scrape_configs\` job trỏ \`app:8080\` với \`metrics_path: /actuator/prometheus\`, \`scrape_interval: 15s\`. Mở UI Prometheus (9090) → Status → Targets thấy UP.
+
+**Đọc thêm.** Optimizing Cloud Native Java: [Triển khai Observability trong Java](#/docs/ocnj-11)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 15–16](#/docs/sj-02)`,
       },
@@ -413,6 +458,8 @@ export const seniorJavaGd2 = [
 - Error rate: thêm \`{status=~"5.."}\` chia cho tổng
 - p95 latency: \`histogram_quantile(0.95, rate(http_server_requests_seconds_bucket[5m]))\`
 - Heap: \`jvm_memory_used_bytes{area="heap"}\`
+
+**Đọc thêm.** Optimizing Cloud Native Java: [Triển khai Observability trong Java](#/docs/ocnj-11)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 15–16](#/docs/sj-02)`,
       },
@@ -427,6 +474,8 @@ export const seniorJavaGd2 = [
         id: "sj-gd2-w8-5",
         text: "Ghi chú Feynman: RED method (Rate, Errors, Duration)",
         lesson: `**Việc cần làm.** Ghi chú Feynman: RED method (Rate, Errors, Duration) — vì sao 3 số này đủ nói sức khỏe 1 service.
+
+**Đọc thêm.** Optimizing Cloud Native Java: [Giới thiệu về Observability](#/docs/ocnj-10)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 15–16](#/docs/sj-02)`,
       },
@@ -443,6 +492,8 @@ export const seniorJavaGd2 = [
       { label: "Giai đoạn 2 — bản đầy đủ", href: "#/docs/sj-02" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
       { label: "grafana.com/tutorials", href: "https://grafana.com/tutorials/" },
+      { label: "Optimizing Cloud Native Java: Triển khai Observability trong Java", href: "#/docs/ocnj-11" },
+      { label: "Java Scalability: Database Connection Pool: pool size bao nhiêu là đủ?", href: "#/docs/java-08" },
     ],
     items: [
       {
@@ -450,12 +501,16 @@ export const seniorJavaGd2 = [
         text: "Thêm Grafana vào compose, import dashboard cộng đồng JVM (Micrometer) ID 4701",
         lesson: `**Việc cần làm.** Thêm Grafana vào compose, add datasource Prometheus. Khởi động nhanh: import dashboard cộng đồng "JVM (Micrometer)" ID **4701** → xem cách người ta làm.
 
+**Đọc thêm.** Optimizing Cloud Native Java: [Triển khai Observability trong Java](#/docs/ocnj-11)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 17–18](#/docs/sj-02)`,
       },
       {
         id: "sj-gd2-w9-2",
         text: "Tự dựng dashboard 3 hàng: RED, JVM (heap/GC/threads), HikariCP",
         lesson: `**Việc cần làm.** Tự dựng dashboard riêng (bắt buộc, để hiểu): hàng 1 — RED (request rate, error rate, p95/p99); hàng 2 — JVM (heap, GC pause \`rate(jvm_gc_pause_seconds_sum[5m])\`, threads); hàng 3 — HikariCP (\`hikaricp_connections_active\` vs \`hikaricp_connections_max\`). Kiến thức GC/pool của giai đoạn 1 giờ hiện lên màn hình — vòng lặp học đã khép.
+
+**Đọc thêm.** Optimizing Cloud Native Java: [Triển khai Observability trong Java](#/docs/ocnj-11) · Java Scalability: [Database Connection Pool: pool size bao nhiêu là đủ?](#/docs/java-08)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 17–18](#/docs/sj-02)`,
       },
@@ -485,6 +540,8 @@ export const seniorJavaGd2 = [
     resources: [
       { label: "Giai đoạn 2 — bản đầy đủ", href: "#/docs/sj-02" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Optimizing Cloud Native Java: Giới thiệu về Observability", href: "#/docs/ocnj-10" },
+      { label: "Optimizing Cloud Native Java: Triển khai Observability trong Java", href: "#/docs/ocnj-11" },
     ],
     items: [
       {
@@ -492,12 +549,16 @@ export const seniorJavaGd2 = [
         text: "Structured logging: logstash-logback-encoder xuất JSON qua logback-spring.xml",
         lesson: `**Việc cần làm.** Structured logging: thêm \`logstash-logback-encoder\`, cấu hình \`logback-spring.xml\` xuất JSON (mỗi dòng log là 1 JSON có timestamp, level, logger, message, mdc). So sánh trước/sau bằng mắt để thấy vì sao máy parse được JSON còn text thì khó.
 
+**Đọc thêm.** Optimizing Cloud Native Java: [Giới thiệu về Observability](#/docs/ocnj-10)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 19–20](#/docs/sj-02)`,
       },
       {
         id: "sj-gd2-w10-2",
         text: "Filter correlation ID: X-Request-Id vào MDC, clear ở finally",
         lesson: `**Việc cần làm.** Correlation ID: viết 1 servlet Filter — lấy header \`X-Request-Id\` (không có thì \`UUID.randomUUID()\`), bỏ vào \`MDC.put("requestId", ...)\`, nhớ \`MDC.clear()\` ở finally, set lại header vào response. Mọi dòng log của 1 request giờ chung 1 id. (Xịn hơn: dùng Micrometer Tracing để có traceId chuẩn — làm nếu còn thời gian.)
+
+**Đọc thêm.** Optimizing Cloud Native Java: [Triển khai Observability trong Java](#/docs/ocnj-11)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 19–20](#/docs/sj-02)`,
       },
@@ -534,6 +595,12 @@ export const seniorJavaGd2 = [
     resources: [
       { label: "Giai đoạn 2 — bản đầy đủ", href: "#/docs/sj-02" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Java Under the Hood: Capstone: điều tra sự cố Spring Boot production từ A đến Z", href: "#/docs/uh-26" },
+      { label: "Java Under the Hood: Đọc log GC & săn memory leak", href: "#/docs/uh-14" },
+      { label: "Java Scalability: Tomcat Thread Pool: pool size bao nhiêu là đủ?", href: "#/docs/java-07" },
+      { label: "Java Under the Hood: Bộ đồ nghề: jcmd, JFR, JMC, async-profiler, NMT", href: "#/docs/uh-25" },
+      { label: "Optimizing Cloud Native Java: Profiling", href: "#/docs/ocnj-12" },
+      { label: "Lập trình hệ thống: Phân tích hậu sự cố", href: "#/docs/sysprog-18" },
     ],
     items: [
       {
@@ -545,6 +612,8 @@ export const seniorJavaGd2 = [
 - Thread pool cạn: endpoint sleep 30s, pool cấu hình 5 thread — bắn 50 request là nghẽn.
 - Disk đầy: script \`fallocate -l 90% dung lượng còn lại\` (cẩn thận, làm trên VPS lab).
 
+**Đọc thêm.** Java Under the Hood: [Capstone: điều tra sự cố Spring Boot production từ A đến Z](#/docs/uh-26), [Đọc log GC & săn memory leak](#/docs/uh-14) · Java Scalability: [Tomcat Thread Pool: pool size bao nhiêu là đủ?](#/docs/java-07)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 21–22](#/docs/sj-02)`,
       },
       {
@@ -552,12 +621,16 @@ export const seniorJavaGd2 = [
         text: "Chơi: kích hoạt ngẫu nhiên 1 công tắc, bấm giờ chẩn đoán chỉ bằng dashboard",
         lesson: `**Việc cần làm.** Cách chơi cho đúng: nhờ bạn kích hoạt ngẫu nhiên 1 công tắc (hoặc tự viết script random rồi chờ 1 ngày cho quên). Khi alert nổ hoặc thấy dashboard bất thường: bấm giờ, CHỈ dùng Grafana/Loki/lệnh trên server (không đọc code) đến khi nêu đúng nguyên nhân. Ghi thời gian.
 
+**Đọc thêm.** Java Under the Hood: [Bộ đồ nghề: jcmd, JFR, JMC, async-profiler, NMT](#/docs/uh-25) · Optimizing Cloud Native Java: [Profiling](#/docs/ocnj-12)
+
 **Nguồn.** [Giai đoạn 2 — Tuần 21–22](#/docs/sj-02)`,
       },
       {
         id: "sj-gd2-w11-3",
         text: "Viết runbook nửa trang cho mỗi sự cố, bỏ vào repo /runbooks",
         lesson: `**Việc cần làm.** Sau mỗi sự cố, viết runbook nửa trang: triệu chứng trên dashboard → lệnh/truy vấn kiểm tra → cách xử lý tạm + xử lý gốc. 4 runbook bỏ vào repo \`/runbooks\`.
+
+**Đọc thêm.** Lập trình hệ thống: [Phân tích hậu sự cố](#/docs/sysprog-18)
 
 **Nguồn.** [Giai đoạn 2 — Tuần 21–22](#/docs/sj-02)`,
       },

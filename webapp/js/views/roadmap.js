@@ -11,7 +11,7 @@
 // Java) — giáo trình tương tác theo tuần: mỗi mục là một bài học chi tiết
 // (mở/đóng được), tiến độ lưu localStorage.
 
-import { h, pageHead, inlineMd, mdInto, toast, confirmDialog, stripMd } from "../lib/ui.js";
+import { h, pageHead, inlineMd, mdInto, toast, confirmDialog, stripMd, answerDetails } from "../lib/ui.js";
 import { icon } from "../lib/icons.js";
 import { store } from "../lib/store.js";
 import { recordActivity, pushRecent } from "../lib/activity.js";
@@ -21,6 +21,7 @@ import { FIELDS } from "../data/fields.js";
 import { currentField } from "../lib/field.js";
 import { trackGuide, firstTrackOf } from "../lib/guides.js";
 import { trackGuideBody } from "./guide.js";
+import { lessonAnswer } from "../lib/review-app.js";
 
 export function render(root, params) {
   const track = getTrack(params[0]);
@@ -247,6 +248,8 @@ function renderTrack(root, track, focusItemId) {
         rendered = true;
         if (item.lesson) {
           mdInto(lessonBody, item.lesson);
+          const answer = lessonAnswer(item.id);
+          if (answer) lessonBody.append(answerDetails(answer, "Đáp án mẫu cho câu tự kiểm tra"));
           lessonBody.append(
             h("div", { style: "margin:14px 0 4px" },
               h("button", {

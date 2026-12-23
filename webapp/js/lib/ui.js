@@ -89,6 +89,19 @@ export function inlineMd(text) {
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
 }
 
+// Đáp án mẫu của một câu tự luận: khối "Ý phải có" rồi khối đáp án. answer = { model, mustCover }.
+export function modelAnswer(answer) {
+  return h("div", { class: "model-answer" },
+    answer.mustCover?.length ? h("div", { class: "explain-box" },
+      h("strong", {}, "Ý phải có"), h("ul", {}, answer.mustCover.map((m) => h("li", { html: inlineMd(m) })))) : null,
+    h("div", { class: "explain-box ok" }, h("strong", {}, "Đáp án mẫu"), h("div", { html: inlineMd(answer.model) })));
+}
+
+// Đáp án mẫu gập sẵn: người học tự trả lời trước rồi mới mở.
+export function answerDetails(answer, label = "Xem đáp án mẫu") {
+  return h("details", { class: "answer-details" }, h("summary", {}, label), modelAnswer(answer));
+}
+
 // Bỏ markdown để lấy text thuần (tiêu đề bài học trong tìm kiếm, "gần đây"…).
 export function stripMd(text) {
   return String(text ?? "")

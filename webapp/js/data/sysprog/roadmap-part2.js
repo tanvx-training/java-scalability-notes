@@ -131,7 +131,7 @@ export const sysprogWeeksPart2 = [
 
 **Bẫy.** Ở "Một phân tích khác" (7.8.4), lỗi không chỉ là logic sai mà còn có mutex chưa từng được khởi tạo bằng \`PTHREAD_MUTEX_INITIALIZER\` hay \`pthread_mutex_init\` — khiến \`pthread_mutex_lock\` "có thể đơn giản là không làm gì", một lỗi im lặng dễ bị bỏ qua khi review code vì cú pháp gọi khoá trông hoàn toàn bình thường. Một bẫy khác ở 7.8.1: dùng \`% N\` thay vì \`& (N-1)\` để bọc chỉ số sẽ tràn số nguyên sau hơn 4 tỷ lần enqueue, khiến chỉ số nhảy về một giá trị sai.
 
-**Tự kiểm tra.** Trong "Sketch #2" ở §7.8, \`sem_post\` được gọi ngay sau \`sem_wait\` trong cùng một hàm enqueue/dequeue — tại sao điều này đánh thức một thread khác "quá sớm", trước khi thao tác đọc/ghi bộ đệm thực sự hoàn tất?`,
+**Tự kiểm tra.** Trong "Sketch #2" ở §7.3.1 (stack dùng semaphore, tiền thân của ring buffer), \`sem_post\` được gọi ngay sau \`sem_wait\` trong cùng một hàm \`push\`/\`pop\` — tại sao điều này đánh thức một thread khác "quá sớm", trước khi thao tác đọc/ghi bộ đệm thực sự hoàn tất?`,
       },
       {
         id: "sp-w7-4",

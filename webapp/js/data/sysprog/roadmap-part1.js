@@ -87,7 +87,7 @@ export const sysprogWeeksPart1 = [
 
 **Bẫy.** Macro là phép thay thế **văn bản**, không phải hàm — \`#define min(a,b) a<b?a:b\` gọi với \`min(x++, 5)\` khai triển thành \`x++<5?x++:5\`, tăng \`x\` hai lần. Tệ hơn: macro \`ARRAY_LENGTH(A) (sizeof(A)/sizeof(A[0]))\` đúng với mảng tĩnh nhưng cho số vô nghĩa khi \`A\` là một con trỏ do \`malloc\` trả về — \`sizeof\` của con trỏ không biết gì về vùng nhớ nó trỏ tới.
 
-**Tự kiểm tra.** Viết lại khai triển đầy đủ của \`10 + min(99, 100)\` theo đúng độ ưu tiên toán tử — kết quả có phải 100 như trực giác ban đầu không?`,
+**Tự kiểm tra.** Viết lại khai triển đầy đủ của \`10 + min(99, 100)\` theo đúng độ ưu tiên toán tử — kết quả là bao nhiêu, và có phải 109 như trực giác ban đầu không?`,
       },
       {
         id: "sp-w2-2",

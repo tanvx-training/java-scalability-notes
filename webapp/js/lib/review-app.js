@@ -3,15 +3,21 @@
 
 import { allDocs, allTracks, allInterviews, allFlashcards } from "../data/index.js";
 import { GOALS } from "../data/goals.js";
+import { LESSON_ANSWERS, GOAL_ANSWERS } from "../data/answers/index.js";
 import { buildItems, syncReview, dueList, interleave, summarize, recallFor, entryOf, retention, loadState } from "./review.js";
 
 let cache = null;
 export function reviewItems() {
-  cache ??= buildItems({ goals: GOALS, tracks: allTracks, interviews: allInterviews, flashcards: allFlashcards, docs: allDocs });
+  cache ??= buildItems({ goals: GOALS, tracks: allTracks, interviews: allInterviews, flashcards: allFlashcards, docs: allDocs,
+    answers: { lesson: LESSON_ANSWERS, goal: GOAL_ANSWERS } });
   return cache;
 }
 
 export const getItem = (id) => reviewItems().get(id) ?? null;
+
+// Đáp án mẫu ({ model, mustCover }) của câu tự kiểm một bài học / một nút roadmap; null nếu chưa có.
+export const lessonAnswer = (itemId) => getItem(`l:${itemId}`)?.answer ?? null;
+export const goalAnswer = (key) => getItem(`g:${key}`)?.answer ?? null;
 
 // Ghi danh câu mới đủ điều kiện rồi trả về trạng thái hiện tại.
 export const sync = (now = Date.now()) => syncReview(reviewItems(), now);

@@ -1788,11 +1788,35 @@ await check("R1 — hàng đợi ôn: id duy nhất, câu hỏi không rỗng, m
   const { GOALS } = await import("../js/data/goals.js");
   const { buildItems, reviewProblems } = await import("../js/lib/review.js");
   const { allDocs, allTracks, allInterviews, allFlashcards } = await import("../js/data/index.js");
-  const rctx = { goals: GOALS, tracks: allTracks, interviews: allInterviews, flashcards: allFlashcards, docs: allDocs };
+  const { LESSON_ANSWERS, GOAL_ANSWERS } = await import("../js/data/answers/index.js");
+  const rctx = { goals: GOALS, tracks: allTracks, interviews: allInterviews, flashcards: allFlashcards, docs: allDocs,
+    answers: { lesson: LESSON_ANSWERS, goal: GOAL_ANSWERS } };
   const bad = reviewProblems(rctx);
   const withItems = new Set([...buildItems(rctx).values()].map((i) => i.field));
   for (const [id, f] of Object.entries(FIELD_DEFS)) {
     if (f.unit && !withItems.has(id)) bad.push(`lĩnh vực "${id}" không có câu nào trong hàng đợi ôn`);
+  }
+  expect(!bad.length, bad.slice(0, 12).join("; "));
+});
+
+// R2 — đáp án mẫu (data/answers/): mọi câu tự kiểm của bài học và mọi nút roadmap trong hàng ôn đều có
+// đáp án; đáp án là một đoạn liền 200–900 ký tự chỉ dùng markdown nội dòng, kèm 2–4 "ý phải có".
+await check("R2 — đáp án mẫu: đủ cho mọi câu tự kiểm, đúng dạng và độ dài", async () => {
+  const { GOALS } = await import("../js/data/goals.js");
+  const { missingAnswers } = await import("../js/lib/review.js");
+  const { allDocs, allTracks, allInterviews, allFlashcards } = await import("../js/data/index.js");
+  const { LESSON_ANSWERS, GOAL_ANSWERS } = await import("../js/data/answers/index.js");
+  const bad = [];
+  const missing = missingAnswers({ goals: GOALS, tracks: allTracks, interviews: allInterviews, flashcards: allFlashcards, docs: allDocs,
+    answers: { lesson: LESSON_ANSWERS, goal: GOAL_ANSWERS } });
+  if (missing.length) bad.push(`${missing.length} câu chưa có đáp án: ${missing.slice(0, 6).join(", ")}`);
+  const odd = (s) => (s.match(/`/g) ?? []).length % 2 || (s.match(/\*\*/g) ?? []).length % 2;
+  for (const [key, v] of [...Object.entries(LESSON_ANSWERS), ...Object.entries(GOAL_ANSWERS)]) {
+    const a = v?.a ?? "", k = v?.k ?? [];
+    if (a.length < 200 || a.length > 900) bad.push(`${key}: đáp án dài ${a.length} ký tự`);
+    if (/[\n\r\t]|\]\(/.test(a) || a !== a.trim() || odd(a)) bad.push(`${key}: đáp án có xuống dòng, link hoặc lệch dấu markdown`);
+    if (k.length < 2 || k.length > 4) bad.push(`${key}: cần 2–4 ý phải có, đang có ${k.length}`);
+    for (const s of k) if (typeof s !== "string" || s.length < 12 || s.length > 170 || /[\n\r\t]|\]\(/.test(s) || odd(s)) bad.push(`${key}: ý phải có sai dạng "${String(s).slice(0, 30)}"`);
   }
   expect(!bad.length, bad.slice(0, 12).join("; "));
 });

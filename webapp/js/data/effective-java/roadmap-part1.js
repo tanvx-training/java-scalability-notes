@@ -177,7 +177,7 @@ export const ejWeeksPart1 = [
 
 **Bẫy.** Quên \`static\` cho member class không cần enclosing instance. Mỗi instance khi đó giữ một tham chiếu ẩn tới enclosing instance, tốn chỗ và có thể giữ enclosing instance lại khi lẽ ra nó đã được thu gom (Item 7). Bẫy thứ hai: tưởng default method giúp thêm method vào interface đã phát hành một cách an toàn — \`removeIf\` mặc định phá lời hứa đồng bộ của \`SynchronizedCollection\`: biên dịch không lỗi, không cảnh báo, nhưng hỏng lúc runtime.
 
-**Tự kiểm tra.** Vì sao skeletal implementation của \`Map.Entry\` không thể viết bằng default method ngay trong interface? Khi \`Utensil.java\` và \`Dessert.java\` cùng định nghĩa hai class \`Utensil\` và \`Dessert\`, lệnh \`javac Dessert.java Main.java\` in ra gì và vì sao?`,
+**Tự kiểm tra.** Vì sao skeletal implementation của \`Map.Entry\` không thể viết bằng default method ngay trong interface? Khi \`Utensil.java\` và \`Dessert.java\` cùng định nghĩa hai class \`Utensil\` và \`Dessert\`, chương trình biên dịch bằng \`javac Dessert.java Main.java\` in ra gì và vì sao?`,
       },
     ],
   },
