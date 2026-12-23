@@ -80,7 +80,12 @@ export const store = {
 // theme                 : "light" | "dark"        (không có = theo hệ thống)
 // field                 : id lĩnh vực đang chọn
 // roadmap.checked       : { [itemId]: true }
-// flash.srs             : { [cardId]: { reps, interval, due } }  (due = epoch ms)
+// flash.srs             : { [cardId]: { reps, interval, due, ease, lapses, last, g } }  (due = epoch ms; lib/review.js)
+// flash.newDay          : { k: "YYYY-MM-DD", n }  (số thẻ mới đã học trong ngày)
+// review.srs            : { [itemId]: { reps, interval, due, ease, lapses, last, g, auto?, off? } }  (lịch ôn — lib/review.js)
+// review.answers        : { [itemId]: [ { t, at } ] }  (câu trả lời tự gõ, 3 lần gần nhất)
+// review.day            : { k: "YYYY-MM-DD", n }  (số câu đã ôn hôm nay)
+// review.config         : { perDay, newPerDay }
 // quiz.stats            : { [questionId]: { seen, correct } }
 // exam.history          : [ { date, total, correct, pct, pass, byDomain } ]
 // tracker.checked       : { [criteriaId]: true }   (ma trận năng lực)

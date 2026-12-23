@@ -30,7 +30,7 @@ export function docsStats(field) {
 
 export function flashStats(field) {
   const srs = store.get("flash.srs", {});
-  const now = Date.now();
+  const now = new Date().setHours(23, 59, 59, 999); // hạn ôn tính theo ngày lịch (lib/review.js)
   const cards = getFlashcards(field);
   let due = 0, learned = 0;
   for (const c of cards) {

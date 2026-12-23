@@ -16,6 +16,8 @@ import { currentField } from "../lib/field.js";
 import { renderMermaidBlocks } from "../lib/mermaid.js";
 import { docsRead, pushRecent, recentItems } from "../lib/activity.js";
 import { docGuide } from "../lib/guides.js";
+import { recallItems } from "../lib/review-app.js";
+import { openRecall } from "./review.js";
 import { currentFontScale, setFontScale } from "./settings.js";
 
 let observer = null;
@@ -197,8 +199,11 @@ async function renderDoc(root, doc) {
     const b = h("button", { class: "btn btn-sm btn-success", type: "button" });
     b.addEventListener("click", () => {
       const on = docsRead.toggle(doc.id);
-      toast(on ? "Đã đánh dấu đọc xong " : "Đã bỏ đánh dấu", on ? "success" : "info");
       syncRead();
+      // Đọc xong thì gợi nhớ ngay: tối đa ba câu tự kiểm của chương, kết quả quyết định lịch ôn.
+      const recall = on ? recallItems(doc.id) : [];
+      if (recall.length) openRecall(recall, { title: "Đã đọc xong. Thử gợi nhớ" });
+      else toast(on ? "Đã đánh dấu đọc xong " : "Đã bỏ đánh dấu", on ? "success" : "info");
     });
     readBtns.push(b);
     return b;

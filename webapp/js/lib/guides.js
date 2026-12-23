@@ -10,30 +10,12 @@ import { tracks } from "../data/roadmap.js";
 import { docs } from "../data/docs-index.js";
 import { fieldOfRecord } from "../data/index.js";
 import { fieldGuides, trackGuides, groupGuides } from "../data/guides.js";
+import { lessonSections } from "./lesson.js";
 import { roadmapStats, docsStats, flashStats, quizStats, examStats, matrixStats, interviewStats, trackStats, pct } from "./stats.js";
 
 // ---------- Đảo chỉ mục: tài liệu ← bài học ----------
 
-const SECTION_RE = /\*\*(Mục tiêu|Đọc|Bẫy|Tự kiểm tra|Việc cần làm|Nguồn)\.\*\*\s*/g;
-
-// Tách lesson markdown thành { "Mục tiêu": "...", "Bẫy": "...", … } — lấy tới hết
-// đoạn (dòng trống kế tiếp) hoặc tới nhãn kế tiếp.
-export function lessonSections(lesson) {
-  const out = {};
-  if (!lesson) return out;
-  const text = String(lesson);
-  const marks = [...text.matchAll(SECTION_RE)];
-  for (let i = 0; i < marks.length; i++) {
-    const m = marks[i];
-    const start = m.index + m[0].length;
-    const end = i + 1 < marks.length ? marks[i + 1].index : text.length;
-    let body = text.slice(start, end).trim();
-    const para = body.indexOf("\n\n");
-    if (para > 0) body = body.slice(0, para).trim();
-    if (body && !out[m[1]]) out[m[1]] = body;
-  }
-  return out;
-}
+export { lessonSections };
 
 let invIndex = null;
 

@@ -4,6 +4,7 @@
 
 import { h } from "../lib/ui.js";
 import { homeGoals } from "./goals.js";
+import { homeReview } from "./review.js";
 import { icon } from "../lib/icons.js";
 import { store } from "../lib/store.js";
 import { FIELDS, FIELD_ORDER } from "../data/fields.js";
@@ -32,6 +33,8 @@ export function render(root) {
     h("p", { class: "sub" }, `${FIELD_ORDER.length} lĩnh vực trên ${PATH_ORDER.length} con đường và một trục xuyên suốt.`)));
 
   // ---- Hôm nay ----
+  const strip = homeReview();
+  if (strip) page.append(strip);
   page.append(h("section", { class: "home-today", "aria-label": "Hôm nay" }, continueBlock(), weekBlock(ps), practiceBlock()));
 
   // ---- Cây + chi tiết nút đang chọn ----

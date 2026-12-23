@@ -13,8 +13,11 @@ import { allDocs, allTracks } from "../data/index.js";
 import { PROGRAMS } from "../data/practice/index.js";
 import { isDone } from "../lib/practice.js";
 import {
-  STATUSES, STATUS_TEXT, resolveNode, nodeWork, nodeStatus, goalStats, goalDone, nextNode, goalProgress, setNodeStatus, findNode,
+  STATUSES, STATUS_TEXT, resolveNode, nodeWork, nodeStatus, goalStats, goalDone, nextNode, goalProgress, setNodeStatus, findNode, nodeKey,
 } from "../lib/goals.js";
+import { loadState, unenrol, LEVEL_TEXT } from "../lib/review.js";
+import { goalNodeMemory, getItem, sync as syncReview } from "../lib/review-app.js";
+import { untilText } from "./review.js";
 
 const ctx = { docs: allDocs, tracks: allTracks, programs: PROGRAMS, goals: GOALS, fieldLabel: (id) => FIELDS[id]?.label ?? null };
 const SVG = "http://www.w3.org/2000/svg";
@@ -85,19 +88,28 @@ function renderGoal(root, goal) {
   const statLine = h("p", { class: "rm-stat" });
   const nextBtn = h("button", { class: "btn btn-primary", type: "button" });
   const bar = h("span", {});
+  const reviewLink = h("a", { class: "rm-review", href: "#/review", hidden: true });
 
   function refresh() {
     progress = goalProgress();
     const st = goalStats(goal, ctx, progress);
     statLine.textContent = `Đã nắm ${st.done} trên ${st.total} chủ đề${st.doing ? `, đang học ${st.doing}` : ""}.`;
     bar.style.width = `${st.pct}%`;
+    // Bản đồ trí nhớ: chủ đề đã nắm mà đến hạn ôn thì nhạt dần, quá hạn lâu thì báo "đang quên".
+    const memory = syncReview();
+    let needReview = 0;
     for (const { btn, meta, node } of buttons.values()) {
       const status = nodeStatus(goal, node, ctx, progress);
       const work = nodeWork(goal, node, ctx, progress);
-      btn.className = `rm-node is-${status}${node.opt ? " is-opt" : ""}`;
-      btn.setAttribute("aria-label", `${node.t}, ${STATUS_TEXT[status].toLowerCase()}${node.opt ? ", tuỳ chọn" : ""}`);
-      meta.textContent = work.total ? `${work.done}/${work.total}` : "";
+      const mem = status === "done" ? goalNodeMemory(nodeKey(goal, node), memory)?.level : null;
+      const stale = mem === "due" || mem === "fading";
+      if (stale) needReview++;
+      btn.className = `rm-node is-${status}${node.opt ? " is-opt" : ""}${stale ? ` mem-${mem}` : ""}`;
+      btn.setAttribute("aria-label", `${node.t}, ${STATUS_TEXT[status].toLowerCase()}${stale ? `, ${LEVEL_TEXT[mem].toLowerCase()}` : ""}${node.opt ? ", tuỳ chọn" : ""}`);
+      meta.textContent = stale ? (mem === "fading" ? "đang quên" : "cần ôn") : work.total ? `${work.done}/${work.total}` : "";
     }
+    reviewLink.hidden = !needReview;
+    reviewLink.textContent = `${needReview} chủ đề đã nắm cần ôn lại`;
     const next = nextNode(goal, ctx, progress);
     nextBtn.hidden = !next;
     if (next) {
@@ -118,10 +130,10 @@ function renderGoal(root, goal) {
       h("p", { class: "sub" }, goal.desc),
       h("p", { class: "sub rm-outcome" }, h("strong", {}, "Tới đích khi: "), goal.outcome)),
     h("div", { class: "rm-bar" },
-      h("div", { class: "grow" }, statLine, h("div", { class: `progress tone-${goal.tone}` }, bar)),
+      h("div", { class: "grow" }, statLine, h("div", { class: `progress tone-${goal.tone}` }, bar), reviewLink),
       nextBtn),
     h("ul", { class: "rm-legend", "aria-label": "Chú giải" },
-      [["todo", "Chưa học"], ["doing", "Đang học"], ["done", "Đã nắm"], ["opt", "Tuỳ chọn"]].map(([k, label]) =>
+      [["todo", "Chưa học"], ["doing", "Đang học"], ["done", "Đã nắm"], ["stale", "Đã nắm, cần ôn lại"], ["opt", "Tuỳ chọn"]].map(([k, label]) =>
         h("li", {}, h("i", { class: `rm-key is-${k}`, "aria-hidden": "true" }), label))));
 
   const lines = document.createElementNS(SVG, "svg");
@@ -215,14 +227,33 @@ function openPanel(goal, node, onChange, returnTo) {
 
   const shared = node.as ? findNode(GOALS, node.as) : null;
   const seg = h("div", { class: "seg rm-status", role: "group", "aria-label": "Trạng thái của chủ đề" });
+  // Lịch ôn của chủ đề: có khi đã chọn "Đã nắm" (roadmap theo tuần không có lịch ôn).
+  const key = nodeKey(goal, node);
+  const memLine = h("p", { class: "faint rm-memory", "aria-live": "polite" });
+  const drawMemory = () => {
+    const mem = goalNodeMemory(key, loadState());
+    memLine.hidden = !mem || !mem.level;
+    if (memLine.hidden) return;
+    const stale = mem.level !== "fresh";
+    memLine.replaceChildren(
+      stale ? `${LEVEL_TEXT[mem.level]}. ` : `Câu hỏi này sẽ quay lại ở trang Ôn hôm nay ${untilText(mem.entry.due)}. `,
+      stale ? h("a", { href: "#/review", onclick: () => overlay.close() }, "Ôn ngay") : null);
+  };
   const drawSeg = () => {
     const cur = nodeStatus(goal, node, ctx, goalProgress());
     seg.replaceChildren(...STATUSES.map((s) => h("button", {
       type: "button", class: s === cur ? "on" : "", "aria-pressed": String(s === cur),
-      onclick: () => { setNodeStatus(goal, node, s); drawSeg(); onChange(); },
+      onclick: () => {
+        setNodeStatus(goal, node, s);
+        // Bỏ "Đã nắm" khi chưa ôn lần nào thì rút câu hỏi khỏi hàng ôn.
+        const item = getItem(`g:${key}`);
+        if (s === "done") syncReview(); else if (item) unenrol(item);
+        drawSeg(); drawMemory(); onChange();
+      },
     }, STATUS_TEXT[s])));
   };
   drawSeg();
+  drawMemory();
 
   const body = h("div", { class: "overlay-body" },
     h("div", { class: "rm-check" },
@@ -230,6 +261,7 @@ function openPanel(goal, node, onChange, returnTo) {
       h("p", {}, node.q),
       h("p", { class: "faint" }, "Trả lời thành lời, không nhìn tài liệu. Trả lời trôi chảy rồi hãy chọn “Đã nắm”.")),
     seg,
+    memLine,
     shared ? h("p", { class: "faint rm-shared" }, "Chủ đề này cũng nằm trong roadmap ",
       h("a", { href: `#/goals/${shared.goal.id}`, onclick: () => overlay.close() }, shared.goal.title), ". Trạng thái được dùng chung.") : null,
     group("Roadmap", "chủ đề xong khi roadmap này về đích", links.roadmaps.map((l) => {

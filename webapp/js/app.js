@@ -29,6 +29,8 @@ import * as guide from "./views/guide.js";
 import * as planner from "./views/planner.js";
 import * as practice from "./views/practice.js";
 import * as goals from "./views/goals.js";
+import * as review from "./views/review.js";
+import { reviewSummary } from "./lib/review-app.js";
 import { fieldOfProgram } from "./data/practice/index.js";
 
 const routes = {
@@ -49,6 +51,7 @@ const routes = {
   planner,
   practice,
   goals,
+  review,
 };
 
 // Khôi phục "chế độ gọn" (ẩn sidebar, mật độ cao) nếu người dùng đã bật.
@@ -125,6 +128,10 @@ function globalMeta(id) {
   if (id === "planner") {
     const ps = planSummary();
     return ps.started && !ps.finished ? `${ps.n}/${ps.total}` : "";
+  }
+  if (id === "review") {
+    const s = reviewSummary();
+    return s.due + s.fading ? String(s.due + s.fading) : "";
   }
     return "";
 }
@@ -238,8 +245,9 @@ function openShortcuts() {
     ["/", "Mở tìm kiếm (khi không gõ trong ô nhập)"],
     ["?", "Bảng phím tắt này"],
     ["Esc", "Đóng bảng đang mở"],
-    ["Space", "Lật flashcard"],
-    ["1 · 2 · 3 · 4", "Chấm Lại / Khó / Tốt / Dễ sau khi lật"],
+    ["Space", "Lật flashcard, hoặc xem đối chiếu khi ôn"],
+    ["1 · 2 · 3 · 4", "Chấm Lại / Khó / Tốt / Dễ sau khi lật hoặc xem đối chiếu"],
+    ["Ctrl / ⌘ + Enter", "Xem đối chiếu khi đang gõ câu trả lời"],
   ];
   openOverlay({
     title: "Phím tắt",
@@ -313,5 +321,7 @@ function navigate() {
   window.scrollTo({ top: 0 });
 }
 
+// Lịch ôn đổi (chấm một câu, gợi nhớ khi đọc xong): cập nhật số câu đến hạn ở thanh bên.
+window.addEventListener("devprep:review", () => { renderNav(); markActive(); });
 window.addEventListener("hashchange", navigate);
 navigate();
