@@ -9,9 +9,9 @@ export const ckaWeeksPart3 = [
     goal: "Quy trình cấp quyền cho người và máy — dạng bài chắc chắn có.",
     practice: "Tạo user \"dev-user\" đầy đủ quy trình CSR → kubeconfig → giới hạn quyền bằng Role.",
     resources: [
-      { label: "Lab 17 — RBAC: Role & RoleBinding", href: "#/labs/lab17" },
-      { label: "Lab 08 — Helm cơ bản", href: "#/labs/lab08" },
-      { label: "Lab 09 — Kustomize overlays", href: "#/labs/lab09" },
+      { label: "Bài thực hành: RBAC: Role & RoleBinding", href: "#/practice/ckad/bank/t/ckad-en-sa-07" },
+      { label: "Bài thực hành: Helm cơ bản", href: "#/practice/ckad/bank/t/ckad-dp-helm-10" },
+      { label: "Bài thực hành: Kustomize overlays", href: "#/practice/ckad/bank/t/ckad-dp-kustomize-09" },
       { label: "CKA Cheat Sheet — mục Users & Certificates (CSR)", href: "#/docs/cka-cheat-sheet" },
       { label: "Kubernetes Docs — Certificate Signing Requests", href: "https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/" },
       { label: "Kubernetes Docs — Using RBAC Authorization", href: "https://kubernetes.io/docs/reference/access-authn-authz/rbac/" },
@@ -230,8 +230,8 @@ spec:
     practice: "Mỗi ngày tự phá cluster rồi sửa: dừng kubelet, sửa sai image trong etcd.yaml, đổi port apiserver, xóa CNI config. Killercoda có sẵn nhiều scenario.",
     resources: [
       { label: "CKA Cheat Sheet — mục Troubleshooting", href: "#/docs/cka-cheat-sheet" },
-      { label: "Lab 12 — Debug CrashLoopBackOff", href: "#/labs/lab12" },
-      { label: "Lab 22 — Debug Service endpoints", href: "#/labs/lab22" },
+      { label: "Bài thực hành: Debug CrashLoopBackOff", href: "#/practice/ckad/bank/t/ckad-ob-debug-08" },
+      { label: "Bài thực hành: Debug Service endpoints", href: "#/practice/ckad/bank/t/ckad-nw-svc-14" },
       { label: "Killercoda — CKA troubleshooting scenarios", href: "https://killercoda.com/killer-shell-cka" },
       { label: "Kubernetes Docs — Troubleshooting Clusters", href: "https://kubernetes.io/docs/tasks/debug/debug-cluster/" },
     ],

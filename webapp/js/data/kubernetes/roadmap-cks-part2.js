@@ -12,7 +12,7 @@ export const cksWeeksPart2 = [
       { label: "CKS Cheat Sheet — mục OPA Gatekeeper & Kyverno, RuntimeClass", href: "#/docs/cks-cheat-sheet" },
       { label: "Kyverno Docs — Writing Policies", href: "https://kyverno.io/docs/" },
       { label: "Kubernetes Docs — RuntimeClass", href: "https://kubernetes.io/docs/concepts/containers/runtime-class/" },
-      { label: "Lab 21 — NetworkPolicy default-deny + allow", href: "#/labs/lab21" },
+      { label: "Bài thực hành: NetworkPolicy default-deny + allow", href: "#/practice/ckad/bank/t/ckad-nw-netpol-13" },
       { label: "Killercoda — Killer Shell CKS scenarios", href: "https://killercoda.com/killer-shell-cks" },
     ],
     items: [
@@ -376,7 +376,7 @@ Mảnh ghép cuối để thành chính sách cluster: bắt buộc *mọi* imag
       { label: "CKS Cheat Sheet — mục Audit Logging & Falco", href: "#/docs/cks-cheat-sheet" },
       { label: "Falco Docs — Rules & Supported Fields", href: "https://falco.org/docs/" },
       { label: "Kubernetes Docs — Auditing", href: "https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/" },
-      { label: "Lab 16 — SecurityContext (readOnlyRootFilesystem)", href: "#/labs/lab16" },
+      { label: "Bài thực hành: SecurityContext (readOnlyRootFilesystem)", href: "#/practice/ckad/bank/t/ckad-en-security-07" },
       { label: "Killercoda — Falco & Audit scenarios", href: "https://killercoda.com/killer-shell-cks" },
     ],
     items: [
@@ -527,8 +527,8 @@ crictl inspect <container-id> | grep -i pid
     resources: [
       { label: "CKS Cheat Sheet — SecurityContext restricted & apiserver flags", href: "#/docs/cks-cheat-sheet" },
       { label: "CKS Study Guide — Tuần 8", href: "#/docs/cks-study-guide" },
-      { label: "Lab 16 — SecurityContext hardening", href: "#/labs/lab16" },
-      { label: "Lab 21 — NetworkPolicy default-deny + allow", href: "#/labs/lab21" },
+      { label: "Bài thực hành: SecurityContext hardening", href: "#/practice/ckad/bank/t/ckad-en-security-07" },
+      { label: "Bài thực hành: NetworkPolicy default-deny + allow", href: "#/practice/ckad/bank/t/ckad-nw-netpol-13" },
       { label: "CKA Cheat Sheet — static pods & etcd (ôn nền)", href: "#/docs/cka-cheat-sheet" },
     ],
     items: [

@@ -11,7 +11,7 @@ export const PATHS = {
   kubernetes: {
     label: "Kubernetes & Cloud",
     icon: "☸️",
-    desc: "Từ container tới ba chứng chỉ CNCF: giáo trình CKAD → CKA → CKS, ba cuốn sách đọc nền và đọc sâu, labs và thi thử.",
+    desc: "Từ container tới ba chứng chỉ CNCF: giáo trình CKAD → CKA → CKS, ba cuốn sách đọc nền và đọc sâu, thực hành theo buổi, ngân hàng đề và thi thử.",
     fields: ["kubernetes"],
     foundation: [],
   },

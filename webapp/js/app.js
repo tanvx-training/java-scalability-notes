@@ -22,7 +22,6 @@ import * as flashcards from "./views/flashcards.js";
 import * as quiz from "./views/quiz.js";
 import * as interview from "./views/interview.js";
 import * as exam from "./views/exam.js";
-import * as labs from "./views/labs.js";
 import * as tracker from "./views/tracker.js";
 import * as settings from "./views/settings.js";
 import * as guide from "./views/guide.js";
@@ -30,6 +29,7 @@ import * as planner from "./views/planner.js";
 import * as practice from "./views/practice.js";
 import * as goals from "./views/goals.js";
 import * as review from "./views/review.js";
+import { LEGACY_LABS } from "./data/bank/legacy.js";
 import { reviewSummary } from "./lib/review-app.js";
 import { fieldOfProgram } from "./data/practice/index.js";
 
@@ -44,7 +44,6 @@ const routes = {
   quiz,
   interview,
   exam,
-  labs,
   tracker,
   settings,
   guide,
@@ -283,6 +282,14 @@ let currentView = null;
 
 function navigate() {
   const { name, params } = parseHash();
+
+  // Module "Labs thực hành" đã nhập vào ngân hàng đề của Thực hành: link cũ #/labs/labNN mở đúng câu tương ứng.
+  if (name === "labs") {
+    const id = LEGACY_LABS[params[0]] ?? null;
+    const cert = (id ?? Object.values(LEGACY_LABS)[0] ?? "").split("-")[0];
+    location.replace(id ? `#/practice/${cert}/bank/t/${id}` : cert ? `#/practice/${cert}/bank/list` : "#/practice");
+    return;
+  }
 
   // Deep-link tới tài liệu/track của lĩnh vực khác → chuyển lĩnh vực theo nội dung.
   let owner = null;

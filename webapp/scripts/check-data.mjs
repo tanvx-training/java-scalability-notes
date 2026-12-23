@@ -17,7 +17,7 @@ const WEBAPP = dirname(dirname(fileURLToPath(import.meta.url)));
 
 // Các module mà view của chúng đọc dữ liệu Kubernetes cứng (không nhận field
 // làm tham số) — chỉ lĩnh vực "kubernetes" được khai những module này.
-const K8S_ONLY_MODULES = ["certs", "commands", "exam", "labs"];
+const K8S_ONLY_MODULES = ["certs", "commands", "exam"];
 
 // ---- Bảng kỳ vọng: sửa Ở ĐÂY TRƯỚC khi viết dữ liệu mới ----
 const EXPECTED = {
@@ -975,7 +975,7 @@ await check("navFor() lọc đúng và bỏ nhóm rỗng", () => {
     for (const g of groups) expect(g.items.length > 0, `navFor("${id}") còn nhóm rỗng "${g.title}"`);
   }
   expect(moduleAllowed("java", "docs") === true, 'moduleAllowed("java","docs") phải là true');
-  expect(moduleAllowed("java", "labs") === false, 'moduleAllowed("java","labs") phải là false');
+  expect(moduleAllowed("java", "exam") === false, 'moduleAllowed("java","exam") phải là false');
   expect(moduleAllowed("khong-ton-tai", "docs") === false, "lĩnh vực lạ phải trả false");
 });
 
@@ -1817,6 +1817,117 @@ await check("R2 — đáp án mẫu: đủ cho mọi câu tự kiểm, đúng d�
     if (/[\n\r\t]|\]\(/.test(a) || a !== a.trim() || odd(a)) bad.push(`${key}: đáp án có xuống dòng, link hoặc lệch dấu markdown`);
     if (k.length < 2 || k.length > 4) bad.push(`${key}: cần 2–4 ý phải có, đang có ${k.length}`);
     for (const s of k) if (typeof s !== "string" || s.length < 12 || s.length > 170 || /[\n\r\t]|\]\(/.test(s) || odd(s)) bad.push(`${key}: ý phải có sai dạng "${String(s).slice(0, 30)}"`);
+  }
+  expect(!bad.length, bad.slice(0, 12).join("; "));
+});
+
+// B1–B3 — ngân hàng đề (scripts/bank/ → js/data/bank/). Câu hỏi soạn ở tệp nguồn dễ đọc rồi dựng thành dữ liệu;
+// ba bất biến giữ cho (1) nguồn đúng dạng, (2) dữ liệu đã dựng không lệch nguồn, (3) mọi tính năng luyện tập
+// (bộ đề hằng ngày, đề thi thử, thử thách) luôn rút được câu ở cả ba kỳ thi.
+const BANK_EXPECTED = { ckad: 202, cka: 180, cks: 150 };
+const { buildBank, OUT: BANK_OUT } = await import("./build-bank.mjs");
+const bankBuilt = buildBank();
+
+await check("B1 — ngân hàng đề: tệp nguồn đúng dạng (id, mức, thời gian, lời giải có mã, bẫy, link tra cứu)", () => {
+  expect(!bankBuilt.errors.length, `${bankBuilt.errors.length} lỗi: ${bankBuilt.errors.slice(0, 8).join("; ")}`);
+});
+
+await check("B2 — ngân hàng đề: dữ liệu js/data/bank/ khớp tệp nguồn (chạy lại build-bank.mjs nếu lệch)", () => {
+  const stale = [];
+  for (const [name, text] of Object.entries(bankBuilt.files)) {
+    const path = join(BANK_OUT, name);
+    if (!existsSync(path) || readFileSync(path, "utf8") !== text) stale.push(name);
+  }
+  expect(!stale.length, `lệch nguồn: ${stale.join(", ")}`);
+});
+
+await check("B3 — ngân hàng đề: đủ số câu, phủ mọi năng lực theo tỷ trọng, chủ đề và mọi cách luyện đều rút được câu", async () => {
+  const { BANK_CERTS } = await import("../js/data/bank/certs.js");
+  const { BANK_COUNTS, loadBank } = await import("../js/data/bank/index.js");
+  const Bank = await import("../js/lib/bank.js");
+  const bad = [];
+  const docIds = new Set(docs.map((d) => d.id));
+  const seenIds = new Set();
+  if (BANK_CERTS.map((c) => c.id).sort().join() !== Object.keys(BANK_EXPECTED).sort().join()) bad.push("danh sách kỳ thi lệch bảng kỳ vọng");
+  for (const cert of BANK_CERTS) {
+    const { exam, topics } = cert;
+    const tasks = await loadBank(cert.id);
+    const tag = cert.id;
+    if (tasks.length !== BANK_EXPECTED[cert.id]) bad.push(`${tag}: ${tasks.length} câu, kỳ vọng ${BANK_EXPECTED[cert.id]}`);
+    if (BANK_COUNTS[cert.id]?.total !== tasks.length) bad.push(`${tag}: BANK_COUNTS lệch số câu thật`);
+    if (exam.domains.reduce((a, d) => a + d.weight, 0) !== 100) bad.push(`${tag}: tỷ trọng domain không cộng thành 100`);
+    const compDomain = new Map(exam.competencies.map((c) => [c.id, c.domain]));
+    const perComp = new Map(), perDomain = new Map();
+    for (const t of tasks) {
+      if (seenIds.has(t.id)) bad.push(`trùng id ${t.id}`);
+      seenIds.add(t.id);
+      if (!t.id.startsWith(`${cert.id}-${t.comp}-`)) bad.push(`${t.id}: id không khớp kỳ thi/năng lực`);
+      if (compDomain.get(t.comp) !== t.domain) bad.push(`${t.id}: domain "${t.domain}" không khớp năng lực "${t.comp}"`);
+      for (const r of t.refs ?? []) if (!docIds.has(r)) bad.push(`${t.id}: refs trỏ tài liệu không tồn tại "${r}"`);
+      perComp.set(t.comp, (perComp.get(t.comp) ?? 0) + 1);
+      perDomain.set(t.domain, (perDomain.get(t.domain) ?? 0) + 1);
+    }
+    for (const c of exam.competencies) if ((perComp.get(c.id) ?? 0) < 3) bad.push(`${tag}: năng lực ${c.id} chỉ có ${perComp.get(c.id) ?? 0} câu (cần ≥ 3)`);
+    // Số câu mỗi domain lệch tỷ trọng curriculum không quá 2 điểm phần trăm.
+    for (const d of exam.domains) {
+      const share = ((perDomain.get(d.id) ?? 0) / tasks.length) * 100;
+      if (Math.abs(share - d.weight) > 2) bad.push(`${tag}: domain ${d.id} chiếm ${share.toFixed(1)}% số câu, curriculum ${d.weight}%`);
+    }
+    for (const lv of [1, 2, 3]) if (tasks.filter((t) => t.level === lv).length < 15) bad.push(`${tag}: mức ${lv} có dưới 15 câu`);
+    // Mỗi năng lực thuộc đúng một chủ đề thử thách.
+    const inTopics = topics.flatMap((tp) => tp.comps);
+    if (dupes(inTopics).length) bad.push(`${tag}: năng lực nằm ở nhiều chủ đề: ${dupes(inTopics).join(", ")}`);
+    for (const c of exam.competencies) if (!inTopics.includes(c.id)) bad.push(`${tag}: năng lực ${c.id} không thuộc chủ đề nào`);
+    for (const id of inTopics) if (!compDomain.has(id)) bad.push(`${tag}: chủ đề nhắc năng lực lạ ${id}`);
+    if (dupes([...topics.map((tp) => tp.id), ...Bank.SPECIALS.map((x) => x.id)]).length) bad.push(`${tag}: id thử thách trùng`);
+
+    // Các cách luyện phải rút được đủ câu trên người học mới tinh.
+    // Đề thi thử: đủ câu, đúng số câu mỗi domain, tổng 100 điểm và vừa thời gian làm bài, với 40 mã đề bất kỳ.
+    for (const size of Bank.EXAM_SIZES) {
+      const perDom = Bank.allocate(size.n, exam.domains);
+      for (let i = 0; i < 40; i++) {
+        const e = Bank.composeExam({ tasks, exam, n: size.n, minutes: size.minutes, seed: `CHECK${i}` });
+        const picked = e.ids.map((id) => tasks.find((t) => t.id === id));
+        const points = Object.values(e.weights).reduce((a, x) => a + x, 0);
+        const minutes = picked.reduce((a, t) => a + t.minutes, 0);
+        const where = `${tag}: đề ${size.id} mã CHECK${i}`;
+        if (e.ids.length !== size.n || new Set(e.ids).size !== size.n || points !== 100) bad.push(`${where} ra ${e.ids.length} câu, ${points} điểm`);
+        for (const d of exam.domains) if (picked.filter((t) => t.domain === d.id).length !== perDom[d.id]) bad.push(`${where} lệch số câu domain ${d.id}`);
+        if (minutes > size.minutes || minutes < size.minutes * 0.8) bad.push(`${where} cần ${minutes} phút mục tiêu cho ${size.minutes} phút làm bài`);
+      }
+    }
+    for (const n of Bank.DAILY_SIZES) {
+      const ids = Bank.pickDaily({ tasks, stats: {}, exam, n, seed: "check" });
+      if (ids.length !== n || new Set(ids).size !== n) bad.push(`${tag}: bộ đề hằng ngày ${n} câu ra ${ids.length}`);
+    }
+    for (const ch of Bank.challengeList({ tasks, stats: {}, topics })) {
+      if (ch.id === "retry") continue; // cần có câu làm hỏng trước
+      const ids = Bank.pickChallenge({ tasks, stats: {}, challenge: ch, topics, seed: "check" });
+      if (ch.n < 4 || ids.length !== ch.n) bad.push(`${tag}: thử thách ${ch.id} rút được ${ids.length}/${ch.n} câu`);
+      const need = ids.reduce((a, id) => a + tasks.find((t) => t.id === id).minutes, 0);
+      if (ch.minutes < need * 0.6) bad.push(`${tag}: thử thách ${ch.id} cho ${ch.minutes} phút, câu rút ra cần ${need} phút`);
+    }
+  }
+
+  // Ngân hàng đề là một phần của module Thực hành: mọi link tới một câu (#/practice/<kỳ thi>/bank/t/<id>) phải
+  // trỏ câu có thật, bảng id của 22 lab cũ cũng vậy, và không còn link nào tới module Labs đã bỏ.
+  const { LEGACY_LABS } = await import("../js/data/bank/legacy.js");
+  if (Object.keys(LEGACY_LABS).length !== 22) bad.push(`LEGACY_LABS có ${Object.keys(LEGACY_LABS).length} mục, kỳ vọng 22`);
+  for (const [lab, id] of Object.entries(LEGACY_LABS)) if (!seenIds.has(id)) bad.push(`LEGACY_LABS: ${lab} trỏ câu không tồn tại ${id}`);
+  const certIds = new Set(BANK_CERTS.map((c) => c.id));
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".js") ? [join(dir, e.name)] : []));
+  for (const file of walk(join(WEBAPP, "js"))) {
+    const rel = file.slice(WEBAPP.length + 1);
+    if (rel.startsWith("js/data/bank/")) continue;
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(/#\/practice\/([a-z0-9-]+)\/bank\/t\/([a-z0-9-]+)/g)) {
+      if (!certIds.has(m[1]) || !seenIds.has(m[2]) || !m[2].startsWith(`${m[1]}-`)) bad.push(`${rel}: link tới câu không tồn tại ${m[0]}`);
+    }
+    for (const m of text.matchAll(/#\/practice\/([a-z0-9-]+)\/bank\b/g)) {
+      if (!certIds.has(m[1])) bad.push(`${rel}: link ngân hàng đề của kỳ thi lạ ${m[0]}`);
+    }
+    if (rel !== "js/app.js" && /#\/labs\b|["`]#\/bank\b/.test(text)) bad.push(`${rel}: còn link tới #/labs hoặc #/bank (đã gộp vào #/practice/<kỳ thi>/bank)`);
   }
   expect(!bad.length, bad.slice(0, 12).join("; "));
 });

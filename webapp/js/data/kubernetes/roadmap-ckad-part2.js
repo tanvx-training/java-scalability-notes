@@ -10,11 +10,11 @@ export const weeksPart2 = [
     practice:
       "Tạo app đọc config từ ConfigMap + Secret; giới hạn quyền bằng SecurityContext; tạo Role chỉ cho get/list pods.",
     resources: [
-      { label: "Lab 14 — ConfigMap envFrom + volume", href: "#/labs/lab14" },
-      { label: "Lab 15 — Secret create/mount/decode", href: "#/labs/lab15" },
-      { label: "Lab 16 — SecurityContext", href: "#/labs/lab16" },
-      { label: "Lab 17 — SA + Role + RoleBinding + can-i", href: "#/labs/lab17" },
-      { label: "Lab 18 — ResourceQuota / LimitRange", href: "#/labs/lab18" },
+      { label: "Bài thực hành: ConfigMap envFrom + volume", href: "#/practice/ckad/bank/t/ckad-en-configmap-07" },
+      { label: "Bài thực hành: Secret create/mount/decode", href: "#/practice/ckad/bank/t/ckad-en-secret-07" },
+      { label: "Bài thực hành: SecurityContext", href: "#/practice/ckad/bank/t/ckad-en-security-07" },
+      { label: "Bài thực hành: SA + Role + RoleBinding + can-i", href: "#/practice/ckad/bank/t/ckad-en-sa-07" },
+      { label: "Bài thực hành: ResourceQuota / LimitRange", href: "#/practice/ckad/bank/t/ckad-en-quota-06" },
       {
         label: "K8s Docs — Configuration",
         href: "https://kubernetes.io/docs/concepts/configuration/",
@@ -284,10 +284,10 @@ Cả 4 object đều dùng \`apiVersion: rbac.authorization.k8s.io/v1\`.
     practice:
       "Cố tình tạo Pod lỗi (sai image, thiếu resource, probe fail) rồi tự chẩn đoán và sửa.",
     resources: [
-      { label: "Lab 11 — Liveness/Readiness probe", href: "#/labs/lab11" },
-      { label: "Lab 12 — Debug CrashLoopBackOff", href: "#/labs/lab12" },
-      { label: "Lab 13 — Logs & JSONPath", href: "#/labs/lab13" },
-      { label: "Lab 10 — Rollout undo", href: "#/labs/lab10" },
+      { label: "Bài thực hành: Liveness/Readiness probe", href: "#/practice/ckad/bank/t/ckad-ob-probes-08" },
+      { label: "Bài thực hành: Debug CrashLoopBackOff", href: "#/practice/ckad/bank/t/ckad-ob-debug-08" },
+      { label: "Bài thực hành: Logs & JSONPath", href: "#/practice/ckad/bank/t/ckad-ob-logs-06" },
+      { label: "Bài thực hành: Rollout undo", href: "#/practice/ckad/bank/t/ckad-ob-debug-07" },
       { label: "Cheat Sheet — Debugging", href: "#/docs/cheat-sheet" },
       {
         label: "K8s Docs — Liveness/Readiness/Startup Probes",

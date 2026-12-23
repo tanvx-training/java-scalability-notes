@@ -1,7 +1,9 @@
-// 🛠️ Thực hành — module toàn cục: chương trình thực hành theo buổi, chỉ có nội dung.
-// View này không biết chương trình cụ thể nào; mọi thứ riêng nằm ở data/practice/<id>/.
+// 🛠️ Thực hành — module toàn cục, nơi duy nhất cho mọi phần làm bằng tay: chương trình thực hành theo buổi,
+// đề mock và ngân hàng đề (views/bank.js, chỉ có ở kỳ thi khai trong data/bank/certs.js). Chỉ có nội dung.
+// View này không biết chương trình cụ thể nào; mọi thứ riêng nằm ở data/practice/<id>/ và data/bank/.
 //
-// Route: #/practice                 → danh sách chương trình (một chương trình thì vào thẳng)
+// Route: #/practice                 → mọi chương trình và ngân hàng đề
+//        #/practice/<p>/bank[/…]    → ngân hàng đề của kỳ thi <p> (chuyển cho views/bank.js)
 //        #/practice/<p>             → trang chủ chương trình
 //        #/practice/<p>/skills      → bản đồ kỹ năng
 //        #/practice/<p>/project     → project
@@ -14,6 +16,10 @@ import { pushRecent } from "../lib/activity.js";
 import { goTo } from "../lib/search.js";
 import { renderMermaidBlocks } from "../lib/mermaid.js";
 import { PROGRAMS, getProgram } from "../data/practice/index.js";
+import { BANK_CERTS, bankCert } from "../data/bank/certs.js";
+import { BANK_COUNTS } from "../data/bank/index.js";
+import { certGlance } from "../lib/bank.js";
+import { render as renderBank, cleanup as cleanupBank, homeBank } from "./bank.js";
 import {
   RESERVED_SEGMENTS, findSession, findMock, orderedSessions, isPublished, isDone, doneTarget, restoreHint, todayRestoreTarget, baseRestoreFor, doneCount, nextSession, hasExam, skillAreaLabel,
   stageProgress, domainCoverage, projectPieces, reviewFor, weeksLeft, practiceState, sessionKey, taskKey,
@@ -31,9 +37,12 @@ export function cleanup() {
 
 export function render(root, params = []) {
   cleanup();
-  const [pid, sub, third] = params;
+  const [pid, sub, third, ...rest] = params;
   if (!pid) return renderList(root);
+  if (sub === "bank") { onCleanup(cleanupBank); return renderBank(root, [pid, third, ...rest]); }
   const program = getProgram(pid);
+  // Kỳ thi chỉ có ngân hàng đề, không có chương trình theo buổi: vào thẳng ngân hàng đề.
+  if (!program && bankCert(pid)) { location.replace(`#/practice/${pid}/bank`); return; }
   if (!program) return renderMissing(root, pid);
   if (!sub) return renderHome(root, program);
   if (sub === "skills") return renderSkills(root, program);
@@ -83,27 +92,74 @@ function renderMissing(root, pid, desc) {
 
 // ---------- Danh sách chương trình ----------
 
+// Mỗi dòng là một "đường luyện": chương trình theo buổi, ngân hàng đề, hoặc cả hai khi cùng id.
+// Kỳ thi chỉ có ngân hàng đề xếp ngay sau chương trình cuối cùng có ngân hàng đề.
+function practiceTracks() {
+  const tracks = PROGRAMS.map((p) => ({ id: p.id, label: p.label, name: p.name, program: p, cert: bankCert(p.id) ?? null }));
+  const only = BANK_CERTS.filter((c) => !getProgram(c.id)).map((c) => ({ id: c.id, label: c.label, name: c.name, program: null, cert: c }));
+  const at = tracks.reduce((last, t, i) => (t.cert ? i : last), -1) + 1;
+  tracks.splice(at, 0, ...only);
+  return tracks;
+}
+
+const bankTotal = (cert) => BANK_COUNTS[cert.id]?.total ?? 0;
+
 function renderList(root) {
-  if (PROGRAMS.length === 1) {
-    location.replace(`#/practice/${PROGRAMS[0].id}`);
+  const tracks = practiceTracks();
+  if (tracks.length === 1 && !tracks[0].cert) {
+    location.replace(`#/practice/${tracks[0].id}`);
     return;
   }
   const state = practiceState();
   const page = h("div", { class: "page pr-page" },
-    pageHead("Thực hành", "Chương trình thực hành theo buổi: bạn tự dựng môi trường, mỗi buổi có tiêu chí xong rõ ràng."));
-  if (!PROGRAMS.length) {
+    pageHead("Thực hành", "Mọi phần làm bằng tay ở một chỗ. Chương trình theo buổi dẫn bạn từng bước và kết thúc bằng đề mock; ngân hàng đề để luyện mỗi ngày, sinh đề thi thử và làm thử thách theo chủ đề."));
+  const strip = homeBank();
+  if (strip) page.append(strip);
+  if (!tracks.length) {
     page.append(emptyState("Chưa có chương trình nào"));
   } else {
-    page.append(h("ul", { class: "row-list" }, PROGRAMS.map((p) => {
-      const total = orderedSessions(p).length;
-      const n = doneCount(p, state.done);
-      return h("li", {}, h("a", { class: "row-link", href: `#/practice/${p.id}` },
-        h("span", { class: "row-text" }, h("strong", {}, `${p.label}`), h("small", {}, p.name)),
-        h("span", { class: "row-figure" }, h("strong", {}, `${n}/${total}`), h("small", {}, "buổi đã xong"),
-          h("span", { class: "progress thin" }, h("span", { style: `width:${total ? Math.round((n / total) * 100) : 0}%` })))));
+    page.append(h("ul", { class: "row-list pr-tracks" }, tracks.map((t) => {
+      const p = t.program;
+      const total = p ? orderedSessions(p).length : 0;
+      const n = p ? doneCount(p, state.done) : 0;
+      const mocks = p ? (p.mocks || []).length : 0;
+      const glance = t.cert ? certGlance(t.cert.id) : null;
+      const parts = [
+        p ? `${total} buổi` : null,
+        mocks ? `${mocks} đề mock` : null,
+        t.cert ? `${bankTotal(t.cert)} câu ngân hàng đề` : null,
+      ].filter(Boolean).join(" · ");
+      const figure = p
+        ? h("span", { class: "row-figure" }, h("strong", {}, `${n}/${total}`), h("small", {}, "buổi đã xong"),
+          h("span", { class: "progress thin" }, h("span", { style: `width:${total ? Math.round((n / total) * 100) : 0}%` })))
+        : h("span", { class: "row-figure" }, h("strong", {}, `${glance.seen}/${bankTotal(t.cert)}`), h("small", {}, "câu đã làm"),
+          h("span", { class: "progress thin" }, h("span", { style: `width:${bankTotal(t.cert) ? Math.round((glance.seen / bankTotal(t.cert)) * 100) : 0}%` })));
+      return h("li", {},
+        h("a", { class: "row-link", href: p ? `#/practice/${t.id}` : `#/practice/${t.id}/bank` },
+          h("span", { class: "row-text" }, h("strong", {}, t.label), h("small", {}, t.name), h("small", { class: "pr-track-parts" }, parts)),
+          figure),
+        p && t.cert ? h("a", { class: "pr-track-bank", href: `#/practice/${t.id}/bank` },
+          `Ngân hàng đề: đã làm ${glance.seen}/${bankTotal(t.cert)} câu`,
+          glance.today && glance.today.done < glance.today.total ? ` · bộ đề hôm nay còn ${glance.today.total - glance.today.done} câu` : "",
+          " →") : null);
     })));
   }
   root.append(page);
+}
+
+// Dải dẫn sang ngân hàng đề trên trang chủ của chương trình có ngân hàng đề.
+function bankStrip(program) {
+  const cert = bankCert(program.id);
+  if (!cert) return null;
+  const glance = certGlance(cert.id);
+  const today = glance.today;
+  const text = !today ? "bộ đề hôm nay chưa mở"
+    : today.done >= today.total ? "đã xong bộ đề hôm nay" : `bộ đề hôm nay còn ${today.total - today.done}/${today.total} câu`;
+  const due = !today || today.done < today.total;
+  return h("a", { class: `review-strip${due ? " has-due" : ""}`, href: `#/practice/${program.id}/bank` },
+    h("span", { class: "review-strip-main" }, h("strong", {}, "Ngân hàng đề"),
+      h("span", {}, `${bankTotal(cert)} câu kiểu đề thi, đã làm ${glance.seen} · ${text}`)),
+    h("span", { class: "review-strip-go" }, "Luyện đề →"));
 }
 
 // ---------- Trang chủ chương trình ----------
@@ -131,8 +187,11 @@ function renderHome(root, program) {
       h("div", { class: "chip-row mt-3" },
         h("a", { class: "chip", href: `#/practice/${program.id}/skills` }, "Bản đồ kỹ năng"),
         hasProject(program) ? h("a", { class: "chip", href: `#/practice/${program.id}/project` }, "Project") : null,
-        hasMockPage(program) ? h("a", { class: "chip", href: `#/practice/${program.id}/mock` }, "Đề mock") : null)));
+        hasMockPage(program) ? h("a", { class: "chip", href: `#/practice/${program.id}/mock` }, "Đề mock") : null,
+        bankCert(program.id) ? h("a", { class: "chip", href: `#/practice/${program.id}/bank` }, "Ngân hàng đề") : null)));
 
+  const strip = bankStrip(program);
+  if (strip) page.append(strip);
   page.append(todayBlock(program, state, next));
   if (hasProject(program)) page.append(projectBlock(program, state));
   page.append(stagesBlock(program, state, next));

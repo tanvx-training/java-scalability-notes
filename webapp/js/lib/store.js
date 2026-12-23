@@ -86,6 +86,14 @@ export const store = {
 // review.answers        : { [itemId]: [ { t, at } ] }  (câu trả lời tự gõ, 3 lần gần nhất)
 // review.day            : { k: "YYYY-MM-DD", n }  (số câu đã ôn hôm nay)
 // review.config         : { perDay, newPerDay }
+// bank.cert             : "ckad" | "cka" | "cks"  (kỳ thi đang chọn ở Ngân hàng đề — lib/bank.js)
+// bank.config           : { daily }  (cỡ bộ đề hằng ngày: 3, 5 hoặc 8)
+// bank.stats            : { [taskId]: { n, pass, r, t?, best?, reps, interval, due, ease, lapses, last, g } }
+// bank.daily            : { [cert]: { k: "YYYY-MM-DD", ids, marks: { [taskId]: "fail" | "partial" | "pass" } } }
+// bank.dailyLog         : { "YYYY-MM-DD": { cert, n, pass } }  (ngày đã làm xong bộ đề — tính chuỗi ngày)
+// bank.run              : đề thi thử đang làm dở { cert, size, seed, ids, weights, minutes, startedAt, phase, flags, done, notes, marks, at }
+// bank.exams            : [ { at, cert, size, seed, n, total, pass, byDomain, usedSec, ids, marks } ]  (40 đề gần nhất)
+// bank.challenges       : { [`${cert}:${id}`]: { best, runs, last, tier } }
 // quiz.stats            : { [questionId]: { seen, correct } }
 // exam.history          : [ { date, total, correct, pct, pass, byDomain } ]
 // tracker.checked       : { [criteriaId]: true }   (ma trận năng lực)

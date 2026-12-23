@@ -314,7 +314,7 @@ k get pod vip-pod -o jsonpath='{.spec.priority}'   # value đã gán
     practice:
       "Tạo StorageClass + PVC không chỉ định PV → quan sát dynamic provisioning (minikube có sẵn provisioner).",
     resources: [
-      { label: "Lab 05 — PersistentVolume, PVC và mount vào Pod", href: "#/labs/lab05" },
+      { label: "Bài thực hành: PersistentVolume, PVC và mount vào Pod", href: "#/practice/ckad/bank/t/ckad-de-volumes-10" },
       { label: "CKA Cheat Sheet — StorageClass & Dynamic Provisioning", href: "#/docs/cka-cheat-sheet" },
       {
         label: "K8s Docs — Storage Classes",
@@ -540,10 +540,10 @@ k get pv           # STATUS: Available
     practice:
       "Sửa hỏng CoreDNS (scale về 0) → quan sát lỗi DNS → khôi phục. Tạo HTTPRoute với Gateway API trên lab.",
     resources: [
-      { label: "Lab 19 — ClusterIP và NodePort", href: "#/labs/lab19" },
-      { label: "Lab 20 — Ingress hai path", href: "#/labs/lab20" },
-      { label: "Lab 21 — NetworkPolicy default-deny", href: "#/labs/lab21" },
-      { label: "Lab 22 — Debug Service không có endpoints", href: "#/labs/lab22" },
+      { label: "Bài thực hành: ClusterIP và NodePort", href: "#/practice/ckad/bank/t/ckad-nw-svc-13" },
+      { label: "Bài thực hành: Ingress hai path", href: "#/practice/ckad/bank/t/ckad-nw-ingress-13" },
+      { label: "Bài thực hành: NetworkPolicy default-deny", href: "#/practice/ckad/bank/t/ckad-nw-netpol-13" },
+      { label: "Bài thực hành: Debug Service không có endpoints", href: "#/practice/ckad/bank/t/ckad-nw-svc-14" },
       {
         label: "Gateway API — tài liệu chính thức",
         href: "https://gateway-api.sigs.k8s.io/",

@@ -16,10 +16,10 @@ export const FIELDS = {
     icon: "☸️",
     short: "K8s",
     unit: "Ch.",
-    desc: "Luyện thi CKAD, CKA, CKS: giáo trình theo tuần, tra cứu kubectl, flashcards, trắc nghiệm, thi thử và labs mô phỏng đề thật — kèm bốn bản dịch Kubernetes in Action, CKAD Study Guide, CKA Study Guide và Kubernetes: Up and Running để đọc sâu.",
+    desc: "Luyện thi CKAD, CKA, CKS: giáo trình theo tuần, tra cứu kubectl, flashcards, trắc nghiệm, thi thử trắc nghiệm; phần làm bằng tay (chương trình theo buổi, đề mock, ngân hàng 532 bài kiểu đề thi) nằm ở mục Thực hành — kèm bốn bản dịch Kubernetes in Action, CKAD Study Guide, CKA Study Guide và Kubernetes: Up and Running để đọc sâu.",
     certFilter: true,
     modules: ["dashboard", "guide", "certs", "roadmap", "docs", "commands",
-              "flashcards", "quiz", "exam", "labs"],
+              "flashcards", "quiz", "exam"],
     // Liên kết tham khảo ngoài, hiện ở chân sidebar. Tuỳ chọn — bỏ qua nếu
     // lĩnh vực không có nguồn ngoài phù hợp (xem "java" bên dưới).
     externalRef: { label: "kubernetes.io/docs", href: "https://kubernetes.io/docs/" },
@@ -250,8 +250,7 @@ export const NAV_GROUPS = [
       { id: "flashcards", label: "Flashcards",      icon: "🃏", href: "#/flashcards" },
       { id: "quiz",       label: "Trắc nghiệm",     icon: "✅", href: "#/quiz" },
       { id: "interview",  label: "Câu hỏi phỏng vấn", icon: "🎤", href: "#/interview" },
-      { id: "exam",       label: "Thi thử",         icon: "⏱️", href: "#/exam" },
-      { id: "labs",       label: "Labs thực hành",  icon: "🧪", href: "#/labs" } ] },
+      { id: "exam",       label: "Thi thử trắc nghiệm", icon: "⏱️", href: "#/exam" } ] },
 ];
 
 export function isField(id) {
