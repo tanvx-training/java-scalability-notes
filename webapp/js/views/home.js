@@ -5,6 +5,7 @@
 import { h } from "../lib/ui.js";
 import { homeGoals } from "./goals.js";
 import { homeReview } from "./review.js";
+import { homeBank } from "./bank.js";
 import { icon } from "../lib/icons.js";
 import { store } from "../lib/store.js";
 import { FIELDS, FIELD_ORDER } from "../data/fields.js";
@@ -35,6 +36,8 @@ export function render(root) {
   // ---- Hôm nay ----
   const strip = homeReview();
   if (strip) page.append(strip);
+  const bankStrip = homeBank();
+  if (bankStrip) page.append(bankStrip);
   page.append(h("section", { class: "home-today", "aria-label": "Hôm nay" }, continueBlock(), weekBlock(ps), practiceBlock()));
 
   // ---- Cây + chi tiết nút đang chọn ----

@@ -14,7 +14,6 @@ import { tracks } from "../data/roadmap.js";
 import { allFlashcards, fieldOfRecord } from "../data/index.js";
 import { docLabel, docLabelWithBook, docBook } from "../data/labels.js";
 import { TOPICS } from "../data/meta.js";
-import { labs } from "../data/kubernetes/labs.js";
 import { commands } from "../data/kubernetes/commands.js";
 import { adminCommands } from "../data/kubernetes/commands-admin.js";
 import { snippets } from "../data/kubernetes/snippets.js";
@@ -62,10 +61,6 @@ function buildIndex() {
           field, href: `#/roadmap/${t.id}/${it.id}`, text: `${it.text} ${t.label} ${t.name} ${w.title}` });
       }
     }
-  }
-  for (const l of labs) {
-    add({ type: "lab", title: l.title, sub: stripMd(l.scenario).slice(0, 120),
-      field: "kubernetes", href: `#/labs/${l.id}`, text: `${l.title} ${l.scenario} ${(l.tasks ?? []).join(" ")}` });
   }
   for (const p of playbooks) {
     add({ type: "playbook", title: p.title, sub: `${p.cert} · ${p.timeTargetMin} phút`,

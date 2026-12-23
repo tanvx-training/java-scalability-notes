@@ -8,7 +8,6 @@ import { h, sectionTitle, fmtRelative } from "../lib/ui.js";
 import { FIELDS, moduleAllowed } from "../data/fields.js";
 import { PATHS, SPINE, positionOfField } from "../data/paths.js";
 import { getMatrices, getTracks } from "../data/index.js";
-import { labs } from "../data/kubernetes/labs.js";
 import { currentField, goToField } from "../lib/field.js";
 import { recentItems, streakInfo } from "../lib/activity.js";
 import { roadmapStats, docsStats, flashStats, quizStats, examStats, matrixStats, interviewStats, trackStats } from "../lib/stats.js";
@@ -120,8 +119,6 @@ function moduleFacts(id, fieldKey, fp) {
       const ex = examStats();
       return ["Bấm giờ, chấm điểm theo domain", ex.best == null ? "" : `${ex.best}%`, ex.best == null ? "chưa thi lần nào" : `cao nhất trong ${ex.count} lượt`];
     }
-    case "labs":
-      return ["Bài kiểu đề thật, có lời giải và cách kiểm chứng", String(labs.length), "bài"];
     default:
       return ["", "", ""];
   }

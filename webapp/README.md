@@ -23,10 +23,11 @@ Nguồn markdown nằm ở [`../sources/`](../sources/README.md); app đọc b�
 | 🗺️ Lộ trình học | 30 track / 1303 mục theo tuần, mỗi mục một bài học markdown; khối **Cách học track này**; badge **Bắt đầu tại đây**; chip 📖 nối tuần chứng chỉ với chương sách; tiến độ lưu riêng từng track |
 | 📚 Thư viện tài liệu | 371 tài liệu, gom theo **sách → Phần** (Phần lấy từ README nguồn / domain đề thi, không bịa); nhãn chương thống nhất `Ch. 5 · Pod` sinh từ `chapter` (không viết tay); khối **Đọc liền mạch trên con đường** (180 cặp liên kết chéo khác lĩnh vực); trang đọc có **hướng dẫn đọc suy từ lộ trình** (mục tiêu, bài học liên quan, bẫy, câu tự kiểm tra), thời gian đọc ước tính, **đánh dấu đã đọc**, thanh tiến độ cuộn, chỉnh cỡ chữ, mục lục nổi (desktop) / gọn (mobile), link `.md` tương đối mở trong app, mermaid, ảnh, copy code |
 | 📊 Ma trận năng lực | 6 module / 34 chủ đề / 96 tiêu chí Senior Java theo 4 cấp độ — chỉ lĩnh vực Lộ trình Senior Java |
-| 🎓 Chứng chỉ K8s · ⚡ Thực hành nhanh · 🧪 Labs · ⏱️ Thi thử | Chỉ lĩnh vực Kubernetes: so sánh 5 chứng chỉ; 130 lệnh, 48 YAML mẫu, 16 quy trình, thẻ trước giờ thi (ghim, lọc, chế độ gọn); 22 lab đề thật; thi thử bấm giờ theo tỷ trọng domain |
+| 🎓 Chứng chỉ K8s · ⚡ Thực hành nhanh · ⏱️ Thi thử trắc nghiệm | Chỉ lĩnh vực Kubernetes: so sánh 5 chứng chỉ; 130 lệnh, 48 YAML mẫu, 16 quy trình, thẻ trước giờ thi (ghim, lọc, chế độ gọn); thi thử trắc nghiệm bấm giờ theo tỷ trọng domain. Module Labs cũ đã nhập vào ngân hàng đề của Thực hành |
+| 🗂️ Ngân hàng đề (trong Thực hành, `#/practice/<kỳ thi>/bank`) | Phần luyện đề của module Thực hành cho ba kỳ thi Kubernetes: **532 bài thực hành kiểu đề thi** (CKAD 202 gồm cả 22 lab trước đây, CKA 180, CKS 150), chia theo đúng tỷ trọng domain và phủ mọi năng lực của curriculum v1.37. Mỗi câu có đề bài, khối dựng tình huống, gợi ý (tuỳ câu), lời giải bằng lệnh/YAML, cách kiểm, bẫy hay gặp, link tài liệu chính thức; người học làm (trên cluster riêng hoặc gõ nháp), mở lời giải rồi **tự chấm ba mức**, kết quả đi vào cùng thuật toán hẹn lịch với Ôn hôm nay. Cách luyện: **bộ đề hôm nay** (3/5/8 câu, cố định trong ngày, tối đa 40% câu làm lại, còn lại câu mới theo tỷ trọng, có chuỗi ngày); **sinh đề thi thử** (16 câu/120 phút, 8/60, 4/30; số câu mỗi domain theo tỷ trọng, điểm theo độ dài câu, tổng thời gian mục tiêu vừa 80–100% thời gian làm bài, mã đề để làm lại đúng đề, ưu tiên câu chưa làm hoặc câu yếu; đồng hồ đếm ngược, đánh dấu xem lại, nộp bài rồi mới thấy lời giải, chấm, kết quả theo domain, làm lại câu chưa đạt); **thử thách theo chủ đề** (11–13 chủ đề mỗi kỳ thi + Nước rút, Câu khó, Làm lại câu chưa được; ba hạng Đạt/Vững/Thuần thục); **luyện điểm yếu**; độ phủ theo domain, mức sẵn sàng, nhịp làm bài. Lời giải chưa được chạy kiểm trên cluster thật. Logic thuần ở `lib/bank.js` (có test); bất biến B1–B3. |
 | 🃏 Flashcards · ✅ Trắc nghiệm | 174 thẻ spaced repetition (cùng thuật toán với Ôn hôm nay, tối đa 10 thẻ mới mỗi ngày), 220 câu có giải thích — Kubernetes và Lập trình hệ thống |
 | 🎤 Câu hỏi phỏng vấn | **360 câu tự luận** có đáp án mẫu và rubric trên **15 lĩnh vực** (JPA, Java Concurrency in Practice, Optimizing Cloud Native Java, Java Scalability, Modern Java in Action, Effective Java, The Well-Grounded Java Developer, Java Under the Hood, DDIA, PostgreSQL 14 Internals, Kafka, Modern Concurrency, Spring Start Here, Spring Security, Lập trình hệ thống) — mỗi lĩnh vực 6 chủ đề × 4 cấp năng lực (L1 Hiểu lý thuyết → L4 Thiết kế & xử lý sự cố), đúng 6 câu mỗi cấp. Hai pha: trả lời rồi mới lật đáp án; tự tick từng ý `mustCover` rồi tự chấm ba mức; tổng kết tách theo cấp để thấy rụng ở tầng nào. Hợp đồng cứng theo cấp do `check-data.mjs` ép: L2 phải có `code`, L3 phải có `tradeoffs`, L4 phải có `incident` với `symptom`/`scale`/`constraints` |
-| 🛠️ Thực hành | **Toàn cục** (`#/practice`): chương trình thực hành theo buổi, mỗi buổi 60–90 phút, **chỉ có nội dung** (`env.tool: "none"`, không kèm công cụ dựng hay chấm): bạn tự làm trên cluster tự dựng (CKA, CKAD) hoặc trên project shop tự dựng theo phụ lục A của lĩnh vực Spring Security (Spring Security in Action, JDK + Maven). Trang buổi có mục tiêu, nhiệm vụ tick từng bước, gợi ý, lời giải, mẹo thi, kết quả mong muốn kèm cách tự kiểm và câu ôn; bấm giờ theo mục tiêu thời gian của đề thi; ghi chú riêng từng buổi; trang **kỹ năng** gom kỹ năng học mới và dùng lại ở buổi nào; thi thử bằng đề mock rồi tự chấm từng câu trên form để lưu điểm theo domain. Buổi khung (chưa phát hành) hiện đề cương nhưng không tính vào tiến độ. Chương trình có sẵn: CKA, CKAD (mượn 26 buổi của CKA), Spring Security in Action (`ssia`). Tổng quan lĩnh vực có thẻ tiến độ Thực hành; trang Tổng quan có tiến độ mọi chương trình |
+| 🛠️ Thực hành | **Toàn cục** (`#/practice`), **nơi duy nhất cho mọi phần làm bằng tay**: trang chính liệt kê từng đường luyện (CKAD, CKA: chương trình theo buổi + đề mock + ngân hàng đề; CKS: chỉ ngân hàng đề; Spring Security: chương trình theo buổi), trang chương trình có dải dẫn sang ngân hàng đề, trang sinh đề liệt kê cả đề mock cố định. Chương trình thực hành theo buổi, mỗi buổi 60–90 phút, **chỉ có nội dung** (`env.tool: "none"`, không kèm công cụ dựng hay chấm): bạn tự làm trên cluster tự dựng (CKA, CKAD) hoặc trên project shop tự dựng theo phụ lục A của lĩnh vực Spring Security (Spring Security in Action, JDK + Maven). Trang buổi có mục tiêu, nhiệm vụ tick từng bước, gợi ý, lời giải, mẹo thi, kết quả mong muốn kèm cách tự kiểm và câu ôn; bấm giờ theo mục tiêu thời gian của đề thi; ghi chú riêng từng buổi; trang **kỹ năng** gom kỹ năng học mới và dùng lại ở buổi nào; thi thử bằng đề mock rồi tự chấm từng câu trên form để lưu điểm theo domain. Buổi khung (chưa phát hành) hiện đề cương nhưng không tính vào tiến độ. Chương trình có sẵn: CKA, CKAD (mượn 26 buổi của CKA), Spring Security in Action (`ssia`). Tổng quan lĩnh vực có thẻ tiến độ Thực hành; trang Tổng quan có tiến độ mọi chương trình |
 | 🎯 Roadmap theo mục tiêu (`#/goals`) | Mười lăm roadmap dạng roadmap.sh khai trong `js/data/goals/` (gom ở `js/data/goals.js`), chia năm nhóm: Chứng chỉ (CKAD, CKA, CKS), Làm chủ (Java, Spring, Hệ dữ liệu), Chuyên đề (Java Concurrency, JVM và hiệu năng, JPA, Spring Security, PostgreSQL, Kafka, Lập trình hệ thống), Dự án (FlashSale), Dài hạn (Senior Java 24 tháng). Chủ đề lấy lại từ roadmap khác bằng `from()` dùng chung trạng thái; chủ đề có `goals` xong khi roadmap con về đích. Trục giữa là các chặng, chủ đề toả hai bên; bấm một chủ đề mở câu hỏi tự kiểm, trạng thái (chưa học / đang học / đã nắm, lưu ở `goals.status`) và liên kết tới tài liệu, bài học theo tuần, buổi thực hành. `check-data` (G1–G3) chặn mọi tham chiếu hỏng. |
 | 🔁 Ôn hôm nay (`#/review`) | **Toàn cục.** Một hàng đợi ôn ngắt quãng cho cả 18 lĩnh vực, dựng từ dữ liệu sẵn có (không có tệp dữ liệu riêng): 732 câu "Tự kiểm tra" của bài học, 225 câu hỏi của nút roadmap (bỏ roadmap theo tuần), 360 câu phỏng vấn, 174 flashcards. Câu **tự vào hàng ôn** khi đánh dấu tài liệu chính của bài là đã đọc, tick bài học, chọn "Đã nắm" ở nút roadmap, luyện một câu phỏng vấn hoặc chấm một flashcard; lịch đi 2 → 7 → 21 → 63 ngày, quên thì học lại 1 → 4 ngày, hạn tính theo ngày lịch. Trang gồm số câu đến hạn, bảy ngày tới, **Chỗ yếu** (quên từ hai lần, "hay quên" từ bốn lần), **trí nhớ theo lĩnh vực**; phiên ôn xen kẽ lĩnh vực, có ô **tự gõ câu trả lời** (lưu ba lần gần nhất để so với lần trước), `Space` xem đối chiếu, `1`–`4` chấm. Đánh dấu một tài liệu là đã đọc mở bảng **gợi nhớ** tối đa ba câu của chương; nút roadmap đã nắm mà đến hạn ôn thì đổi viền trên bản đồ. Câu tự kiểm của bài học và của nút roadmap có **đáp án mẫu** kèm 2–4 "ý phải có" (`js/data/answers/`, mỗi track và mỗi roadmap một tệp, 957 câu, viết đối chiếu với chương nguồn): hiện khi xem đối chiếu trong phiên ôn, và gập sẵn ở bài học, bảng gợi nhớ, bảng chủ đề của roadmap. Logic thuần ở `lib/review.js` (có test), nối dữ liệu ở `lib/review-app.js`; bất biến R1 trong `check-data.mjs`. |
 | 🔍 Tìm kiếm toàn cục | `Ctrl/⌘ K` hoặc `/`: tài liệu, bài học, lab, lệnh, YAML, quy trình, flashcard — **khớp không dấu**, chuyển lĩnh vực tự động khi mở kết quả |
@@ -53,7 +54,7 @@ sửa script — xem [`sources/README.md`](../sources/README.md).
 ./webapp/scripts/build-content.sh webapp/content && node webapp/scripts/check-data.mjs
 ```
 
-80 bất biến: id trùng, tệp/ảnh tồn tại, `docs[].file` nằm trong `content/<source của lĩnh vực>/` (#2c), cây `sources/` khớp khai báo (#2d), hàng đợi ôn (R1), đáp án mẫu đủ và đúng dạng (R2), link
+83 bất biến: id trùng, tệp/ảnh tồn tại, `docs[].file` nằm trong `content/<source của lĩnh vực>/` (#2c), cây `sources/` khớp khai báo (#2d), hàng đợi ôn (R1), đáp án mẫu đủ và đúng dạng (R2), ngân hàng đề (B1–B3), link
 `#/docs` hỏng, link chéo sách, khoá phân loại, hình dạng câu hỏi, hợp đồng câu hỏi phỏng vấn theo cấp
 độ (#IQ1–#IQ8), module ↔ dữ liệu, hướng dẫn học (G1–G4), con đường (P1), chương/Phần và tiền tố cũ
 (D1), liên kết chéo (R1), link lộ trình cùng đường (#3b), lịch 104 tuần (PL1–PL4: mọi tham chiếu
@@ -90,8 +91,10 @@ webapp/
 ├── scripts/
 │   ├── dev.sh                # build content + http.server
 │   ├── build-content.sh      # tar sources/ → content/; dùng bởi dev.sh, Dockerfile, CI
-│   ├── check-data.mjs        # 80 bất biến dữ liệu
-│   └── tests/                # test đơn vị (node --test) cho lib/practice.js, lib/goals.js, lib/review.js
+│   ├── check-data.mjs        # 83 bất biến dữ liệu
+│   ├── bank/<kỳ thi>/        # nguồn câu hỏi của Ngân hàng đề, mỗi năng lực một tệp .md
+│   ├── build-bank.mjs        # dựng scripts/bank/ → js/data/bank/<kỳ thi>.js (bank-lib.mjs: đọc và soát tệp nguồn)
+│   └── tests/                # test đơn vị (node --test) cho lib/practice.js, lib/goals.js, lib/review.js, lib/bank.js
 ├── js/app.js                 # hash router, theme, thanh bên dạng cây, phím tắt
 ├── js/lib/
 │   ├── store.js              # localStorage có namespace + exportAll/importAll
@@ -107,6 +110,8 @@ webapp/
 │   ├── review.js             # ôn ngắt quãng: thuật toán hẹn lịch, danh mục câu ôn, ghi danh theo tiến độ,
 │   │                         #   hàng đợi đến hạn, mức độ nhớ; bọc store cho review.* và flash.srs
 │   ├── review-app.js         # danh mục câu ôn dựng từ dữ liệu thật + hàm đã buộc sẵn cho view
+│   ├── bank.js               # ngân hàng đề: chọn câu có hạt giống, bộ đề hằng ngày, ra đề và chấm đề thi thử,
+│   │                         #   thử thách, độ phủ, điểm yếu; bọc store cho bank.*
 │   ├── plan.js               # lịch 104 tuần đã nở, tuần hiện tại, tiến độ tuần từ tiến độ thật,
 │   │                         #   nhật ký giờ học, nghi thức, mốc (module Kế hoạch tuần)
 │   ├── practice.js           # logic thuần của module Thực hành: thứ tự buổi, tiến độ, chấm dòng mock,
@@ -128,7 +133,7 @@ webapp/
 │       ├── roadmap-*.js      #   track lộ trình theo tuần
 │       │                     #   (senior-java: mỗi mục có dòng "Đọc thêm" và mỗi tuần có `resources`
 │       │                     #   trỏ sang chương sách của lĩnh vực khác; tuần không có sách trong kho thì để trống)
-│       └── …                 #   kubernetes: certs, commands, snippets, playbooks, examday, labs,
+│       └── …                 #   kubernetes: certs, commands, snippets, playbooks, examday,
 │                             #   flashcards, questions; sysprog: flashcards, questions;
 │                             #   senior-java: matrix, schedule (lịch 104 tuần: PLAN + 104 tuần
 │                             #     tham chiếu id mục sj-gd*/fs-gd*/ckad/cka và id tài liệu);
@@ -137,7 +142,8 @@ webapp/
 │                             #   modern-concurrency · spring-start ·
 │                             #   spring-security · sysprog
 └── js/views/                 # dashboard, guide, roadmap, docs, tracker, certs, commands,
-                              # flashcards, quiz, interview, exam, labs, settings,
+                              # flashcards, quiz, interview, exam, settings,
+                              # bank (ngân hàng đề; không có route riêng, views/practice.js gọi sang),
                               # planner, practice (toàn cục — GLOBAL_MODULES + mục nav `global: true`)
 ```
 
@@ -146,6 +152,31 @@ Thêm buổi hay chương trình thực hành: xem mục [Thêm chương trình 
 Thêm câu hỏi / câu hỏi phỏng vấn / flashcard / lab: sửa tệp tương ứng trong `js/data/<lĩnh vực>/` theo schema ở đầu tệp,
 chạy `check-data.mjs` — không cần đụng view. Thêm lĩnh vực: khai trong `fields.js` (kèm `short`/`unit`), xếp vào một con đường trong `paths.js`, tạo
 `js/data/<id>/docs.js` (có `chapter`/`part`), thêm `fieldGuides[id]` và `trackGuides` cho mỗi track.
+
+## Thêm câu vào ngân hàng đề
+
+Ngân hàng đề thuộc module Thực hành: `views/practice.js` chuyển mọi đường dẫn `#/practice/<kỳ thi>/bank/…` cho `views/bank.js` (đoạn `bank` là route dành riêng, PR2). Kỳ thi nào có cả chương trình theo buổi (`data/practice/<id>/`) và ngân hàng đề (`data/bank/certs.js`) cùng id thì hiện chung một dòng ở trang Thực hành. `js/data/bank/legacy.js` giữ bảng id của 22 lab cũ để link `#/labs/labNN` vẫn mở đúng câu.
+
+Câu hỏi soạn ở `scripts/bank/<kỳ thi>/<năng lực>.md`, mỗi năng lực của curriculum một tệp; `js/data/bank/<kỳ thi>.js` là tệp **dựng ra**, không sửa tay. Danh mục kỳ thi, domain, năng lực và chủ đề thử thách nằm ở `js/data/bank/certs.js` (CKA và CKAD lấy `exam` từ chương trình thực hành, CKS khai tại chỗ).
+
+```text
+@@@ cka-ar-rbac-07                 # <kỳ thi>-<năng lực>-<số thứ tự hai chữ số, liên tục từ 01>
+comp: ar-rbac
+level: 2                           # 1 dễ · 2 vừa · 3 khó
+minutes: 6                         # thời gian mục tiêu, 3–15
+title: Tên câu, không chấm cuối
+context: namespace `billing-ops`   # nơi làm việc: namespace, node, tệp
+docs: Using RBAC Authorization | https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+refs: ckabook-07                   # tuỳ chọn: id tài liệu trong app, tối đa 3
+@@task       đề bài như đề thi: bối cảnh, yêu cầu đánh số, tên tài nguyên cụ thể
+@@setup      tuỳ chọn: lệnh dựng tình huống trên cluster của người học
+@@hints      tuỳ chọn: tối đa 4 dòng "- …", mở được trước khi xem lời giải (không hiện trong phòng thi thử)
+@@solution   lời giải, phải có khối mã
+@@check      lệnh kiểm kèm kết quả mong đợi
+@@traps      1–4 dòng "- …": lỗi hay làm mất điểm
+```
+
+Sau khi sửa: `node webapp/scripts/build-bank.mjs` (thêm `--check` để chỉ soát), rồi `check-data.mjs`. B1 soát dạng tệp nguồn, B2 bắt dữ liệu dựng ra lệch nguồn, B3 giữ mọi link tới câu (`#/practice/<kỳ thi>/bank/t/<id>`) trỏ câu có thật, số câu theo tỷ trọng domain (lệch không quá 2 điểm phần trăm, sửa `BANK_EXPECTED` **trước** khi thêm câu), mỗi năng lực ít nhất 3 câu và mọi cỡ đề thi thử, bộ đề hằng ngày, thử thách đều rút được câu. Nội dung chỉ là chữ: không có cluster hay script chấm tự động.
 
 ## Thêm chương trình thực hành
 

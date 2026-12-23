@@ -3,7 +3,7 @@
 import { store } from "./store.js";
 import { recordActivity } from "./activity.js";
 
-export const RESERVED_SEGMENTS = ["skills", "project", "mock"];
+export const RESERVED_SEGMENTS = ["skills", "project", "mock", "bank"];
 
 export const sessionKey = (programId, sessionId) => `${programId}:${sessionId}`;
 export const taskKey = (programId, sessionId, taskId) => `${programId}:${sessionId}:${taskId}`;

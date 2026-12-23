@@ -12,7 +12,7 @@ export const cksWeeksPart1 = [
     resources: [
       { label: "CKS Study Guide — lộ trình đầy đủ", href: "#/docs/cks-study-guide" },
       { label: "CKS Cheat Sheet — kube-bench & API Server", href: "#/docs/cks-cheat-sheet" },
-      { label: "Lab 21 — NetworkPolicy", href: "#/labs/lab21" },
+      { label: "Bài thực hành: NetworkPolicy", href: "#/practice/ckad/bank/t/ckad-nw-netpol-13" },
       { label: "CKA Cheat Sheet — nền tảng dùng chung", href: "#/docs/cka-cheat-sheet" },
       { label: "Killercoda — Killer Shell CKS", href: "https://killercoda.com/killer-shell-cks" },
     ],
@@ -198,7 +198,7 @@ Verify từ trong pod: \`kubectl exec <pod> -- curl -s --max-time 3 http://169.2
     practice:
       "Audit 1 namespace: liệt kê SA nào bind vào cluster-admin, thu hồi; tắt automount token cho pod không cần gọi API.",
     resources: [
-      { label: "Lab 17 — SA + Role + RoleBinding + can-i", href: "#/labs/lab17" },
+      { label: "Bài thực hành: SA + Role + RoleBinding + can-i", href: "#/practice/ckad/bank/t/ckad-en-sa-07" },
       { label: "CKS Cheat Sheet — RBAC & SA Hardening", href: "#/docs/cks-cheat-sheet" },
       { label: "CKA Cheat Sheet — kubeadm upgrade", href: "#/docs/cka-cheat-sheet" },
       { label: "Tra cứu lệnh nhanh", href: "#/commands" },
@@ -395,7 +395,7 @@ kubectl get nodes    # VERSION phải hiện v1.30.2
       "Viết seccomp profile chặn `mkdir`, gắn vào pod, xác nhận bị chặn. Load AppArmor profile deny-write và gắn vào container nginx.",
     resources: [
       { label: "CKS Cheat Sheet — AppArmor & seccomp", href: "#/docs/cks-cheat-sheet" },
-      { label: "Lab 16 — SecurityContext", href: "#/labs/lab16" },
+      { label: "Bài thực hành: SecurityContext", href: "#/practice/ckad/bank/t/ckad-en-security-07" },
       { label: "CKS Study Guide — Tuần 3", href: "#/docs/cks-study-guide" },
       { label: "Killercoda — Killer Shell CKS", href: "https://killercoda.com/killer-shell-cks" },
     ],
@@ -545,7 +545,7 @@ Tư duy này nối thẳng vào Kubernetes: node là nơi chứa credential kube
     practice:
       "Bật encryption at rest → tạo secret mới → `etcdctl get` xác nhận ciphertext; re-encrypt secret cũ bằng `kubectl get secrets -A -o json | kubectl replace -f -`.",
     resources: [
-      { label: "Lab 16 — SecurityContext", href: "#/labs/lab16" },
+      { label: "Bài thực hành: SecurityContext", href: "#/practice/ckad/bank/t/ckad-en-security-07" },
       { label: "CKS Cheat Sheet — PSA & Encryption at Rest", href: "#/docs/cks-cheat-sheet" },
       {
         label: "K8s Docs — Pod Security Standards",

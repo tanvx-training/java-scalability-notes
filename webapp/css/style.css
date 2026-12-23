@@ -1615,3 +1615,80 @@ dialog.modal .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; 
 .rm-check .answer-details { margin: 12px 0 0; }
 .rm-check .answer-details p, .rm-check .answer-details .explain-box { font-size: 15px; }
 .recall-item .answer-details { margin: 0 0 12px; }
+
+/* ============================================================
+   Ngân hàng đề (#/bank) — bài thực hành kiểu đề thi CKA / CKAD / CKS
+   Dùng lại dòng (.row-list), thẻ làm bài của trang ôn (.review-card) và
+   ba màu trạng thái: vững = xanh lá, chưa vững = hổ phách, chưa được = đỏ.
+   ============================================================ */
+.bank-certs { margin: 0 0 28px; }
+.bank-certs button { min-height: 40px; padding: 8px 14px; font-size: 14px; }
+.bank-today { margin-bottom: 8px; }
+.bank-note { margin-top: 32px; max-width: 72ch; }
+.bank-size { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0 0; font-size: 14px; }
+.bank-size .seg button { min-height: 34px; padding: 4px 12px; font-size: 14px; }
+.bank-cov .mem-name { color: var(--text); }
+.bank-cov .mem-name:hover { color: var(--accent-text); }
+.bank-bar .is-none { background: var(--bg-soft); }
+.row-link.is-static:hover { background: none; }
+.row-link.is-off { color: var(--text-faint); }
+.row-link.is-off:hover { background: none; }
+.row-link > .badge { flex: none; }
+.row-link > .ico-svg { flex: none; width: 16px; height: 16px; color: var(--text-faint); }
+
+.bank-filters { display: grid; gap: 12px; margin-bottom: 16px; }
+.bank-filters .input { max-width: 360px; }
+.bank-filters .flex { gap: 8px 24px; }
+
+.bank-card { max-width: 820px; }
+.bank-title { margin: 0 0 6px; font-size: 22px; font-weight: 600; line-height: 1.35; letter-spacing: -.01em; text-wrap: pretty; }
+.bank-title code { font-size: .88em; }
+.bank-context { margin: 0 0 4px; font-size: 14px; color: var(--text-soft); }
+.bank-clock { margin: 0 0 12px; font-size: 14px; color: var(--text-faint); }
+.bank-task { margin-bottom: 12px; }
+.bank-task > :first-child, .bank-answer .prose > :first-child { margin-top: 0; }
+.bank-draft { display: block; margin-top: 16px; resize: vertical; min-height: 110px; font-family: var(--mono); font-size: 14px; line-height: 1.5; }
+.bank-draft[readonly] { background: var(--surface-2); color: var(--text-soft); }
+.bank-reveal { margin-top: 8px; }
+.bank-reveal:focus { outline: none; }
+.bank-answer h3 { margin: 24px 0 8px; font-size: 16px; }
+.bank-traps { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.55; }
+.bank-links a { color: var(--accent-text); }
+.bank-links { gap: 6px; margin-bottom: 12px; }
+.bank-grades { grid-template-columns: repeat(3, 1fr); max-width: 760px; }
+@media (max-width: 620px) { .bank-grades { grid-template-columns: 1fr; } }
+.bank-grades .grade-btn:disabled { opacity: .55; cursor: default; }
+.grade-fail:hover, .grade-fail.on { border-color: var(--red); color: var(--red); }
+.grade-partial:hover, .grade-partial.on { border-color: var(--amber); color: var(--amber); }
+.grade-pass:hover, .grade-pass.on { border-color: var(--green); color: var(--green); }
+.grade-fail.on { background: var(--red-soft); }
+.grade-partial.on { background: var(--amber-soft); }
+.grade-pass.on { background: var(--green-soft); }
+.bank-end-title { margin: 0 0 8px; font-size: 24px; letter-spacing: -.01em; }
+
+/* Trang Thực hành: mỗi dòng là một đường luyện; dòng phụ dẫn thẳng sang ngân hàng đề của đường đó */
+.pr-tracks .pr-track-parts { color: var(--text-faint); }
+.pr-track-bank { display: block; margin: -6px 0 0; padding: 0 0 14px; font-size: 14px; font-weight: 500; color: var(--accent-text); }
+.pr-track-bank:hover { text-decoration: underline; }
+.pr-page > .review-strip { margin-bottom: 20px; }
+
+/* Đề thi thử */
+.bank-setup .bank-field { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 6px 16px; margin-top: 14px; }
+.bank-setup .bank-field > span:first-child { font-size: 14px; color: var(--text-soft); }
+.bank-setup .bank-field > small { grid-column: 2; }
+.bank-setup .seg button { min-height: 38px; }
+@media (max-width: 620px) { .bank-setup .bank-field { grid-template-columns: 1fr; } .bank-setup .bank-field > small { grid-column: 1; } }
+.bank-topbar { flex-wrap: wrap; }
+.bank-palette { margin: 0 0 20px; }
+.bank-donebox { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; font-weight: 500; cursor: pointer; }
+.bank-donebox input { width: 18px; height: 18px; }
+.bank-mark { max-width: 820px; padding: 24px 0; border-top: 1px solid var(--border); }
+.bank-mark-n { margin: 0 0 8px; font-size: 14px; color: var(--text-faint); }
+.bank-note-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 14px; }
+.bank-savebar { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; padding: 12px 0; background: var(--bg); border-top: 1px solid var(--border); }
+.bank-history code { font-size: 13px; }
+@media (max-width: 520px) {
+  .bank-certs { display: flex; }
+  .bank-certs button { flex: 1; padding: 8px 6px; font-size: 13px; white-space: nowrap; }
+  .bank-cov .mem-name { white-space: normal; overflow: visible; }
+}

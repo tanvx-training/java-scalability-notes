@@ -7,7 +7,7 @@ const p = makeProgram();
 const ids = (a) => a.map((s) => s.id);
 
 test("keys and reserved segments", () => {
-  assert.deepEqual(P.RESERVED_SEGMENTS, ["skills", "project", "mock"]);
+  assert.deepEqual(P.RESERVED_SEGMENTS, ["skills", "project", "mock", "bank"]);
   assert.equal(P.sessionKey("tst", "s14"), "tst:s14");
   assert.equal(P.taskKey("tst", "s14", "t1"), "tst:s14:t1");
 });
