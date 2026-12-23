@@ -22,8 +22,9 @@
 // không có, và tự soạn sẽ làm hỏng giá trị tự kiểm tra; `lesson` chỉ nêu
 // cách tự chấm và trỏ lại tuần liên quan, không bịa thêm sự kiện kỹ thuật.
 //
-// KHÔNG cross-link sang lĩnh vực khác: mọi link #/docs/<id> trong file này
-// chỉ trỏ tới sj-00…sj-04 (bất biến #3b trong check-data.mjs).
+// Cross-link: dòng "**Đọc thêm.**" của mỗi mục và `resources` của mỗi tuần trỏ sang chương sách
+// thuộc lĩnh vực khác (track Senior Java là trục xuyên suốt nên bất biến #3b cho phép). Chỉ link
+// chương thật sự nói về việc của mục đó; tuần không có sách nào trong kho thì để trống.
 
 export const seniorJavaGd4 = [
   {
@@ -37,12 +38,19 @@ export const seniorJavaGd4 = [
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
       { label: "developer.confluent.io", href: "https://developer.confluent.io/" },
       { label: "📨 Sang lĩnh vực Kafka — lộ trình đọc 11 tuần", href: "#/roadmap/kafka" },
+      { label: "Kafka: The Definitive Guide: Cài đặt Kafka", href: "#/docs/kafka-02" },
+      { label: "Kafka: The Definitive Guide: Kafka Producer: Ghi message vào Kafka", href: "#/docs/kafka-03" },
+      { label: "Kafka: The Definitive Guide: Kafka Consumer: Đọc dữ liệu từ Kafka", href: "#/docs/kafka-04" },
+      { label: "Kafka: The Definitive Guide: Giám sát Kafka", href: "#/docs/kafka-13" },
+      { label: "Kafka: The Definitive Guide: Quản trị vận hành Kafka", href: "#/docs/kafka-12" },
     ],
     items: [
       {
         id: "sj-gd4-w1-1",
         text: "Dựng Kafka 1 node KRaft bằng compose, tạo topic 3 partition bằng kafka-topics.sh --create --partitions 3",
         lesson: `**Việc cần làm.** Dựng Kafka 1 node KRaft bằng compose (image \`apache/kafka\`, lấy mẫu compose trong docs). Tạo topic 3 partition bằng \`kafka-topics.sh --create --partitions 3\`.
+
+**Đọc thêm.** Kafka: The Definitive Guide: [Cài đặt Kafka](#/docs/kafka-02)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 1–2](#/docs/sj-04)`,
       },
@@ -51,12 +59,16 @@ export const seniorJavaGd4 = [
         text: "Khởi tạo repo distributed-patterns-demo: order-service publish order-created, notification-service lắng nghe",
         lesson: `**Việc cần làm.** Khởi tạo repo \`distributed-patterns-demo\`: service \`order-service\` (REST nhận đơn → publish event \`order-created\` bằng \`KafkaTemplate\`, key = orderId) và \`notification-service\` (\`@KafkaListener(groupId="notification")\` in log).
 
+**Đọc thêm.** Kafka: The Definitive Guide: [Kafka Producer: Ghi message vào Kafka](#/docs/kafka-03), [Kafka Consumer: Đọc dữ liệu từ Kafka](#/docs/kafka-04)
+
 **Nguồn.** [Giai đoạn 4 — Tuần 1–2](#/docs/sj-04)`,
       },
       {
         id: "sj-gd4-w1-3",
         text: "Thí nghiệm 1: cùng consumer group chia việc theo partition, kill 1 instance để thấy rebalance tận mắt",
         lesson: `**Việc cần làm.** Thí nghiệm 1 — cùng group chia việc: chạy 2 instance notification-service (2 port) → gửi 20 đơn → xem log: mỗi instance nhận từ partition khác nhau, không trùng message. Kill 1 instance → gửi tiếp → instance còn lại nhận hết (rebalance tận mắt).
+
+**Đọc thêm.** Kafka: The Definitive Guide: [Kafka Consumer: Đọc dữ liệu từ Kafka](#/docs/kafka-04)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 1–2](#/docs/sj-04)`,
       },
@@ -65,12 +77,16 @@ export const seniorJavaGd4 = [
         text: "Thí nghiệm 2: khác consumer group đều nhận đủ message — khác biệt cốt lõi queue vs pub-sub",
         lesson: `**Việc cần làm.** Thí nghiệm 2 — khác group nhận đủ: thêm listener groupId "analytics" → mỗi message được cả 2 group nhận. Đây là khác biệt cốt lõi queue vs pub-sub.
 
+**Đọc thêm.** Kafka: The Definitive Guide: [Kafka Consumer: Đọc dữ liệu từ Kafka](#/docs/kafka-04)
+
 **Nguồn.** [Giai đoạn 4 — Tuần 1–2](#/docs/sj-04)`,
       },
       {
         id: "sj-gd4-w1-5",
         text: "Thí nghiệm 3: gửi event cùng key vào cùng 1 partition đúng thứ tự, khác key không đảm bảo thứ tự toàn cục",
         lesson: `**Việc cần làm.** Thí nghiệm 3 — ordering theo key: gửi 5 event cùng orderId → xem log chúng vào cùng 1 partition, đúng thứ tự; khác orderId thì không đảm bảo thứ tự toàn cục. Ghi chú: "Kafka chỉ đảm bảo thứ tự TRONG 1 partition".
+
+**Đọc thêm.** Kafka: The Definitive Guide: [Kafka Producer: Ghi message vào Kafka](#/docs/kafka-03)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 1–2](#/docs/sj-04)`,
       },
@@ -79,12 +95,16 @@ export const seniorJavaGd4 = [
         text: "Học đọc kafka-consumer-groups.sh --describe: current offset, log-end offset và LAG",
         lesson: `**Việc cần làm.** Học dùng \`kafka-consumer-groups.sh --describe --group notification\` đọc: current offset, log-end offset, LAG — chỉ số vận hành quan trọng nhất của consumer.
 
+**Đọc thêm.** Kafka: The Definitive Guide: [Giám sát Kafka](#/docs/kafka-13), [Quản trị vận hành Kafka](#/docs/kafka-12)
+
 **Nguồn.** [Giai đoạn 4 — Tuần 1–2](#/docs/sj-04)`,
       },
       {
         id: "sj-gd4-w1-7",
         text: "Ghi chú Feynman về topic/partition/offset/consumer group qua 3 thí nghiệm vừa làm",
         lesson: `**Việc cần làm.** Ghi chú Feynman: topic/partition/offset/consumer group qua chính 3 thí nghiệm trên.
+
+**Đọc thêm.** Kafka: The Definitive Guide: [Kafka Consumer: Đọc dữ liệu từ Kafka](#/docs/kafka-04)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 1–2](#/docs/sj-04)`,
       },
@@ -101,6 +121,9 @@ export const seniorJavaGd4 = [
       { label: "Giai đoạn 4 — bản đầy đủ", href: "#/docs/sj-04" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
       { label: "microservices.io", href: "https://microservices.io/" },
+      { label: "Kafka: The Definitive Guide: Truyền dữ liệu tin cậy", href: "#/docs/kafka-07" },
+      { label: "Kafka: The Definitive Guide: Ngữ nghĩa Exactly-Once", href: "#/docs/kafka-08" },
+      { label: "DDIA: Stream Processing", href: "#/docs/ddia-12" },
     ],
     items: [
       {
@@ -110,12 +133,16 @@ export const seniorJavaGd4 = [
 - At-least-once = message có thể đến ≥ 1 lần → consumer BẮT BUỘC idempotent.
 - Dual-write: \`saveDB(); kafkaSend();\` — crash giữa 2 lệnh → DB có đơn mà không có event (hoặc ngược lại). Không thể gói 2 hệ thống vào 1 transaction → outbox ra đời.
 
+**Đọc thêm.** Kafka: The Definitive Guide: [Truyền dữ liệu tin cậy](#/docs/kafka-07), [Ngữ nghĩa Exactly-Once](#/docs/kafka-08)
+
 **Nguồn.** [Giai đoạn 4 — Tuần 3–4](#/docs/sj-04)`,
       },
       {
         id: "sj-gd4-w2-2",
         text: "Cài outbox ở order-service: insert đơn + outbox cùng transaction, poller 500ms publish Kafka",
         lesson: `**Việc cần làm.** Cài outbox ở order-service: trong CÙNG transaction DB, insert đơn + insert bảng \`outbox(id, aggregate_id, payload, created_at, published_at null)\`. Một \`@Scheduled\` poller mỗi 500ms đọc các dòng \`published_at is null\` → publish Kafka → update \`published_at\`. (Debezium CDC là bản xịn hơn — đọc để biết, chưa cần cài.)
+
+**Đọc thêm.** DDIA: [Stream Processing](#/docs/ddia-12)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 3–4](#/docs/sj-04)`,
       },
@@ -131,6 +158,8 @@ export const seniorJavaGd4 = [
         text: "Cài idempotent consumer: bảng processed_messages(message_id PK), insert trùng bị chặn bởi unique",
         lesson: `**Việc cần làm.** Cài idempotent consumer ở notification-service: bảng \`processed_messages(message_id PK)\`; trong listener, cùng 1 transaction: insert message_id (trùng → văng exception unique → skip) + xử lý nghiệp vụ.
 
+**Đọc thêm.** Kafka: The Definitive Guide: [Ngữ nghĩa Exactly-Once](#/docs/kafka-08)
+
 **Nguồn.** [Giai đoạn 4 — Tuần 3–4](#/docs/sj-04)`,
       },
       {
@@ -145,12 +174,16 @@ export const seniorJavaGd4 = [
         text: "Thêm retry backoff và Dead Letter Topic, kiểm chứng bằng message poison rơi vào .DLT",
         lesson: `**Việc cần làm.** Thêm cho đủ bộ: retry với backoff và Dead Letter Topic của spring-kafka (\`DefaultErrorHandler\` + \`DeadLetterPublishingRecoverer\`) — message hỏng sau N lần retry rơi vào topic \`.DLT\`, kiểm chứng bằng message poison (payload sai format).
 
+**Đọc thêm.** DDIA: [Stream Processing](#/docs/ddia-12)
+
 **Nguồn.** [Giai đoạn 4 — Tuần 3–4](#/docs/sj-04)`,
       },
       {
         id: "sj-gd4-w2-7",
         text: "Ghi chú Feynman: vì sao không ghi DB và gửi Kafka trong 1 transaction, outbox giải quyết thế nào",
         lesson: `**Việc cần làm.** Ghi chú Feynman: "Tại sao không thể vừa ghi DB vừa gửi Kafka trong 1 transaction, và outbox giải quyết thế nào".
+
+**Đọc thêm.** DDIA: [Stream Processing](#/docs/ddia-12) · Kafka: The Definitive Guide: [Ngữ nghĩa Exactly-Once](#/docs/kafka-08)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 3–4](#/docs/sj-04)`,
       },
@@ -167,6 +200,7 @@ export const seniorJavaGd4 = [
       { label: "Giai đoạn 4 — bản đầy đủ", href: "#/docs/sj-04" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
       { label: "redis.io", href: "https://redis.io/" },
+      { label: "Optimizing Cloud Native Java: Phương pháp luận Kiểm thử Hiệu năng", href: "#/docs/ocnj-02" },
     ],
     items: [
       {
@@ -187,6 +221,8 @@ export const seniorJavaGd4 = [
         id: "sj-gd4-w3-3",
         text: "Benchmark trước/sau bằng k6 100 VUs 1 phút: đo p95 và throughput, ghi bảng vào README",
         lesson: `**Việc cần làm.** Benchmark trước/sau bằng k6 (100 VUs, 1 phút): p95 và throughput — thường thấy cải thiện 5–20 lần. Ghi bảng vào README.
+
+**Đọc thêm.** Optimizing Cloud Native Java: [Phương pháp luận Kiểm thử Hiệu năng](#/docs/ocnj-02)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 5–6](#/docs/sj-04)`,
       },
@@ -223,12 +259,17 @@ export const seniorJavaGd4 = [
     resources: [
       { label: "Giai đoạn 4 — bản đầy đủ", href: "#/docs/sj-04" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Java Scalability: Giải phẫu các Timeout", href: "#/docs/java-02" },
+      { label: "Java Scalability: Tomcat Thread Pool Internals", href: "#/docs/java-06" },
+      { label: "Java Scalability: Tomcat Thread Pool: pool size bao nhiêu là đủ?", href: "#/docs/java-07" },
     ],
     items: [
       {
         id: "sj-gd4-w4-1",
         text: "Học lý thuyết theo thứ tự: timeout, retry+backoff+jitter (biết khi nào retry gây hại), circuit breaker, bulkhead",
         lesson: `**Việc cần làm.** Học lý thuyết 2 buổi theo thứ tự tầm quan trọng: timeout (mọi cuộc gọi ra ngoài PHẢI có timeout — không timeout là nguồn treo hệ thống số 1) → retry + exponential backoff + jitter (và khi nào retry GÂY HẠI: retry lên hệ đang quá tải = đổ dầu vào lửa; chỉ retry lỗi tạm thời, không retry lỗi 4xx) → circuit breaker (CLOSED/OPEN/HALF_OPEN) → bulkhead.
+
+**Đọc thêm.** Java Scalability: [Giải phẫu các Timeout](#/docs/java-02), [Tomcat Thread Pool Internals](#/docs/java-06)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 7–8](#/docs/sj-04)`,
       },
@@ -243,6 +284,8 @@ export const seniorJavaGd4 = [
         id: "sj-gd4-w4-3",
         text: "Lab timeout: không timeout khiến cả thread pool bị giam, thêm timeout 2s để cô lập lỗi",
         lesson: `**Việc cần làm.** Lab timeout + hậu quả của việc thiếu nó: payment-service delay 30s, order-service KHÔNG timeout → bắn 50 request → toàn bộ thread pool của order-service bị giam, endpoint KHÁC cũng chết theo (đo bằng curl endpoint không liên quan). Thêm timeout 2s (TimeLimiter/Feign timeout) → chỉ luồng payment lỗi, phần còn lại sống. Đây là demo thuyết phục nhất giai đoạn.
+
+**Đọc thêm.** Java Scalability: [Giải phẫu các Timeout](#/docs/java-02), [Tomcat Thread Pool: pool size bao nhiêu là đủ?](#/docs/java-07)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 7–8](#/docs/sj-04)`,
       },
@@ -280,12 +323,20 @@ export const seniorJavaGd4 = [
       { label: "Giai đoạn 4 — bản đầy đủ", href: "#/docs/sj-04" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
       { label: "🗺️ Sang lĩnh vực DDIA — lộ trình đọc 12 tuần", href: "#/roadmap/ddia" },
+      { label: "DDIA: Những sự đánh đổi trong kiến trúc hệ thống dữ liệu", href: "#/docs/ddia-01" },
+      { label: "DDIA: Xác định các yêu cầu phi chức năng", href: "#/docs/ddia-02" },
+      { label: "DDIA: Mô hình dữ liệu và ngôn ngữ truy vấn", href: "#/docs/ddia-03" },
+      { label: "DDIA: Lưu trữ và Truy xuất", href: "#/docs/ddia-04" },
+      { label: "DDIA: Replication", href: "#/docs/ddia-06" },
+      { label: "DDIA: Sharding", href: "#/docs/ddia-07" },
     ],
     items: [
       {
         id: "sj-gd4-w5-1",
         text: "Lịch đọc DDIA T9–T14: ch.1–3, ch.4, ch.6, ch.7–8, ch.9–10, ch.12–13 + tổng kết",
         lesson: `**Việc cần làm.** Lịch chương: T9: ch.1–3 → T10: ch.4 (LSM-tree vs B-tree) → T11: ch.6 (replication) → T12: ch.7–8 (sharding, transaction) → T13: ch.9–10 (network/clock không tin được, consensus — đọc mức khái niệm, đừng sa lầy) → T14: ch.12–13 (stream) + tổng kết.
+
+**Đọc thêm.** DDIA: [Những sự đánh đổi trong kiến trúc hệ thống dữ liệu](#/docs/ddia-01), [Xác định các yêu cầu phi chức năng](#/docs/ddia-02), [Mô hình dữ liệu và ngôn ngữ truy vấn](#/docs/ddia-03), [Lưu trữ và Truy xuất](#/docs/ddia-04), [Replication](#/docs/ddia-06), [Sharding](#/docs/ddia-07), [Transaction](#/docs/ddia-08), [Những rắc rối của hệ phân tán](#/docs/ddia-09), [Tính nhất quán và Consensus](#/docs/ddia-10), [Stream Processing](#/docs/ddia-12), [Một triết lý về hệ thống streaming](#/docs/ddia-13)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 9–14](#/docs/sj-04)`,
       },
@@ -300,6 +351,8 @@ export const seniorJavaGd4 = [
         id: "sj-gd4-w5-3",
         text: "Móc nối lý thuyết với lab đã làm: ch.4 với Kafka, ch.8 với isolation levels, ch.12 với outbox/CDC",
         lesson: `**Việc cần làm.** Móc nối với lab đã làm để kiến thức bám rễ: ch.4 giải thích vì sao Kafka ghi nhanh (log tuần tự); ch.8 nối lại isolation levels giai đoạn 1 lên tầm phân tán; ch.12 chính là lý thuyết của outbox/CDC bạn đã cài.
+
+**Đọc thêm.** DDIA: [Lưu trữ và Truy xuất](#/docs/ddia-04), [Transaction](#/docs/ddia-08), [Stream Processing](#/docs/ddia-12)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 9–14](#/docs/sj-04)`,
       },
@@ -372,6 +425,7 @@ export const seniorJavaGd4 = [
     resources: [
       { label: "Giai đoạn 4 — bản đầy đủ", href: "#/docs/sj-04" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "DDIA: Xác định các yêu cầu phi chức năng", href: "#/docs/ddia-02" },
     ],
     items: [
       {
@@ -385,6 +439,8 @@ export const seniorJavaGd4 = [
         id: "sj-gd4-w7-2",
         text: "Luyện ước lượng nhanh: thuộc con số 86.400s/ngày, 12 rps/triệu request/ngày, tập 10 bài tính nhẩm",
         lesson: `**Việc cần làm.** Luyện ước lượng nhanh (kỹ năng hay bị lộ yếu nhất): thuộc vài con số — 1 ngày ≈ 86.400s; 1 triệu request/ngày ≈ 12 rps (peak ×5–10); 1 server DB gánh vài nghìn qps đọc đơn giản. Tập 10 bài tính nhẩm dạng "10M user, mỗi người 5 request/ngày → rps trung bình? peak? dung lượng lưu trữ nếu mỗi request sinh 1KB/ngày trong 1 năm?".
+
+**Đọc thêm.** DDIA: [Xác định các yêu cầu phi chức năng](#/docs/ddia-02)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 17–18](#/docs/sj-04)`,
       },
@@ -414,12 +470,17 @@ export const seniorJavaGd4 = [
     resources: [
       { label: "Giai đoạn 4 — bản đầy đủ", href: "#/docs/sj-04" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "DDIA: Replication", href: "#/docs/ddia-06" },
+      { label: "DDIA: Sharding", href: "#/docs/ddia-07" },
+      { label: "DDIA: Tính nhất quán và Consensus", href: "#/docs/ddia-10" },
     ],
     items: [
       {
         id: "sj-gd4-w8-1",
         text: "Luyện 4 đề khó hơn: chat system, key-value store phân tán, payment flow, web crawler",
         lesson: `**Việc cần làm.** Luyện tiếp 4 đề khó hơn, cùng nghi thức: chat system (WebSocket, presence), key-value store phân tán (áp dụng trực tiếp DDIA ch.6–7), **payment flow (trọng tâm idempotency — bạn có lab thật để kể)**, web crawler.
+
+**Đọc thêm.** DDIA: [Replication](#/docs/ddia-06), [Sharding](#/docs/ddia-07), [Tính nhất quán và Consensus](#/docs/ddia-10)
 
 **Nguồn.** [Giai đoạn 4 — Tuần 19–20](#/docs/sj-04)`,
       },
@@ -517,6 +578,11 @@ export const seniorJavaGd4 = [
     resources: [
       { label: "Giai đoạn 4 — bản đầy đủ", href: "#/docs/sj-04" },
       { label: "Tổng quan roadmap 24 tháng", href: "#/docs/sj-00" },
+      { label: "Kafka: The Definitive Guide: Ngữ nghĩa Exactly-Once", href: "#/docs/kafka-08" },
+      { label: "DDIA: Stream Processing", href: "#/docs/ddia-12" },
+      { label: "Java Scalability: Giải phẫu các Timeout", href: "#/docs/java-02" },
+      { label: "DDIA: Replication", href: "#/docs/ddia-06" },
+      { label: "DDIA: Những sự đánh đổi trong kiến trúc hệ thống dữ liệu", href: "#/docs/ddia-01" },
     ],
     items: [
       {
@@ -535,6 +601,8 @@ Tick khi trả lời trôi chảy không cần nhìn ghi chú.
 
 Tick khi trả lời trôi chảy không cần nhìn ghi chú.
 
+**Đọc thêm.** Kafka: The Definitive Guide: [Ngữ nghĩa Exactly-Once](#/docs/kafka-08)
+
 **Nguồn.** [Giai đoạn 4 — Bộ câu hỏi tự kiểm tra cuối roadmap](#/docs/sj-04)`,
       },
       {
@@ -543,6 +611,8 @@ Tick khi trả lời trôi chảy không cần nhìn ghi chú.
         lesson: `**Cách tự chấm.** Trả lời thành tiếng, ghi âm. Đối chiếu với chính README và test outbox đã tự viết ở tuần 3–4. Ấp úng chỗ nào thì quay lại tuần đó ôn lại rồi thử trả lời lần nữa.
 
 Tick khi trả lời trôi chảy không cần nhìn ghi chú.
+
+**Đọc thêm.** DDIA: [Stream Processing](#/docs/ddia-12)
 
 **Nguồn.** [Giai đoạn 4 — Bộ câu hỏi tự kiểm tra cuối roadmap](#/docs/sj-04)`,
       },
@@ -562,6 +632,8 @@ Tick khi trả lời trôi chảy không cần nhìn ghi chú.
 
 Tick khi trả lời trôi chảy không cần nhìn ghi chú.
 
+**Đọc thêm.** Java Scalability: [Giải phẫu các Timeout](#/docs/java-02)
+
 **Nguồn.** [Giai đoạn 4 — Bộ câu hỏi tự kiểm tra cuối roadmap](#/docs/sj-04)`,
       },
       {
@@ -570,6 +642,8 @@ Tick khi trả lời trôi chảy không cần nhìn ghi chú.
         lesson: `**Cách tự chấm.** Trả lời thành tiếng, ghi âm. Đối chiếu với ghi chú Feynman ch.6 (replication) ở tuần 9–14, đặc biệt mục "hệ thống công ty tôi đang đứng đâu". Ấp úng chỗ nào thì quay lại tuần đó ôn lại rồi thử trả lời lần nữa.
 
 Tick khi trả lời trôi chảy không cần nhìn ghi chú.
+
+**Đọc thêm.** DDIA: [Replication](#/docs/ddia-06)
 
 **Nguồn.** [Giai đoạn 4 — Bộ câu hỏi tự kiểm tra cuối roadmap](#/docs/sj-04)`,
       },
@@ -580,6 +654,8 @@ Tick khi trả lời trôi chảy không cần nhìn ghi chú.
 
 Tick khi trả lời trôi chảy không cần nhìn ghi chú.
 
+**Đọc thêm.** Java Scalability: [Giải phẫu các Timeout](#/docs/java-02)
+
 **Nguồn.** [Giai đoạn 4 — Bộ câu hỏi tự kiểm tra cuối roadmap](#/docs/sj-04)`,
       },
       {
@@ -588,6 +664,8 @@ Tick khi trả lời trôi chảy không cần nhìn ghi chú.
         lesson: `**Cách tự chấm.** Trả lời thành tiếng, ghi âm. Đối chiếu với pattern idempotent consumer đã cài ở tuần 3–4 và đề payment flow đã luyện ở tuần 19–20. Ấp úng chỗ nào thì quay lại tuần đó ôn lại rồi thử trả lời lần nữa.
 
 Tick khi trả lời trôi chảy không cần nhìn ghi chú.
+
+**Đọc thêm.** Kafka: The Definitive Guide: [Ngữ nghĩa Exactly-Once](#/docs/kafka-08) · DDIA: [Stream Processing](#/docs/ddia-12)
 
 **Nguồn.** [Giai đoạn 4 — Bộ câu hỏi tự kiểm tra cuối roadmap](#/docs/sj-04)`,
       },
@@ -606,6 +684,8 @@ Tick khi trả lời trôi chảy không cần nhìn ghi chú.
         lesson: `**Cách tự chấm.** Trả lời thành tiếng như đang giải thích cho junior, ghi âm. Đối chiếu với phần trade-off, bottleneck, failure mode trong khung 4 bước đã luyện ở tuần 17–18 — câu trả lời tốt phải có trade-off cụ thể, không chỉ khẩu hiệu. Ấp úng chỗ nào thì quay lại tuần đó ôn lại rồi thử trả lời lần nữa.
 
 Tick khi trả lời trôi chảy không cần nhìn ghi chú.
+
+**Đọc thêm.** DDIA: [Những sự đánh đổi trong kiến trúc hệ thống dữ liệu](#/docs/ddia-01)
 
 **Nguồn.** [Giai đoạn 4 — Bộ câu hỏi tự kiểm tra cuối roadmap](#/docs/sj-04)`,
       },

@@ -104,6 +104,10 @@ export const isWeak = (e) => !!e && !e.off && ((e.lapses || 0) >= 2 || e.g === "
 //   id   : "l:<id bài học>" | "g:<khoá nút roadmap>" | "i:<id câu phỏng vấn>" | "f:<id thẻ>"
 //   docs : tài liệu để đối chiếu; với bài học, docs[0] là tài liệu chính của bài. Bài tự học
 //          ngoài sách không link tài liệu nào: câu của nó chỉ vào hàng ôn khi bài được tick.
+// Đáp án mẫu của câu tự kiểm (data/answers/): { a: đáp án, k: [ý phải có] } → cùng dạng với câu phỏng vấn.
+const modelOf = (x) => (x ? { model: x.a, mustCover: x.k ?? [] } : undefined);
+
+// ctx.answers (tuỳ chọn): { lesson: { <id mục bài học>: {a, k} }, goal: { <khoá nút>: {a, k} } }
 export function buildItems(ctx) {
   const docField = new Map(ctx.docs.map((d) => [d.id, d.field ?? "kubernetes"]));
   const trackField = new Map(ctx.tracks.map((t) => [t.id, t.field ?? "kubernetes"]));
@@ -117,7 +121,7 @@ export function buildItems(ctx) {
         if (!q) continue;
         add({ id: `l:${it.id}`, kind: "lesson", ref: it.id, field: t.field ?? "kubernetes", title: it.text, prompt: q,
           where: `${t.label} · ${w.week}`, href: `#/roadmap/${t.id}/${it.id}`,
-          docs: lessonDocIds(it.lesson).filter((id) => docField.has(id)) });
+          docs: lessonDocIds(it.lesson).filter((id) => docField.has(id)), answer: modelOf(ctx.answers?.lesson?.[it.id]) });
       }
     }
   }
@@ -127,7 +131,8 @@ export function buildItems(ctx) {
       if (node.as) continue; // bản lấy lại từ roadmap khác: bản gốc đã có mục
       const key = nodeKey(g, node);
       add({ id: `g:${key}`, kind: "goal", ref: key, field: docField.get(node.docs?.[0]) ?? trackField.get(String(node.weeks?.[0] ?? "").split(":")[0]) ?? null, title: node.t, prompt: node.q,
-        where: `Roadmap ${g.title}`, href: `#/goals/${g.id}`, docs: (node.docs ?? []).filter((id) => docField.has(id)) });
+        where: `Roadmap ${g.title}`, href: `#/goals/${g.id}`, docs: (node.docs ?? []).filter((id) => docField.has(id)),
+        answer: modelOf(ctx.answers?.goal?.[key]) });
     }
   }
   for (const q of ctx.interviews) {
@@ -143,6 +148,11 @@ export function buildItems(ctx) {
 }
 
 // Lỗi dữ liệu khiến hàng đợi ôn hỏng (check-data R1).
+// Câu tự kiểm của bài học và của nút roadmap chưa có đáp án mẫu.
+export function missingAnswers(ctx) {
+  return [...buildItems(ctx).values()].filter((i) => (i.kind === "lesson" || i.kind === "goal") && !i.answer?.model).map((i) => i.id);
+}
+
 export function reviewProblems(ctx) {
   const bad = [];
   const ids = [
@@ -155,9 +165,19 @@ export function reviewProblems(ctx) {
     if (seen.has(id)) bad.push(`id trùng trong hàng đợi ôn: ${id}`);
     seen.add(id);
   }
-  for (const item of buildItems(ctx).values()) {
+  const built = buildItems(ctx);
+  for (const item of built.values()) {
     if (!item.prompt || !String(item.prompt).trim()) bad.push(`${item.id}: câu hỏi rỗng`);
     if (item.kind === "interview" && !item.answer.model) bad.push(`${item.id}: thiếu đáp án mẫu`);
+  }
+  // Đáp án mẫu: khoá phải trỏ tới một câu đang có, đúng dạng { a, k }.
+  for (const [group, prefix] of [["lesson", "l:"], ["goal", "g:"]]) {
+    for (const [key, v] of Object.entries(ctx.answers?.[group] ?? {})) {
+      if (!built.has(prefix + key)) bad.push(`đáp án "${key}" không khớp câu tự kiểm nào`);
+      else if (typeof v?.a !== "string" || !v.a.trim() || !Array.isArray(v.k) || !v.k.length || v.k.some((s) => typeof s !== "string" || !s.trim())) {
+        bad.push(`đáp án "${key}" sai dạng (cần a và k)`);
+      }
+    }
   }
   return bad;
 }

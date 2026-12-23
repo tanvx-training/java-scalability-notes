@@ -1,7 +1,7 @@
 // Ôn ngắt quãng: thuật toán hẹn lịch, danh mục câu hỏi, ghi danh theo tiến độ, hàng đợi.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DAY, schedule, enrolEntry, retention, isWeak, isLeech, buildItems, reviewProblems, trigger, enrolMissing,
+import { DAY, schedule, enrolEntry, retention, isWeak, isLeech, buildItems, reviewProblems, missingAnswers, trigger, enrolMissing,
   dueList, interleave, summarize, recallFor, entryOf, endOfDay, daysUntil } from "../../js/lib/review.js";
 
 const NOW = Date.UTC(2026, 11, 23, 3);
@@ -115,6 +115,22 @@ test("buildItems: gom bốn loại câu, bỏ roadmap theo tuần và nút lấy
   assert.deepEqual(items.get("i:q1").docs, ["d1"]);
   assert.equal(items.get("f:c1").field, "kubernetes");
   assert.deepEqual(reviewProblems(ctx), []);
+});
+
+test("đáp án mẫu: gắn vào câu bài học và nút roadmap; khoá lạ hoặc sai dạng bị bắt", () => {
+  const firstLesson = [...items.values()].find((i) => i.kind === "lesson");
+  const firstGoal = [...items.values()].find((i) => i.kind === "goal");
+  const answers = { lesson: { [firstLesson.ref]: { a: "Đáp án bài học.", k: ["ý một", "ý hai"] } }, goal: { [firstGoal.ref]: { a: "Đáp án nút.", k: ["ý"] } } };
+  const withAns = buildItems({ ...ctx, answers });
+  assert.deepEqual(withAns.get(firstLesson.id).answer, { model: "Đáp án bài học.", mustCover: ["ý một", "ý hai"] });
+  assert.equal(withAns.get(firstGoal.id).answer.model, "Đáp án nút.");
+  assert.equal(items.get(firstLesson.id).answer, undefined, "không có đáp án thì để trống");
+  assert.deepEqual(reviewProblems({ ...ctx, answers }), []);
+  const missing = missingAnswers({ ...ctx, answers });
+  assert.ok(!missing.includes(firstLesson.id) && !missing.includes(firstGoal.id));
+  assert.equal(missing.length, [...items.values()].filter((i) => i.kind === "lesson" || i.kind === "goal").length - 2);
+  assert.deepEqual(reviewProblems({ ...ctx, answers: { lesson: { "khong-co": { a: "x", k: ["y"] } }, goal: { [firstGoal.ref]: { a: "x" } } } }),
+    ['đáp án "khong-co" không khớp câu tự kiểm nào', `đáp án "${firstGoal.ref}" sai dạng (cần a và k)`]);
 });
 
 test("reviewProblems: bắt id trùng và câu phỏng vấn thiếu đáp án; bài không link tài liệu vẫn hợp lệ", () => {

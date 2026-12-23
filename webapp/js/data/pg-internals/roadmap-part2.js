@@ -116,7 +116,7 @@ export const pgWeeksPart2 = [
 
 **Bẫy.** Nghĩ \`n_distinct\` luôn là một số đếm giá trị phân biệt. Sách chỉ ra nó có thể mang dấu âm, khi đó giá trị tuyệt đối là *tỷ lệ* chứ không phải số lượng — bộ phân tích tự chọn dạng nào dựa trên ngưỡng 10% tổng số dòng. Bẫy thứ hai: nghĩ \`pg_class.reltuples\` luôn phản ánh đúng số dòng hiện tại của bảng. Thí nghiệm trong §17.1 cho thấy dù \`reltuples\` lỗi thời (chưa \`ANALYZE\` lại sau khi số dòng tăng gấp đôi), ước lượng của planner vẫn có thể chính xác nhờ nó tự co giãn \`reltuples\` theo tỷ lệ giữa kích thước file thực tế và \`relpages\`.
 
-**Tự kiểm tra.** Giá trị \`n_distinct = -3\` và \`n_distinct = 3\` khác nhau thế nào về ý nghĩa? Vì sao \`pg_class.reltuples\` của một bảng vừa \`CREATE TABLE ... LIKE\` và chưa \`ANALYZE\` lại là -1 thay vì 0?`,
+**Tự kiểm tra.** Giá trị \`n_distinct = -0.33\` và \`n_distinct = 3\` khác nhau thế nào về ý nghĩa? Vì sao \`pg_class.reltuples\` của một bảng vừa \`CREATE TABLE ... LIKE\` và chưa \`ANALYZE\` lại là -1 thay vì 0?`,
       },
       {
         id: "pg-w8-4",

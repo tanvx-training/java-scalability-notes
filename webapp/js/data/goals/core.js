@@ -407,7 +407,7 @@ const spring = {
       n("fetch", "Fetch plan và N+1", "N+1 query sinh ra từ đâu, và ba cách sửa đánh đổi gì?",
         { docs: ["jpa-12", "jpa-13"] }),
       n("jpaother", "Querydsl, REST, NoSQL", "Khi nào JPA không còn là lựa chọn đúng?",
-        { docs: ["jpa-19"], more: ["jpa-16", "jpa-17", "jpa-18"], opt: true }),
+        { docs: ["jpa-19"], more: ["jpa-15", "jpa-16", "jpa-17", "jpa-18"], opt: true }),
     ] },
     { id: "sec", title: "Bảo mật", goal: "springsec", nodes: [
       n("secbase", "Chuỗi filter mặc định", "Thêm starter security vào thì request ẩn danh bị chặn ở filter nào, và vì sao /actuator/health vẫn mở?",
@@ -521,7 +521,7 @@ const data = {
     ] },
     { id: "apply", title: "Áp dụng", nodes: [
       n("patterns", "Mẫu hình cho hệ phân tán", "Circuit breaker, retry và bulkhead mỗi cái chặn kiểu lan truyền lỗi nào?",
-        { docs: ["ocnj-14"] }),
+        { docs: ["ocnj-14"], more: ["java-02", "java-06", "sj-04"] }),
       n("project", "FlashSale: chịu tải và event-driven", "Chống bán vượt tồn kho dưới tải đồng thời: bạn chọn khoá, hàng đợi hay gì khác, vì sao?",
         { docs: ["fs-04", "fs-05"] }),
     ] },
