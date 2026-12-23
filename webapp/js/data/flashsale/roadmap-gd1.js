@@ -1,6 +1,6 @@
 // Lộ trình FlashSale — Giai đoạn 1: Modular monolith chạy đúng.
 //
-// Nguồn: sources/flashsale/03-giai-doan-1.md (tài liệu fs-03).
+// Nguồn: sources/plans/flashsale/03-giai-doan-1.md (tài liệu fs-03).
 // Mỗi mục là MỘT BUỔI trong bảng "Lịch … theo buổi" (mục 2); khối cuối
 // `fs-gd1-done` là Definition of Done (mục 1), cổng gắn tag `v1-monolith`.
 //

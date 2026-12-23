@@ -1,7 +1,7 @@
 // Lộ trình đọc Spring Security in Action — Phần 1 (Tuần 1–5).
 //
 // Nguồn: bản dịch tiếng Việt "Spring Security in Action", ấn bản 2 —
-// Laurentiu Spilca, Manning. Thư mục nguồn: sources/spring-security/
+// Laurentiu Spilca, Manning. Thư mục nguồn: sources/java/spring-security/
 //
 // Mỗi mục là KẾ HOẠCH ĐỌC trỏ vào sách, không chép lại nội dung sách.
 // GIỮ NGUYÊN id (ss-w<N> / ss-w<N>-<M>) — tiến độ localStorage lưu theo id này.

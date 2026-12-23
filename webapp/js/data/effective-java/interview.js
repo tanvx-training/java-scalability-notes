@@ -2,7 +2,7 @@
 // 6 chủ đề × 4 cấp độ năng lực (đúng 6 câu mỗi cấp).
 //
 // Nguồn: bản dịch tiếng Việt Effective Java, ấn bản 3 (Joshua Bloch, Addison-Wesley 2018)
-// — 11 chương (2–12) trong sources/effective-java/.
+// — 11 chương (2–12) trong sources/java/effective-java/.
 //
 // Thang cấp độ và HỢP ĐỒNG THEO CẤP giống hệt ngân hàng JPA:
 //   L1 hiểu lý thuyết (3–6′, không artifact) · L2 đọc/viết code (4–10′, bắt buộc `code`)

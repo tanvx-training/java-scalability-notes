@@ -1,6 +1,6 @@
 // Lộ trình FlashSale — Giai đoạn 0: Thiết kế trước khi code.
 //
-// Nguồn: sources/flashsale/02-giai-doan-0.md (tài liệu fs-02).
+// Nguồn: sources/plans/flashsale/02-giai-doan-0.md (tài liệu fs-02).
 // Mỗi mục là MỘT BUỔI trong bảng "Lịch … theo buổi" (mục 2); khối cuối
 // `fs-gd0-done` là Definition of Done (mục 1), cổng gắn tag `v0-design`.
 //

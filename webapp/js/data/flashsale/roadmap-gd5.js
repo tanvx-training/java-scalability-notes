@@ -1,6 +1,6 @@
 // Lộ trình FlashSale — Giai đoạn 5: Góc nhìn Solution Architect.
 //
-// Nguồn: sources/flashsale/07-giai-doan-5.md (tài liệu fs-07).
+// Nguồn: sources/plans/flashsale/07-giai-doan-5.md (tài liệu fs-07).
 // Mỗi mục là MỘT BUỔI trong bảng "Lịch … theo buổi" (mục 2); khối cuối
 // `fs-gd5-done` là Definition of Done (mục 1), cổng gắn tag `v5-sa`.
 //

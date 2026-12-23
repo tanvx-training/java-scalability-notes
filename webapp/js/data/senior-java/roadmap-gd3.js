@@ -1,6 +1,6 @@
 // Lộ trình Senior Java — Giai đoạn 3: Kubernetes, AWS & Terraform (tháng 12–18).
 //
-// Nguồn: sources/senior-java/03-giai-doan-3-k8s-cloud.md (tài liệu sj-03).
+// Nguồn: sources/plans/senior-java/03-giai-doan-3-k8s-cloud.md (tài liệu sj-03).
 // Mỗi mục là MỘT BƯỚC trong "Cách thực hiện" của tuần tương ứng.
 //
 // GIỮ NGUYÊN id (sj-gd3-w<N> / sj-gd3-w<N>-<M>) — tiến độ localStorage lưu

@@ -1,7 +1,7 @@
 // Lộ trình Senior Java — Giai đoạn 4: Distributed Systems & System Design
 // (tháng 18–24).
 //
-// Nguồn: sources/senior-java/04-giai-doan-4-system-design.md (tài liệu sj-04).
+// Nguồn: sources/plans/senior-java/04-giai-doan-4-system-design.md (tài liệu sj-04).
 // Mỗi mục là MỘT BƯỚC trong "Cách thực hiện" của tuần tương ứng.
 //
 // GIỮ NGUYÊN id (sj-gd4-w<N> / sj-gd4-w<N>-<M>) — tiến độ localStorage lưu

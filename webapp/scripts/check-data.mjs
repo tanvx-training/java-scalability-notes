@@ -241,12 +241,52 @@ await check("Mọi docs[].file tồn tại trên đĩa", () => {
   expect(!missing.length, `thiếu file: ${missing.map((d) => d.file).join(", ")}`);
 });
 
-// #2c — docs[].file phải có dạng content/<field>/… — webapp/content/ là ảnh gương
-// của sources/, và sources/<field>/ đặt tên đúng bằng id lĩnh vực. Bất biến này
-// chặn hai lỗi: tài liệu khai nhầm `field`, hoặc nguồn đặt vào thư mục sai tên.
-await check("Mọi docs[].file nằm trong content/<field>/", () => {
-  const bad = docs.filter((d) => !d.file.startsWith(`content/${fieldOf(d)}/`));
+// fields.js được nạp lại (cùng module) ở phần kiểm lĩnh vực bên dưới; ở đây chỉ cần `source`.
+const { FIELDS: FIELD_DEFS, SOURCE_GROUPS } = await import("../js/data/fields.js");
+
+// #2c — docs[].file phải nằm trong content/<FIELDS[field].source>/ — webapp/content/
+// là ảnh gương của sources/, và `source` trong fields.js khai thư mục nguồn của
+// từng lĩnh vực ("<nhóm>/<nguồn>"). Bất biến này chặn hai lỗi: tài liệu khai nhầm
+// `field`, hoặc nguồn đặt vào thư mục sai.
+await check("Mọi docs[].file nằm trong content/<source của lĩnh vực>/", () => {
+  const bad = docs.filter((d) => !d.file.startsWith(`content/${FIELD_DEFS[fieldOf(d)]?.source}/`));
   expect(!bad.length, `lệch thư mục: ${bad.map((d) => `${d.id} → ${d.file}`).join(", ")}`);
+});
+
+// #2d — Cây sources/ đúng quy ước: cấp một chỉ gồm các nhóm trong SOURCE_GROUPS,
+// mỗi thư mục cấp hai (trừ nhóm kubernetes, nơi một lĩnh vực chiếm cả nhóm) là
+// `source` của đúng một lĩnh vực, và không lĩnh vực nào dùng chung thư mục.
+// Bản gốc (PDF, zip) phải nằm ở originals/, không lẫn trong sources/.
+await check("Cây sources/ khớp FIELDS[].source, không lẫn bản gốc", () => {
+  const bad = [];
+  const sources = Object.entries(FIELD_DEFS).map(([id, f]) => [id, f.source]);
+  for (const [id, src] of sources) {
+    if (typeof src !== "string" || !src) { bad.push(`FIELD_DEFS.${id} thiếu source`); continue; }
+    if (!SOURCE_GROUPS.includes(src.split("/")[0])) bad.push(`FIELD_DEFS.${id}.source="${src}" không thuộc nhóm nào`);
+  }
+  const d = dupes(sources.map(([, src]) => src));
+  if (d.length) bad.push(`source trùng: ${d.join(", ")}`);
+  const SRC = join(WEBAPP, "..", "sources");
+  if (existsSync(SRC)) {
+    const dirs = (p) => readdirSync(p, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+    const claimed = new Set(sources.map(([, src]) => src));
+    for (const g of dirs(SRC)) {
+      if (!SOURCE_GROUPS.includes(g)) { bad.push(`sources/${g}/ không phải nhóm đã khai`); continue; }
+      if (claimed.has(g)) continue; // một lĩnh vực chiếm cả nhóm
+      for (const s of dirs(join(SRC, g))) if (!claimed.has(`${g}/${s}`)) bad.push(`sources/${g}/${s}/ không thuộc lĩnh vực nào`);
+    }
+    for (const [id, src] of sources) if (src && !existsSync(join(SRC, src))) bad.push(`FIELD_DEFS.${id}.source="${src}" không có trên đĩa`);
+    const strays = [];
+    const walk = (p) => {
+      for (const e of readdirSync(p, { withFileTypes: true })) {
+        if (e.isDirectory()) walk(join(p, e.name));
+        else if (/\.(pdf|zip)$/i.test(e.name)) strays.push(join(p, e.name).slice(SRC.length + 1));
+      }
+    };
+    walk(SRC);
+    if (strays.length) bad.push(`bản gốc lẫn trong sources/ (dời sang originals/): ${strays.slice(0, 5).join(", ")}${strays.length > 5 ? "…" : ""}`);
+  }
+  expect(!bad.length, bad.join("; "));
 });
 
 // #2b — Mọi ảnh markdown ![...](...)  trong docs[].file (đã build) phải tồn

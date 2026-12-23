@@ -2,7 +2,7 @@
 
 Bản dịch tiếng Việt cá nhân phục vụ tự học của cuốn *Certified Kubernetes Application Developer (CKAD) Study Guide*, ấn bản 2 (Benjamin Muschko, O'Reilly). Sách có **bản quyền thương mại**, không phải giấy phép mở như CC BY 4.0.
 
-Thuật ngữ chuyên ngành được giữ nguyên tiếng Anh; hình minh hoạ giữ nguyên bản gốc (thư mục [`images/`](images/), mỗi chương một thư mục con). PDF gốc từng chương nằm trong `pdf/` (không vào bản deploy).
+Thuật ngữ chuyên ngành được giữ nguyên tiếng Anh; hình minh hoạ giữ nguyên bản gốc (thư mục [`images/`](images/), mỗi chương một thư mục con). PDF gốc từng chương nằm trong `originals/kubernetes/ckad-study-guide/` (không vào bản deploy).
 
 Mỗi chương từ 4 tới 23 kết thúc bằng mục **"Những điểm cốt yếu cho kỳ thi"** và **"Bài tập mẫu"**; lời giải dồn vào Phụ lục A. Phụ lục B ánh xạ từng mục tiêu đề thi CKAD tới chương tương ứng.
 

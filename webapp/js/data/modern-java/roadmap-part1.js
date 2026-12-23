@@ -1,7 +1,7 @@
 // Lộ trình đọc Modern Java in Action — Phần 1 (Tuần 1–6).
 //
 // Nguồn: bản dịch tiếng Việt "Modern Java in Action" (Raoul-Gabriel Urma,
-// Mario Fusco, Alan Mycroft — Manning). Thư mục nguồn: sources/modern-java/
+// Mario Fusco, Alan Mycroft — Manning). Thư mục nguồn: sources/java/modern-java/
 // Sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0.
 //
 // Mỗi mục là KẾ HOẠCH ĐỌC trỏ vào sách, không chép lại nội dung sách.

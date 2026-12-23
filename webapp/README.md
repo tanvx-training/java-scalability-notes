@@ -42,7 +42,7 @@ kết quả thi thử); cả bốn đi theo xuất / nhập tiến độ như m�
 ./webapp/scripts/dev.sh        # http://localhost:8888 (cổng tùy chọn: ./webapp/scripts/dev.sh 3000)
 ```
 
-`dev.sh` gọi `scripts/build-content.sh` sao chép **nguyên cây** `sources/` (trừ `*.pdf`) vào
+`dev.sh` gọi `scripts/build-content.sh` sao chép **nguyên cây** `sources/` vào
 `webapp/content/` (gitignored) rồi chạy `python3 -m http.server`. Thêm một nguồn học mới không cần
 sửa script — xem [`sources/README.md`](../sources/README.md).
 
@@ -76,7 +76,7 @@ CI chạy trước khi deploy.
 Workflow `.github/workflows/deploy-pages.yml` chạy khi push `main`: build content → check-data →
 copy `webapp/` (bỏ `scripts/`) + content → deploy. Bật một lần: **Settings → Pages → Source: GitHub Actions**.
 
-Docker: `docker compose up --build` → http://localhost:9020 (`.dockerignore` loại PDF, `inbox/`, `docs/`).
+Docker: `docker compose up --build` → http://localhost:9020 (`.dockerignore` loại `originals/`, `docs/`).
 Đóng gói cho server không có mạng: [`docs/deploy-offline.md`](../docs/deploy-offline.md).
 
 ## Cấu trúc mã
@@ -88,7 +88,7 @@ webapp/
 ├── css/style.css             # design system: token light + một bảng dark, utility, component
 ├── scripts/
 │   ├── dev.sh                # build content + http.server
-│   ├── build-content.sh      # tar sources/ → content/ (trừ PDF); dùng bởi dev.sh, Dockerfile, CI
+│   ├── build-content.sh      # tar sources/ → content/; dùng bởi dev.sh, Dockerfile, CI
 │   ├── check-data.mjs        # 73 bất biến dữ liệu
 │   └── tests/                # test đơn vị (node --test) cho lib/practice.js
 ├── js/app.js                 # hash router, theme, thanh bên dạng cây, phím tắt
@@ -116,7 +116,7 @@ webapp/
 │   ├── books.js · labels.js  # mã sách; docLabel/docLabelWithBook/docBook/relatedOf
 │   ├── practice/             # module Thực hành: index.js ráp PROGRAMS; <chương trình>/ có program.js
 │   │                         #   (meta, đề thi, project, chặng), stage-NN.js (buổi), skills.js, mocks.js
-│   └── <lĩnh vực>/           # gương của sources/<lĩnh vực>/:
+│   └── <lĩnh vực>/           # dữ liệu của lĩnh vực; nguồn ở sources/<FIELDS[id].source>/:
 │       ├── docs.js           #   danh mục tài liệu: id, chapter, part, title (tên chương), file…
 │       ├── roadmap-*.js      #   track lộ trình theo tuần
 │       └── …                 #   kubernetes: certs, commands, snippets, playbooks, examday, labs,
@@ -132,7 +132,7 @@ webapp/
                               # planner, practice (toàn cục — GLOBAL_MODULES + mục nav `global: true`)
 ```
 
-Sửa lịch 104 tuần: chỉ sửa `js/data/senior-java/schedule.js` (mỗi tuần một khối `w(n, {...})`, tham chiếu `[weekId, from, to]`), chạy `check-data.mjs` (PL1–PL4), rồi sinh lại bảng tuần trong `sources/senior-java/06-…md` từ dữ liệu.
+Sửa lịch 104 tuần: chỉ sửa `js/data/senior-java/schedule.js` (mỗi tuần một khối `w(n, {...})`, tham chiếu `[weekId, from, to]`), chạy `check-data.mjs` (PL1–PL4), rồi sinh lại bảng tuần trong `sources/plans/senior-java/06-…md` từ dữ liệu.
 Thêm buổi hay chương trình thực hành: xem mục [Thêm chương trình thực hành](#thêm-chương-trình-thực-hành) dưới đây.
 Thêm câu hỏi / câu hỏi phỏng vấn / flashcard / lab: sửa tệp tương ứng trong `js/data/<lĩnh vực>/` theo schema ở đầu tệp,
 chạy `check-data.mjs` — không cần đụng view. Thêm lĩnh vực: khai trong `fields.js` (kèm `short`/`unit`), xếp vào một con đường trong `paths.js`, tạo
@@ -173,7 +173,7 @@ Các trường dưới đây đều tuỳ chọn. Ví dụ đầy đủ: `js/dat
 
 Các bước cho một chương trình như `ssia` (học theo thứ tự chương một cuốn sách đã có bản dịch trong `sources/`):
 
-1. **Ứng dụng nền**: mã nguồn mà người học tự dựng nằm trong một tài liệu phụ lục của lĩnh vực (với `ssia`: `sources/spring-security/A-ung-dung-shop-khoi-dau.md`, `#/docs/springsec-A`), kèm quy ước commit, quay lui và sổ tay trả lời.
+1. **Ứng dụng nền**: mã nguồn mà người học tự dựng nằm trong một tài liệu phụ lục của lĩnh vực (với `ssia`: `sources/java/spring-security/A-ung-dung-shop-khoi-dau.md`, `#/docs/springsec-A`), kèm quy ước commit, quay lui và sổ tay trả lời.
 2. **`program.js`**: `field` là lĩnh vực của cuốn sách; bỏ `exam`; `env: { tool: "none" }`; `labels.workBlock` cho tiêu đề khối luyện tập; `book: { label, docPrefix }` với `docPrefix` là tiền tố id tài liệu của sách trong `js/data/<lĩnh vực>/docs.js` (với `ssia`: `springsec-`); `rules` nếu muốn bắt buộc sơ đồ và nhiệm vụ mổ xẻ; mỗi chặng một chương, `num` là số chương.
 3. **Buổi** (`stage-NN.js`): `domain: null`, khối `work` thay cho `exam`, `refs` trỏ chương sách `#/docs/<docPrefix>NN`, `bookDiff` cho chỗ phiên bản đang dùng khác sách, nhiệm vụ mổ xẻ có `kind: "dissect"`. `outcome.md` là danh sách tự kiểm (lệnh và kết quả phải thấy); `solution` kèm bản đầy đủ của mọi tệp lời giải tạo hoặc sửa. `mocks.js` xuất mảng rỗng.
 4. **Kỹ năng** (`skills.js`): `kind` theo bảng trên, để trống `ref` (chỉ lĩnh vực có module Thực hành nhanh mới có `ref`, PR5).

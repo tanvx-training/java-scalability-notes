@@ -2,7 +2,7 @@
 //
 // Nguồn: bản dịch tiếng Việt "Kafka: The Definitive Guide", ấn bản 2
 // (Gwen Shapira, Todd Palino, Rajini Sivaram, Krit Petty — O'Reilly).
-// Thư mục nguồn: sources/kafka/ — bản dịch gồm chương 2–14; chương 1 không thuộc phạm vi.
+// Thư mục nguồn: sources/data/kafka/ — bản dịch gồm chương 2–14; chương 1 không thuộc phạm vi.
 // Sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0.
 //
 // Mỗi mục là KẾ HOẠCH ĐỌC trỏ vào sách, không chép lại nội dung sách.

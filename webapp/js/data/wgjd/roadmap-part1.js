@@ -2,7 +2,7 @@
 //
 // Nguồn: bản dịch tiếng Việt "The Well-Grounded Java Developer", ấn bản 2
 // (Benjamin J. Evans, Jason Clark, Martijn Verburg — Manning).
-// Thư mục nguồn: sources/wgjd/ — bản dịch gồm chương 1–8 và 11–18; chương 9
+// Thư mục nguồn: sources/java/wgjd/ — bản dịch gồm chương 1–8 và 11–18; chương 9
 // (Kotlin) và 10 (Clojure) không thuộc phạm vi và không có PDF gốc.
 // Sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0.
 //

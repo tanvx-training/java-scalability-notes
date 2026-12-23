@@ -1,6 +1,6 @@
 // Lộ trình FlashSale — Giai đoạn 2: Chịu tải flash sale.
 //
-// Nguồn: sources/flashsale/04-giai-doan-2.md (tài liệu fs-04).
+// Nguồn: sources/plans/flashsale/04-giai-doan-2.md (tài liệu fs-04).
 // Mỗi mục là MỘT BUỔI trong bảng "Lịch … theo buổi" (mục 2); khối cuối
 // `fs-gd2-done` là Definition of Done (mục 1), cổng gắn tag `v2-perf`.
 //

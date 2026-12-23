@@ -2,7 +2,7 @@
 // 6 chủ đề × 4 cấp độ năng lực (đúng 6 câu mỗi cấp).
 //
 // Nguồn: bản dịch tiếng Việt Spring Security in Action, ấn bản 2
-// (Laurentiu Spilca, Manning) — 17 chương (2–18) trong sources/spring-security/.
+// (Laurentiu Spilca, Manning) — 17 chương (2–18) trong sources/java/spring-security/.
 //
 // Thang cấp độ và HỢP ĐỒNG THEO CẤP giống hệt ngân hàng JPA:
 //   L1 hiểu lý thuyết (3–6′, không artifact) · L2 đọc/viết code (4–10′, bắt buộc `code`)

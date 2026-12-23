@@ -1,7 +1,7 @@
 // Lộ trình đọc Modern Concurrency in Java — Phần 1 (Tuần 1–5).
 //
 // Nguồn: bản dịch tiếng Việt "Modern Concurrency in Java" (O'Reilly,
-// ISBN 9781098165406). Thư mục nguồn: sources/modern-concurrency/
+// ISBN 9781098165406). Thư mục nguồn: sources/java/modern-concurrency/
 //
 // Mỗi mục là KẾ HOẠCH ĐỌC trỏ vào sách, không chép lại nội dung sách.
 // GIỮ NGUYÊN id (mc-w<N> / mc-w<N>-<M>) — tiến độ localStorage lưu theo id này.

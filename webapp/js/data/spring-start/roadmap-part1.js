@@ -1,7 +1,7 @@
 // Lộ trình đọc Spring Start Here — Phần 1 (Tuần 1–4).
 //
 // Nguồn: bản dịch tiếng Việt "Spring Start Here" (Laurențiu Spilcă — Manning, 2021).
-// Thư mục nguồn: sources/spring-start/
+// Thư mục nguồn: sources/java/spring-start/
 // Sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0.
 //
 // Mỗi mục là KẾ HOẠCH ĐỌC trỏ vào sách, không chép lại nội dung sách.

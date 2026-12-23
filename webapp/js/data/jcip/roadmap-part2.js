@@ -2,7 +2,7 @@
 //
 // Nguồn: bản dịch tiếng Việt "Java Concurrency in Practice" (Brian Goetz với
 // Tim Peierls, Joshua Bloch, Joseph Bowbeer, David Holmes, Doug Lea —
-// Addison-Wesley, 2006). Thư mục nguồn: sources/jcip/
+// Addison-Wesley, 2006). Thư mục nguồn: sources/java/jcip/
 // Bản dịch gồm chương 2–8, 10, 11, 13–16 và phụ lục A; chương 1, 9 (GUI) và
 // 12 (kiểm thử chương trình concurrent) không thuộc phạm vi và không có PDF gốc.
 // Sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0.

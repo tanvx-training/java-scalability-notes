@@ -1,7 +1,7 @@
 // Lộ trình đọc Effective Java — Phần 1 (Tuần 1–5).
 //
 // Nguồn: bản dịch tiếng Việt "Effective Java", ấn bản 3 — Joshua Bloch, Addison-Wesley 2018.
-// Thư mục nguồn: sources/effective-java/
+// Thư mục nguồn: sources/java/effective-java/
 //
 // Mỗi mục là KẾ HOẠCH ĐỌC trỏ vào sách, không chép lại nội dung sách.
 // GIỮ NGUYÊN id (ej-w<N> / ej-w<N>-<M>) — tiến độ localStorage lưu theo id này.

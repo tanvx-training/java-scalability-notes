@@ -1,6 +1,6 @@
 // Lộ trình FlashSale — Giai đoạn 3: Event-driven và tách service.
 //
-// Nguồn: sources/flashsale/05-giai-doan-3.md (tài liệu fs-05).
+// Nguồn: sources/plans/flashsale/05-giai-doan-3.md (tài liệu fs-05).
 // Mỗi mục là MỘT BUỔI trong bảng "Lịch … theo buổi" (mục 2); khối cuối
 // `fs-gd3-done` là Definition of Done (mục 1), cổng gắn tag `v3-events`.
 //

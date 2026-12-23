@@ -1,6 +1,6 @@
 // Lộ trình Senior Java — Giai đoạn 1: Java & Spring chuyên sâu (tháng 1–6).
 //
-// Nguồn: sources/senior-java/01-giai-doan-1-java-spring.md (tài liệu sj-01).
+// Nguồn: sources/plans/senior-java/01-giai-doan-1-java-spring.md (tài liệu sj-01).
 // Mỗi mục là MỘT BƯỚC trong "Cách thực hiện" của tuần tương ứng.
 //
 // GIỮ NGUYÊN id (sj-gd1-w<N> / sj-gd1-w<N>-<M>) — tiến độ localStorage lưu

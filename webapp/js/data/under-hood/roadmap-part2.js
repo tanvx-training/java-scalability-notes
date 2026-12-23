@@ -1,13 +1,13 @@
 // Lộ trình đọc Java Under the Hood — Phần 2 (Tuần 8–13).
 //
 // Nguồn: series tiếng Việt "Java Under the Hood" (26 bài + lộ trình series, JDK 25 LTS / 27).
-// Thư mục nguồn: sources/under-hood/ — mã lab bài 16–26 ở sources/under-hood/src/baiNN-*-src.zip.
+// Thư mục nguồn: sources/java/under-hood/ — mã lab bài 16–26 ở originals/java/under-hood/src/baiNN-*-src.zip.
 //
 // Mỗi mục là KẾ HOẠCH ĐỌC trỏ vào bài, không chép lại nội dung bài; mọi chi tiết ở
 // Bẫy / Tự kiểm tra đều có trong bài được trỏ tới (phần lớn lấy từ "Hiểu lầm thường gặp"
 // và "Bài tập tự làm" ở mục cuối mỗi bài, diễn đạt lại).
 // Link mục dạng [§N Tiêu đề](#/docs/uh-NN) — N là số của một tiêu đề "## N" có thật trong
-// đúng tệp sources/under-hood/NN-*.md.
+// đúng tệp sources/java/under-hood/NN-*.md.
 // GIỮ NGUYÊN id (uh-w<N> / uh-w<N>-<M>) — tiến độ localStorage lưu theo id này.
 //
 // Phân bổ 6 tuần còn lại bám ranh giới chặng: T8 bài 12–13 (ZGC/Shenandoah, GC trong
@@ -79,7 +79,7 @@ export const uhWeeksPart2 = [
     week: "Tuần 9",
     title: "Log GC, memory leak, bộ nhớ ngoài heap và ôn Chặng III",
     goal: "Phân biệt được leak, cache và service khoẻ chỉ từ đường heap sau GC, lần được từ \"heap tăng\" tới đúng singleton đang giữ bộ nhớ bằng histogram, dominator tree và JFR OldObjectSample; và chỉ ra được những vùng RSS mà -Xmx, heap dump và jvm.buffer.memory.used không thấy.",
-    practice: "Trên staging: chụp hai `jcmd <pid> GC.class_histogram` cách nhau dưới tải, lấy một heap dump rồi mở bằng Eclipse MAT (hoặc script sources/under-hood/src/hprof_analyzer_bai14.py), chạy JFR `-XX:StartFlightRecording=settings=profile` rồi `JFR.dump path-to-gc-roots=true`; bật -XX:NativeMemoryTracking=summary và so `jcmd <pid> VM.native_memory summary` với RSS của container.",
+    practice: "Trên staging: chụp hai `jcmd <pid> GC.class_histogram` cách nhau dưới tải, lấy một heap dump rồi mở bằng Eclipse MAT (hoặc script originals/java/under-hood/src/hprof_analyzer_bai14.py), chạy JFR `-XX:StartFlightRecording=settings=profile` rồi `JFR.dump path-to-gc-roots=true`; bật -XX:NativeMemoryTracking=summary và so `jcmd <pid> VM.native_memory summary` với RSS của container.",
     resources: [
       { label: "JUH 14 — Đọc log GC & săn memory leak", href: "#/docs/uh-14" },
       { label: "JUH 15 — Reference & bộ nhớ ngoài heap", href: "#/docs/uh-15" },
@@ -137,7 +137,7 @@ export const uhWeeksPart2 = [
     week: "Tuần 10",
     title: "Java Memory Model và synchronized",
     goal: "Chỉ ra được ba tầng có quyền đảo lệnh (javac, JIT, CPU) bằng thí nghiệm SB/MP và vòng lặp không dừng, lập luận theo happens-before để biết khi nào thread này chắc chắn thấy việc của thread kia, giải phẫu được DCL thiếu volatile; và giải thích được một lần synchronized tốn bao nhiêu từ mark word, lock-stack tới ObjectMonitor.",
-    practice: "Giải nén sources/under-hood/src/bai16-litmus-src.zip, chạy lại vòng lặp chờ cờ (Loop.java) có và không có -XX:TieredStopAtLevel=1 để thấy JIT nào gây lỗi; tuỳ chọn tạo project từ archetype jcstress-java-test-archetype và chạy các mẫu BasicJMM_*. Với sources/under-hood/src/bai17-locks-src.zip: chạy MarkWord.java (thêm -XX:+UseCompactObjectHeaders), rồi ghi JFR dưới tải và xem `jfr view contention-by-site`.",
+    practice: "Giải nén originals/java/under-hood/src/bai16-litmus-src.zip, chạy lại vòng lặp chờ cờ (Loop.java) có và không có -XX:TieredStopAtLevel=1 để thấy JIT nào gây lỗi; tuỳ chọn tạo project từ archetype jcstress-java-test-archetype và chạy các mẫu BasicJMM_*. Với originals/java/under-hood/src/bai17-locks-src.zip: chạy MarkWord.java (thêm -XX:+UseCompactObjectHeaders), rồi ghi JFR dưới tải và xem `jfr view contention-by-site`.",
     resources: [
       { label: "JUH 16 — Java Memory Model", href: "#/docs/uh-16" },
       { label: "JUH 17 — synchronized và monitor bên trong HotSpot", href: "#/docs/uh-17" },
@@ -195,7 +195,7 @@ export const uhWeeksPart2 = [
     week: "Tuần 11",
     title: "Safepoint, virtual thread và java.util.concurrent",
     goal: "Tìm được phần thời gian dừng mà log GC không ghi (time-to-safepoint, VM operation không do GC, log đồng bộ); quyết định có chủ đích khi nào virtual thread thắng và khi nào làm hệ thống chậm hơn; và trả lời được parallelStream/supplyAsync trong một request Spring chạy trên pool nào, chung với ai.",
-    practice: "Với sources/under-hood/src/bai18-safepoint-src.zip: chạy Ttsp.java dưới Serial với -Xlog:gc,safepoint rồi sp.py, thêm -XX:+UseCountedLoopSafepoints -XX:LoopStripMiningIter=1000 và so tổng Reaching safepoint. Với bai19-vthreads-src.zip: chạy Srv + Load, dưới tải so `jcmd <pid> Thread.print` với `jcmd <pid> Thread.dump_to_file -format=json`. Với bai20-juc-src.zip: chạy mix.sh, đổi /enrich sang ?own=1.",
+    practice: "Với originals/java/under-hood/src/bai18-safepoint-src.zip: chạy Ttsp.java dưới Serial với -Xlog:gc,safepoint rồi sp.py, thêm -XX:+UseCountedLoopSafepoints -XX:LoopStripMiningIter=1000 và so tổng Reaching safepoint. Với bai19-vthreads-src.zip: chạy Srv + Load, dưới tải so `jcmd <pid> Thread.print` với `jcmd <pid> Thread.dump_to_file -format=json`. Với bai20-juc-src.zip: chạy mix.sh, đổi /enrich sang ?own=1.",
     resources: [
       { label: "JUH 18 — Thread, safepoint & stop-the-world", href: "#/docs/uh-18" },
       { label: "JUH 19 — Virtual threads mổ xẻ", href: "#/docs/uh-19" },
@@ -254,7 +254,7 @@ export const uhWeeksPart2 = [
     week: "Tuần 12",
     title: "Ngôn ngữ dưới lớp vỏ: indy, generics, proxy, exception",
     goal: "Đọc được bằng javap và -Xlog:class+load những gì javac và framework sinh ra cho lambda, nối chuỗi, record, generics, sealed/pattern switch, proxy Spring và exception — và nói được cái giá cụ thể của mỗi thứ: lần đầu (liên kết, hidden class) hay mỗi lần chạy (chụp stack, gọi qua proxy).",
-    practice: "Chạy service với -Xlog:class+load:file=cl.txt tới khi sẵn sàng, đếm `$$Lambda` và `String$$StringConcat`; từ các zip trong sources/under-hood/src/: chạy Alloc (bai21-indy-src.zip) có/không -XX:-DoEscapeAnalysis, thí nghiệm sealed/ build lệch (bai22-generics-src.zip) để thấy MatchException, ReflBench (bai23-proxy-src.zip), và FastThrow (bai24-exception-src.zip) với rồi không -XX:-OmitStackTraceInFastThrow.",
+    practice: "Chạy service với -Xlog:class+load:file=cl.txt tới khi sẵn sàng, đếm `$$Lambda` và `String$$StringConcat`; từ các zip trong originals/java/under-hood/src/: chạy Alloc (bai21-indy-src.zip) có/không -XX:-DoEscapeAnalysis, thí nghiệm sealed/ build lệch (bai22-generics-src.zip) để thấy MatchException, ReflBench (bai23-proxy-src.zip), và FastThrow (bai24-exception-src.zip) với rồi không -XX:-OmitStackTraceInFastThrow.",
     resources: [
       { label: "JUH 21 — invokedynamic: lambda, nối chuỗi, record", href: "#/docs/uh-21" },
       { label: "JUH 22 — Generics, record, sealed, pattern matching dưới bytecode", href: "#/docs/uh-22" },
@@ -313,7 +313,7 @@ export const uhWeeksPart2 = [
     week: "Tuần 13",
     title: "Bộ đồ nghề chẩn đoán, capstone và tổng ôn series",
     goal: "Chẩn đoán được một pod đang chạy mà không restart — biết lệnh jcmd/JFR nào rẻ, lệnh nào dừng JVM, cái gì không bật được lúc chạy — và tự đi được quy trình \"2 giờ sáng\" từ hình dạng biểu đồ tới nguyên nhân cho ba kịch bản CPU cao, latency spike định kỳ, OOMKilled khi heap còn trống.",
-    practice: "Giải nén sources/under-hood/src/bai25-toolbox-src.zip, chạy tools/diag.sh trên Shop rồi tự sửa ba lỗi và chạy lại để thấy profile đổi; tuỳ chọn tạo flame graph bằng async-profiler (`asprof -d 30 -f flamegraph.html <pid>`) hoặc JMC. Với bai26-capstone-src.zip: một người chạy tools/kb1.sh, kb2.sh hoặc kb3.sh, người kia chỉ được xem biểu đồ CPU/p99/bộ nhớ và dùng jcmd.",
+    practice: "Giải nén originals/java/under-hood/src/bai25-toolbox-src.zip, chạy tools/diag.sh trên Shop rồi tự sửa ba lỗi và chạy lại để thấy profile đổi; tuỳ chọn tạo flame graph bằng async-profiler (`asprof -d 30 -f flamegraph.html <pid>`) hoặc JMC. Với bai26-capstone-src.zip: một người chạy tools/kb1.sh, kb2.sh hoặc kb3.sh, người kia chỉ được xem biểu đồ CPU/p99/bộ nhớ và dùng jcmd.",
     resources: [
       { label: "JUH 25 — Bộ đồ nghề: jcmd, JFR, JMC, async-profiler, NMT", href: "#/docs/uh-25" },
       { label: "JUH 26 — Capstone: điều tra sự cố Spring Boot production", href: "#/docs/uh-26" },

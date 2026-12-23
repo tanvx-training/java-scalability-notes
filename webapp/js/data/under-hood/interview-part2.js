@@ -3,7 +3,7 @@
 // Phần 1 (uh-iq01–uh-iq12) nằm ở interview-part1.js.
 //
 // Nguồn: series tiếng Việt “Java Under the Hood” (Bản thẩm định · Tháng 10/2026, JDK 25 LTS / 27)
-// — bài 16–26 trong sources/under-hood/. Mọi con số trong rubric là số đo của chính series.
+// — bài 16–26 trong sources/java/under-hood/. Mọi con số trong rubric là số đo của chính series.
 //
 // Thang cấp độ và HỢP ĐỒNG THEO CẤP giống hệt ngân hàng DDIA / PG:
 //   L1 hiểu lý thuyết (3–6′, không artifact) · L2 đọc/viết code (4–10′, bắt buộc `code`)
