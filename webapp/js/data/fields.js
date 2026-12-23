@@ -1,12 +1,18 @@
 // Khai báo các lĩnh vực học của DevPrep — nguồn sự thật duy nhất.
 // Thêm một lĩnh vực hoặc mở thêm module cho lĩnh vực: chỉ sửa file này.
 //
+// `source` là thư mục nguồn của lĩnh vực dưới sources/ (và dưới content/ sau khi
+// build), dạng "<nhóm>/<nguồn>" với nhóm ∈ SOURCE_GROUPS. Riêng kubernetes chiếm cả
+// nhóm vì gồm nhiều nguồn. Mọi docs[].file của lĩnh vực phải nằm trong thư mục này
+// (bất biến #2c); đổi chỗ một nguồn = dời thư mục + sửa `source` + sửa docs[].file.
+//
 // `modules` quyết định sidebar hiện những mục nào. Chỉ khai một module khi
 // lĩnh vực đó ĐÃ có dữ liệu tương ứng — check-data.mjs sẽ báo lỗi nếu không.
 
 export const FIELDS = {
   kubernetes: {
     label: "Kubernetes & Chứng chỉ",
+    source: "kubernetes",
     icon: "☸️",
     short: "K8s",
     unit: "Ch.",
@@ -20,6 +26,7 @@ export const FIELDS = {
   },
   sysprog: {
     label: "Lập trình hệ thống",
+    source: "java/sysprog",
     icon: "🖥️",
     short: "SysProg",
     unit: "Ch.",
@@ -32,6 +39,7 @@ export const FIELDS = {
   },
   java: {
     label: "Java & Spring Boot Scalability",
+    source: "java/scalability",
     icon: "☕",
     short: "Java",
     unit: "Bài",
@@ -42,6 +50,7 @@ export const FIELDS = {
   },
   "spring-security": {
     label: "Spring Security",
+    source: "java/spring-security",
     icon: "🔒",
     short: "SSIA",
     unit: "Ch.",
@@ -52,6 +61,7 @@ export const FIELDS = {
   },
   "senior-java": {
     label: "Lộ trình Senior Java",
+    source: "plans/senior-java",
     icon: "🧭",
     short: "Senior",
     unit: null,
@@ -63,6 +73,7 @@ export const FIELDS = {
   },
   flashsale: {
     label: "Pet project FlashSale",
+    source: "plans/flashsale",
     icon: "🛒",
     short: "FlashSale",
     unit: null,
@@ -73,6 +84,7 @@ export const FIELDS = {
   },
   "modern-concurrency": {
     label: "Modern Concurrency in Java",
+    source: "java/modern-concurrency",
     icon: "🧵",
     short: "MCJ",
     unit: "Ch.",
@@ -83,6 +95,7 @@ export const FIELDS = {
   },
   ddia: {
     label: "Designing Data-Intensive Applications",
+    source: "data/ddia",
     icon: "🗄️",
     short: "DDIA",
     unit: "Ch.",
@@ -93,6 +106,7 @@ export const FIELDS = {
   },
   "pg-internals": {
     label: "PostgreSQL 14 Internals",
+    source: "data/pg-internals",
     icon: "🐘",
     short: "PG",
     unit: "Ch.",
@@ -103,6 +117,7 @@ export const FIELDS = {
   },
   "modern-java": {
     label: "Modern Java in Action",
+    source: "java/modern-java",
     icon: "🌊",
     short: "MJIA",
     unit: "Ch.",
@@ -113,6 +128,7 @@ export const FIELDS = {
   },
   "effective-java": {
     label: "Effective Java",
+    source: "java/effective-java",
     icon: "📘",
     short: "EJ",
     unit: "Ch.",
@@ -123,6 +139,7 @@ export const FIELDS = {
   },
   kafka: {
     label: "Kafka: The Definitive Guide",
+    source: "data/kafka",
     icon: "📨",
     short: "Kafka",
     unit: "Ch.",
@@ -133,6 +150,7 @@ export const FIELDS = {
   },
   "spring-start": {
     label: "Spring Start Here",
+    source: "java/spring-start",
     icon: "🌱",
     short: "SSH",
     unit: "Ch.",
@@ -143,6 +161,7 @@ export const FIELDS = {
   },
   wgjd: {
     label: "The Well-Grounded Java Developer",
+    source: "java/wgjd",
     icon: "🧱",
     short: "WGJD",
     unit: "Ch.",
@@ -153,6 +172,7 @@ export const FIELDS = {
   },
   "under-hood": {
     label: "Java Under the Hood",
+    source: "java/under-hood",
     icon: "🔬",
     short: "JUH",
     unit: "Bài",
@@ -163,6 +183,7 @@ export const FIELDS = {
   },
   jcip: {
     label: "Java Concurrency in Practice",
+    source: "java/jcip",
     icon: "🔐",
     short: "JCiP",
     unit: "Ch.",
@@ -173,6 +194,7 @@ export const FIELDS = {
   },
   ocnj: {
     label: "Optimizing Cloud Native Java",
+    source: "java/ocnj",
     icon: "📈",
     short: "OCNJ",
     unit: "Ch.",
@@ -183,6 +205,7 @@ export const FIELDS = {
   },
   jpa: {
     label: "Java Persistence with Spring Data and Hibernate",
+    source: "java/jpa",
     icon: "🪢",
     short: "JPA",
     unit: "Ch.",
@@ -192,6 +215,10 @@ export const FIELDS = {
     externalRef: { label: "hibernate.org — ORM documentation", href: "https://hibernate.org/orm/documentation/" },
   },
 };
+
+// Nhóm cấp một của sources/ — khớp con đường học: Kubernetes, Java Backend,
+// Data & Distributed; "plans" gom các kế hoạch cá nhân (trục Senior, FlashSale).
+export const SOURCE_GROUPS = ["kubernetes", "java", "data", "plans"];
 
 export const FIELD_ORDER = ["kubernetes", "sysprog", "java", "modern-java", "effective-java", "wgjd", "under-hood", "jcip", "ocnj", "jpa", "ddia", "pg-internals", "kafka", "modern-concurrency", "spring-start", "spring-security", "senior-java", "flashsale"];
 export const DEFAULT_FIELD = "kubernetes";

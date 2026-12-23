@@ -1,6 +1,6 @@
 // Lộ trình FlashSale — Giai đoạn 4: Production-grade.
 //
-// Nguồn: sources/flashsale/06-giai-doan-4.md (tài liệu fs-06).
+// Nguồn: sources/plans/flashsale/06-giai-doan-4.md (tài liệu fs-06).
 // Mỗi mục là MỘT BUỔI trong bảng "Lịch … theo buổi" (mục 2); khối cuối
 // `fs-gd4-done` là Definition of Done (mục 1), cổng gắn tag `v4-prod`.
 //

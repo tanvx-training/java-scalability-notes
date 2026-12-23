@@ -86,7 +86,7 @@ docker run --rm --platform linux/$ARCH devprep:$SHA sh -c '
 '
 ```
 
-`pdf: 0` là mốc quan trọng — `.dockerignore` loại 217 PDF (213 MB). Nếu ra khác 0
+`pdf: 0` là mốc quan trọng — 280 PDF gốc (khoảng 260 MB) nằm ở `originals/`, ngoài `sources/`, và `.dockerignore` loại cả thư mục đó. Nếu ra khác 0
 nghĩa là `.dockerignore` đã bị sửa hỏng và image phình hơn gấp đôi.
 
 Số markdown/ảnh phải khớp dòng cuối của `build-content.sh` ở bước 1.
@@ -217,7 +217,7 @@ chạy ổn vài ngày.
 | `docker load` xong không thấy image | Docker cũ vướng manifest list — build lại với `--provenance=false --sbom=false`. |
 | Container `unhealthy` | `nginx.conf` mất `location = /healthz`. Healthcheck trong Dockerfile gọi đúng đường dẫn đó. |
 | Trang trắng, console lỗi tải JS | Có tài nguyên trỏ ra CDN. Grep `https?://` trong `index.html`, `css/`, `js/` (trừ link trong nội dung markdown — đó chỉ là link người đọc bấm). |
-| Image hơn 350 MB | PDF lọt vào. Kiểm `.dockerignore` còn `**/pdf/` và `*.pdf` không. |
+| Image hơn 350 MB | PDF lọt vào. Kiểm `sources/` không chứa `*.pdf` (bản gốc phải nằm ở `originals/`) và `.dockerignore` còn `originals` và `*.pdf` không. |
 | Tiến độ học của người dùng biến mất | Không liên quan image: tiến độ nằm ở `localStorage` từng trình duyệt. Đổi domain/cổng là đổi origin nên mất. |
 
 ---

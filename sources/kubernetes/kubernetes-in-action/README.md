@@ -1,6 +1,6 @@
 # Kubernetes in Action, Ấn bản thứ hai (Bản dịch tiếng Việt)
 
-Bản dịch tiếng Việt của cuốn *Kubernetes in Action, Second Edition* (Marko Lukša; Manning). Mỗi chương là một file Markdown; hình minh họa nằm trong thư mục [`images/`](images/), bản PDF gốc từng chương nằm trong [`pdf/`](pdf/).
+Bản dịch tiếng Việt của cuốn *Kubernetes in Action, Second Edition* (Marko Lukša; Manning). Mỗi chương là một file Markdown; hình minh họa nằm trong thư mục [`images/`](images/), bản PDF gốc từng chương nằm trong [`originals/kubernetes/kubernetes-in-action/`](../../../originals/kubernetes/kubernetes-in-action/).
 
 Quy ước dịch:
 

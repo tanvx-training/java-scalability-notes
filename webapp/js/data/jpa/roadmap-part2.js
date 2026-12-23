@@ -2,7 +2,7 @@
 //
 // Nguồn: bản dịch tiếng Việt "Java Persistence with Spring Data and Hibernate"
 // (Cătălin Tudose — Manning).
-// Thư mục nguồn: sources/jpa/ — đủ 20 chương, không thiếu chương nào.
+// Thư mục nguồn: sources/java/jpa/ — đủ 20 chương, không thiếu chương nào.
 // Sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0.
 //
 // Mỗi mục là KẾ HOẠCH ĐỌC trỏ vào sách, không chép lại nội dung sách.

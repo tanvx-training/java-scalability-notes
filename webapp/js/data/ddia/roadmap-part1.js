@@ -1,7 +1,7 @@
 // Lộ trình đọc Designing Data-Intensive Applications — Phần 1 (Tuần 1–6).
 //
 // Nguồn: bản dịch tiếng Việt "Designing Data-Intensive Applications", ấn bản 2
-// (Martin Kleppmann, O'Reilly). Thư mục nguồn: sources/ddia/
+// (Martin Kleppmann, O'Reilly). Thư mục nguồn: sources/data/ddia/
 // Sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0.
 //
 // Mỗi mục là KẾ HOẠCH ĐỌC trỏ vào sách, không chép lại nội dung sách.

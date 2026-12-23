@@ -1,6 +1,6 @@
 // Lộ trình Senior Java — Giai đoạn 2: DevOps nền tảng (tháng 6–12).
 //
-// Nguồn: sources/senior-java/02-giai-doan-2-devops.md (tài liệu sj-02).
+// Nguồn: sources/plans/senior-java/02-giai-doan-2-devops.md (tài liệu sj-02).
 // Mỗi mục là MỘT BƯỚC trong "Cách thực hiện" của tuần tương ứng.
 //
 // GIỮ NGUYÊN id (sj-gd2-w<N> / sj-gd2-w<N>-<M>) — tiến độ localStorage lưu

@@ -1,7 +1,7 @@
 // Lộ trình đọc Java Under the Hood — Phần 1 (Tuần 1–7).
 //
 // Nguồn: series tiếng Việt "Java Under the Hood" — 26 bài + bài lộ trình, 6 chặng.
-// Thư mục nguồn: sources/under-hood/ (NN-slug.md ↔ doc id uh-NN).
+// Thư mục nguồn: sources/java/under-hood/ (NN-slug.md ↔ doc id uh-NN).
 //
 // Mỗi mục là KẾ HOẠCH ĐỌC trỏ vào bài, không chép lại nội dung bài.
 // Link mục dạng [§N Tiêu đề mục](#/docs/uh-NN) — N là số mục "## N" có thật trong đúng tệp

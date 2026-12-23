@@ -1,7 +1,7 @@
 // Lộ trình đọc PostgreSQL 14 Internals — Phần 2 (Tuần 7–12).
 //
 // Nguồn: bản dịch tiếng Việt "PostgreSQL 14 Internals" — Egor Rogov, Postgres Professional 2023.
-// Thư mục nguồn: sources/pg-internals/
+// Thư mục nguồn: sources/data/pg-internals/
 //
 // Mỗi mục là KẾ HOẠCH ĐỌC trỏ vào sách, không chép lại nội dung sách.
 // Link mục dạng [§N.M …](#/docs/pg-NN) — N luôn bằng số chương của doc.

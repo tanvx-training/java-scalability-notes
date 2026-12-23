@@ -3,8 +3,7 @@
 .github
 .superpowers
 docs
-inbox
-**/pdf/
+originals
 *.pdf
 webapp/content
 **/.DS_Store

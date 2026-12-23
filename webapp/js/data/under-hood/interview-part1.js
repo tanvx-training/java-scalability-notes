@@ -3,7 +3,7 @@
 //   uh-found (Nền móng, bài 01–05) · uh-exec (Execution engine, bài 06–09)
 //   · uh-gc (Bộ nhớ & GC, bài 10–15). Phần 2 (uh-iq13–uh-iq24) nằm ở tệp riêng.
 //
-// Nguồn: series tiếng Việt "Java Under the Hood" — 27 tài liệu trong sources/under-hood/.
+// Nguồn: series tiếng Việt "Java Under the Hood" — 27 tài liệu trong sources/java/under-hood/.
 // Mọi con số trong rubric lấy từ thí nghiệm chạy thật của bài (OpenJDK 21.0.12 / JDK 25).
 //
 // Thang cấp độ và HỢP ĐỒNG THEO CẤP giống hệt ngân hàng DDIA:

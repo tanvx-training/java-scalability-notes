@@ -2,7 +2,7 @@
 // 6 chủ đề × 4 cấp độ năng lực (đúng 6 câu mỗi cấp).
 //
 // Nguồn: bản dịch tiếng Việt PostgreSQL 14 Internals (Egor Rogov, Postgres Professional 2023)
-// — 31 tài liệu trong sources/pg-internals/.
+// — 31 tài liệu trong sources/data/pg-internals/.
 //
 // Thang cấp độ và HỢP ĐỒNG THEO CẤP giống hệt ngân hàng DDIA:
 //   L1 hiểu lý thuyết (3–6′, không artifact) · L2 đọc/viết code (4–10′, bắt buộc `code`)

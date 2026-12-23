@@ -3,7 +3,7 @@
 // `project.pieces[].sinceSession` KHÔNG khai ở đây: index.js suy ra từ `session.pieces`.
 // Không có đề thi và không có mock: chương trình theo chủ đề, học theo thứ tự các chương sách.
 // Mã nguồn bản gốc của ứng dụng shop và phiên bản đã đo (Spring Boot 4.1.2, Spring Security 7.1.2, Java 21) nằm ở
-// tài liệu phụ lục sources/spring-security/A-ung-dung-shop-khoi-dau.md (#/docs/springsec-A): người học tự dựng project từ đó.
+// tài liệu phụ lục sources/java/spring-security/A-ung-dung-shop-khoi-dau.md (#/docs/springsec-A): người học tự dựng project từ đó.
 
 export const program = {
   id: "ssia",

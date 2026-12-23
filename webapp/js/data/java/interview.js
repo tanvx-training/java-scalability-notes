@@ -1,7 +1,7 @@
 // Ngân hàng câu hỏi phỏng vấn Java & Spring Boot Scalability — 24 câu,
 // 6 chủ đề × 4 cấp độ năng lực.
 //
-// Nguồn: series 10 bài trong sources/java/ — TCP/kernel, Tomcat internals,
+// Nguồn: series 10 bài trong sources/java/scalability/ — TCP/kernel, Tomcat internals,
 // JVM concurrency, capacity planning, transaction. Mỗi câu trỏ bài nguồn qua
 // `refs` để tra ngược.
 //

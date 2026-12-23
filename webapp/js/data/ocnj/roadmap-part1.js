@@ -2,7 +2,7 @@
 //
 // Nguồn: bản dịch tiếng Việt "Optimizing Cloud Native Java", ấn bản 2
 // (Benjamin J. Evans, James Gough, Chris Newland — O'Reilly).
-// Thư mục nguồn: sources/ocnj/ — đủ 15 chương, không thiếu chương nào.
+// Thư mục nguồn: sources/java/ocnj/ — đủ 15 chương, không thiếu chương nào.
 // Phụ lục A (microbenchmarking/JMH) và Phụ lục B (danh mục antipattern) không
 // có trong bộ nguồn; phần microbenchmarking được bù bằng JMH ở tuần 1.
 // Sách có bản quyền thương mại, không phải giấy phép mở như CC BY 4.0.
