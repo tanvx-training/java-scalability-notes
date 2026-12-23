@@ -1509,3 +1509,96 @@ dialog.modal .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; 
 .rm-res a small { display: block; font-size: 13px; color: var(--text-faint); }
 .rm-res li.is-done .rm-res-title { color: var(--text-soft); }
 @media (prefers-reduced-motion: reduce) { .rm-panel { animation: none; } }
+
+/* ============================================================
+   Ôn hôm nay (#/review) — hàng đợi ôn ngắt quãng chung
+   Ba mức trí nhớ dùng chung một bảng màu ở mọi nơi: còn nhớ = xanh lá,
+   đến hạn = hổ phách, đang quên = đỏ.
+   ============================================================ */
+.review-start { margin-bottom: 8px; }
+.review-start .chip-row { margin-top: 12px; }
+.review-start p.faint { color: var(--text-faint); }
+
+.review-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; max-width: 520px; list-style: none; margin: 0; padding: 0; }
+.review-week li { display: grid; gap: 4px; justify-items: center; }
+.review-week-n { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.review-week-bar { display: flex; align-items: flex-end; width: 100%; height: 56px; border-radius: 4px; background: var(--bg-soft); overflow: hidden; }
+.review-week-bar i { display: block; width: 100%; min-height: 0; background: var(--accent); }
+.review-week li:first-child .review-week-bar i { background: var(--amber); }
+.review-week-d { font-size: 13px; color: var(--text-faint); }
+
+.review-weak > li { display: flex; align-items: center; gap: 12px 20px; padding: 12px 0; }
+.review-weak-q { flex: 1; min-width: 0; line-height: 1.45; }
+.review-weak-q small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-faint); }
+.review-weak-act { flex: none; display: flex; align-items: center; gap: 8px; }
+@media (max-width: 620px) { .review-weak > li { flex-direction: column; align-items: flex-start; } }
+
+.mem-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; margin: 0 0 12px; padding: 0; font-size: 14px; color: var(--text-soft); }
+.mem-legend li { display: inline-flex; align-items: center; gap: 8px; }
+.mem-key { width: 14px; height: 8px; border-radius: 2px; }
+.mem-key.is-fresh, .mem-bar .is-fresh { background: var(--green); }
+.mem-key.is-due, .mem-bar .is-due { background: var(--amber); }
+.mem-key.is-fading, .mem-bar .is-fading { background: var(--red); }
+.mem-list > li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(80px, 1fr) auto; align-items: center; gap: 16px; padding: 10px 0; }
+.mem-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mem-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
+.mem-bar i { display: block; min-width: 3px; }
+.mem-num { min-width: 9ch; text-align: right; font-size: 13px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+@media (max-width: 620px) { .mem-list > li { grid-template-columns: minmax(0, 1fr) auto; } .mem-bar { grid-column: 1 / -1; grid-row: 2; } }
+
+.review-config .select { max-width: 220px; }
+
+.review-stage { margin-top: 24px; }
+.review-card { max-width: 760px; }
+.review-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.review-title { margin: 0 0 4px; font-size: 14px; color: var(--text-faint); }
+.review-q { margin: 0 0 20px; font-size: 22px; font-weight: 600; line-height: 1.4; letter-spacing: -.01em; text-wrap: pretty; }
+.review-q code, .recall-q code { font-size: .88em; }
+.review-answer { display: block; resize: vertical; min-height: 96px; line-height: 1.5; }
+.review-answer[readonly] { background: var(--surface-2); color: var(--text-soft); }
+.review-show { margin-top: 14px; }
+.review-reveal { margin-top: 4px; }
+.review-prev { margin-top: 14px; font-size: 14px; color: var(--text-soft); }
+.review-prev summary { cursor: pointer; }
+.review-prev p { margin: 8px 0 0; padding-left: 12px; border-left: 2px solid var(--border-strong); white-space: pre-wrap; }
+.review-reveal .explain-box > strong { display: block; margin-bottom: 4px; }
+.review-reveal .explain-box p { margin: 0 0 10px; }
+.review-reveal .explain-box ul { margin: 0; }
+.review-links { margin-top: 4px; gap: 8px; }
+.review-links a { color: var(--accent-text); }
+.review-ask { margin: 22px 0 10px; font-weight: 600; }
+.review-skip { display: block; margin: 16px 0 0; padding: 4px 0; background: none; border: 0; cursor: pointer; }
+.review-skip:hover { color: var(--text); text-decoration: underline; }
+
+/* Gợi nhớ ngay khi đọc xong một tài liệu */
+.overlay-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 18px; border-top: 1px solid var(--border); }
+.recall-panel { width: min(640px, 100%); }
+.recall-panel .overlay-body > p { margin: 0 0 4px; }
+.recall-item { padding: 16px 0; border-top: 1px solid var(--border); }
+.recall-item:first-of-type { border-top: 0; }
+.recall-q { margin: 0 0 10px; font-size: 16px; font-weight: 600; line-height: 1.45; }
+.recall-item textarea { display: block; resize: vertical; margin-bottom: 10px; }
+.recall-item .seg button.on { background: var(--accent-soft); }
+.recall-when { margin: 8px 0 0; min-height: 1.4em; }
+
+/* Dải trên trang Tổng quan */
+.review-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin: 0 0 32px; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); }
+.review-strip:hover { text-decoration: none; border-color: var(--border-strong); background: var(--surface-2); }
+.review-strip.has-due { border-color: transparent; background: var(--amber-soft); }
+.review-strip.has-due:hover { border-color: var(--amber); background: var(--amber-soft); }
+.review-strip-main { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.review-strip-main span { color: var(--text-soft); }
+.review-strip-go { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--accent-text); }
+.review-strip-go .ico-svg { width: 16px; height: 16px; }
+
+/* Bản đồ trí nhớ trên roadmap: chủ đề đã nắm mà đến hạn ôn */
+.rm-node.mem-due { border-color: var(--amber); border-style: dashed; }
+.rm-node.mem-due .rm-dot { border-color: var(--amber); background: var(--amber); }
+.rm-node.mem-fading { border-color: var(--red); border-style: dashed; }
+.rm-node.mem-fading .rm-dot { border-color: var(--red); background: transparent; color: var(--red); }
+.rm-node.mem-due .rm-node-meta { color: var(--amber); }
+.rm-node.mem-fading .rm-node-meta { color: var(--red); }
+.rm-key.is-stale { border-color: var(--amber); border-style: dashed; background: var(--amber-soft); }
+.rm-review { display: inline-block; margin-top: 8px; font-size: 14px; }
+.rm-memory { margin: -8px 0 0; font-size: 14px; }
+.review-reveal:focus { outline: none; }

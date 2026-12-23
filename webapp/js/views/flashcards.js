@@ -1,14 +1,15 @@
-// Flashcards với spaced repetition rút gọn.
-// Mỗi thẻ lưu { reps, interval (ngày), due (epoch ms) } trong localStorage.
+// Flashcards với spaced repetition. Lịch ôn dùng chung thuật toán với trang Ôn hôm nay
+// (lib/review.js): mỗi thẻ lưu { reps, interval (ngày), due, ease, lapses, … } ở `flash.srs`.
+// Thẻ mới bị giới hạn mỗi ngày để lượng ôn về sau không dồn lại.
 
 import { h, pageHead, inlineMd, codeNode, shuffle, toast } from "../lib/ui.js";
 import { store } from "../lib/store.js";
-import { recordActivity } from "../lib/activity.js";
+import { recordActivity, dayKey } from "../lib/activity.js";
+import { schedule, config, endOfDay } from "../lib/review.js";
 import { getFlashcards, getTopics } from "../data/index.js";
 import { currentField } from "../lib/field.js";
 import { TOPICS } from "../data/meta.js";
 
-const DAY = 24 * 60 * 60 * 1000;
 
 let keyHandler = null;
 
@@ -16,19 +17,15 @@ export function cleanup() {
   if (keyHandler) { document.removeEventListener("keydown", keyHandler); keyHandler = null; }
 }
 
+const newToday = () => {
+  const d = store.get("flash.newDay", null);
+  return d && d.k === dayKey() ? d.n : 0;
+};
+const newLeft = () => Math.max(0, config().newPerDay - newToday());
+
 function grade(srs, cardId, g) {
-  const e = srs[cardId] || { reps: 0, interval: 0, due: 0 };
-  if (g === "again") {
-    e.reps = 0;
-    e.interval = 0;
-    e.due = Date.now(); // ôn lại ngay trong phiên
-  } else {
-    if (g === "hard") e.interval = Math.max(1, Math.round(e.interval * 1.2));
-    if (g === "good") e.interval = e.interval ? Math.round(e.interval * 2.5) : 1;
-    if (g === "easy") e.interval = e.interval ? Math.round(e.interval * 4) : 3;
-    e.reps += 1;
-    e.due = Date.now() + e.interval * DAY;
-  }
+  if (!srs[cardId]) store.set("flash.newDay", { k: dayKey(), n: newToday() + 1 });
+  const e = schedule(srs[cardId] ?? {}, g);
   srs[cardId] = e;
   store.set("flash.srs", srs);
   return e;
@@ -44,7 +41,7 @@ function renderSetup(root) {
   const flashcards = getFlashcards(fieldKey);
   const page = h("div", { class: "page" });
   const srs = store.get("flash.srs", {});
-  const now = Date.now();
+  const now = endOfDay(); // hạn ôn tính theo ngày lịch, khớp trang Ôn hôm nay
 
   const due = flashcards.filter((c) => srs[c.id] && srs[c.id].due <= now);
   const fresh = flashcards.filter((c) => !srs[c.id]);
@@ -55,7 +52,7 @@ function renderSetup(root) {
   ));
 
   page.append(
-    h("dl", { class: "stat-row" }, [["Đến hạn ôn", due.length], ["Thẻ mới", fresh.length], ["Đã học", flashcards.length - fresh.length]].map(([label, n]) =>
+    h("dl", { class: "stat-row" }, [["Đến hạn ôn", due.length], ["Thẻ mới hôm nay", `${Math.min(fresh.length, newLeft())}/${fresh.length}`], ["Đã học", flashcards.length - fresh.length]].map(([label, n]) =>
       h("div", {}, h("dt", {}, label), h("dd", {}, String(n)))))
   );
 
@@ -78,7 +75,7 @@ function renderSetup(root) {
   }
 
   let mode = "smart";
-  const modeSmart = h("button", { class: "chip on" }, "Đến hạn + thẻ mới");
+  const modeSmart = h("button", { class: "chip on" }, `Đến hạn + thẻ mới (tối đa ${config().newPerDay} thẻ mới mỗi ngày)`);
   const modeAll = h("button", { class: "chip" }, "Tất cả (xáo trộn)");
   modeSmart.addEventListener("click", () => { mode = "smart"; modeSmart.classList.add("on"); modeAll.classList.remove("on"); });
   modeAll.addEventListener("click", () => { mode = "all"; modeAll.classList.add("on"); modeSmart.classList.remove("on"); });
@@ -95,11 +92,12 @@ function renderSetup(root) {
     if (!pool.length) { toast("Hãy chọn ít nhất một chủ đề.", "error"); return; }
     let session;
     if (mode === "smart") {
-      const now2 = Date.now();
+      const now2 = endOfDay();
       const dueCards = shuffle(pool.filter((c) => srs[c.id] && srs[c.id].due <= now2));
-      const freshCards = shuffle(pool.filter((c) => !srs[c.id]));
-      const rest = shuffle(pool.filter((c) => srs[c.id] && srs[c.id].due > now2));
-      session = [...dueCards, ...freshCards, ...rest];
+      // Thẻ chưa đến hạn không vào phiên: ôn sớm làm lệch lịch. Muốn ôn thêm thì chọn "Tất cả".
+      const freshCards = shuffle(pool.filter((c) => !srs[c.id])).slice(0, newLeft());
+      session = [...dueCards, ...freshCards];
+      if (!session.length) { toast("Hôm nay đã hết thẻ đến hạn và thẻ mới. Chọn “Tất cả” nếu muốn ôn thêm.", "info"); return; }
     } else {
       session = shuffle(pool);
     }

@@ -1782,6 +1782,21 @@ await check("G1–G3 — roadmap mục tiêu: hình dạng, câu hỏi tự ki�
 });
 
 // Bảng kỳ vọng
+// R1 — hàng đợi ôn (lib/review.js): mọi câu có id duy nhất và câu hỏi không rỗng, câu phỏng
+// vấn có đáp án mẫu. Lĩnh vực nào có sách cũng phải có câu để ôn.
+await check("R1 — hàng đợi ôn: id duy nhất, câu hỏi không rỗng, mọi lĩnh vực có sách đều có câu ôn", async () => {
+  const { GOALS } = await import("../js/data/goals.js");
+  const { buildItems, reviewProblems } = await import("../js/lib/review.js");
+  const { allDocs, allTracks, allInterviews, allFlashcards } = await import("../js/data/index.js");
+  const rctx = { goals: GOALS, tracks: allTracks, interviews: allInterviews, flashcards: allFlashcards, docs: allDocs };
+  const bad = reviewProblems(rctx);
+  const withItems = new Set([...buildItems(rctx).values()].map((i) => i.field));
+  for (const [id, f] of Object.entries(FIELD_DEFS)) {
+    if (f.unit && !withItems.has(id)) bad.push(`lĩnh vực "${id}" không có câu nào trong hàng đợi ôn`);
+  }
+  expect(!bad.length, bad.slice(0, 12).join("; "));
+});
+
 await check("Số lượng bản ghi khớp bảng kỳ vọng", () => {
   const actual = {};
   for (const f of new Set([...docs, ...flashcards, ...questions, ...interviews].map(fieldOf))) {
