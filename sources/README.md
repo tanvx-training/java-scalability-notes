@@ -44,7 +44,7 @@ Bốn nhóm, khớp các con đường học trong [`webapp/js/data/paths.js`](.
 
 ## Bản đồ hiện tại
 
-### `kubernetes/` — Kubernetes & Cloud (một lĩnh vực `kubernetes`, năm nguồn)
+### `kubernetes/` — Kubernetes & Cloud (một lĩnh vực `kubernetes`, sáu nguồn)
 
 | Thư mục | Lĩnh vực (`fields.js`) | Nội dung | Bản gốc trong `originals/` |
 |---|---|---|---|
@@ -52,6 +52,7 @@ Bốn nhóm, khớp các con đường học trong [`webapp/js/data/paths.js`](.
 | `kubernetes/kubernetes-in-action/` | `kubernetes` | Bản dịch *Kubernetes in Action* 2e (Lukša, Manning) — 17 chương, 184 ảnh | 18 PDF |
 | `kubernetes/ckad-study-guide/` | `kubernetes` | Bản dịch *CKAD Study Guide* 2e (Muschko, O'Reilly) — 23 chương + 2 phụ lục, 59 ảnh | 25 PDF |
 | `kubernetes/cka-study-guide/` | `kubernetes` | Bản dịch *CKA Study Guide* 2e (Muschko, O'Reilly) — 22 chương + phụ lục, 50 ảnh | 23 PDF |
+| `kubernetes/cks-study-guide/` | `kubernetes` | Bản dịch *CKS Study Guide* (Muschko, O'Reilly) — 7 chương + phụ lục đáp án, 36 ảnh | 8 PDF |
 | `kubernetes/kubernetes-up-and-running/` | `kubernetes` | Bản dịch *Kubernetes: Up and Running* 3e (Burns, Beda, Hightower, Evenson — O'Reilly) — 22 chương + phụ lục, 18 ảnh | 23 PDF |
 
 ### `java/` — Java Backend (thứ tự học khuyến nghị; `sysprog` là nền tuỳ chọn)

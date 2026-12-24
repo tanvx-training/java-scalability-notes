@@ -42,6 +42,7 @@ export const fieldGuides = {
       { id: "k8s-9", title: "Giáo trình CKA — 10 tuần", desc: "Góc nhìn admin: kubeadm, etcd, upgrade, troubleshooting (30 % đề). Khoảng nửa kiến thức trùng CKAD nên đi nhanh hơn ở tuần 4–7.", href: "#/roadmap/cka", done: { kind: "track", id: "cka" } },
       { id: "k8s-10", title: "Nước rút CKA với CKA Study Guide", desc: "Vòng ôn thứ hai, 6 tuần, bám sách luyện thi của Muschko: ưu tiên mục “Trọng tâm cho kỳ thi” và bấm giờ bài tập mẫu cuối chương.", href: "#/roadmap/ckabook", done: { kind: "track", id: "ckabook" } },
       { id: "k8s-11", title: "Giáo trình CKS — 10 tuần", desc: "Chỉ thi được khi CKA còn hiệu lực. Bảo mật chuyên sâu: CIS benchmark, AppArmor/seccomp, Trivy, Falco, audit logging.", href: "#/roadmap/cks", done: { kind: "track", id: "cks" } },
+      { id: "k8s-14", title: "Nước rút CKS với CKS Study Guide", desc: "Vòng ôn thứ hai, 5 tuần, bám sách luyện thi CKS của Muschko: ưu tiên mục “Những điểm cốt yếu cho kỳ thi”, bấm giờ bài tập mẫu cuối chương, tuần cuối bù phần đề mới hơn sách (SBOM, KubeLinter, Cilium).", href: "#/roadmap/cksbook", done: { kind: "track", id: "cksbook" } },
     ],
     method: [
       { title: "Gõ lại, không copy", desc: "Mọi lệnh và YAML trong bài học đều để gõ lại trên cluster của bạn. Nút Copy dành cho lúc tra cứu, không dành cho lúc học." },
@@ -677,7 +678,7 @@ export const trackGuides = {
     rhythm: "10 tuần theo 6 domain của đề: setup, hardening cluster, hardening hệ thống, pod security & secrets, admission, supply chain, runtime. Tuần 8 tổng hợp kịch bản tấn công–phòng thủ, tuần 9–10 luyện đề.",
     before: ["Đang giữ CKA còn hiệu lực — điều kiện bắt buộc để thi.", "Cài sẵn kube-bench, Trivy, Falco trên cluster tập.", "Đọc lại RBAC và NetworkPolicy từ CKA/CKAD."],
     during: ["Mỗi công cụ (AppArmor, seccomp, Falco) viết ít nhất một profile/rule của riêng bạn, không chỉ chạy ví dụ.", "Tuần 8: tự dựng một kịch bản tấn công rồi chặn — đây là cách nhớ lâu nhất.", "Tick khi tự làm lại được, kể cả những bước cài đặt tẻ nhạt."],
-    after: ["Thi thử; đọc thẻ “Trước giờ thi” CKS.", "Áp dụng Pod Security Admission và NetworkPolicy mặc định ở cluster công ty.", "Theo dõi thay đổi curriculum CKS — đề đổi nhanh hơn CKAD/CKA."],
+    after: ["Chạy track CKS Study Guide 5 tuần làm vòng ôn thứ hai.", "Thi thử; đọc thẻ “Trước giờ thi” CKS.", "Áp dụng Pod Security Admission và NetworkPolicy mặc định ở cluster công ty.", "Theo dõi thay đổi curriculum CKS — đề đổi nhanh hơn CKAD/CKA."],
   },
   k8sbook: {
     rhythm: "9 tuần, mỗi tuần 2 chương và 4 mục; mỗi mục nêu mục tiêu, chỉ đúng mục sách cần đọc, bẫy và câu tự kiểm tra. Đọc chương (40–60 phút) rồi trả lời câu tự kiểm tra bằng lời của mình.",
@@ -696,6 +697,12 @@ export const trackGuides = {
     before: ["Đã hoàn thành lộ trình CKA — track này ôn và bấm giờ, không dạy từ đầu.", "Cluster nhiều node sẵn sàng để làm bài tập mẫu.", "Đọc chương 1 (luật chơi phòng thi) trước tuần 1."],
     during: ["Làm bài tập mẫu TRƯỚC khi đọc lời giải ở Phụ lục A.", "Bấm giờ mỗi bài; ghi lại bài nào vượt thời gian để ôn tuần 6.", "Đối chiếu “Trọng tâm cho kỳ thi” với tuần tương ứng của track CKA."],
     after: ["Thi thử lần cuối; đọc thẻ “Trước giờ thi” CKA.", "Đăng ký thi trong 2 tuần sau khi xong track — để kiến thức còn nóng."],
+  },
+  cksbook: {
+    rhythm: "5 tuần, 4 mục mỗi tuần bám 7 chương sách luyện thi CKS: mỗi mục ưu tiên phần “Những điểm cốt yếu cho kỳ thi” rồi làm “Bài tập mẫu” cuối chương có bấm giờ; đáp án ở Phụ lục A.",
+    before: ["Đã đậu CKA và hoàn thành lộ trình CKS — track này ôn và bấm giờ, không dạy từ đầu.", "Cluster kubeadm mà bạn sửa được static pod manifest, với CNI hỗ trợ NetworkPolicy.", "Cài sẵn kube-bench, Trivy và Falco trên node tập."],
+    during: ["Làm bài tập mẫu TRƯỚC khi đọc lời giải ở Phụ lục A.", "Sao lưu `kube-apiserver.yaml` ra ngoài thư mục manifests trước mỗi lần sửa.", "Đọc phần **Bẫy** của từng mục: sách viết năm 2023, một số cú pháp đã đổi."],
+    after: ["Thi thử tới khi ổn định ≥ 80 %; đọc thẻ “Trước giờ thi” CKS.", "Làm lại các bài vượt giờ trong ngân hàng đề CKS."],
   },
   kuar: {
     rhythm: "9 tuần, 4 mục mỗi tuần; mỗi tuần một bài thực hành trên cluster thật. Tuần 2 đọc Phụ lục (tự dựng cluster) ngay sau chương 3 thay vì để cuối sách.",
@@ -916,6 +923,10 @@ export const groupGuides = {
   "CKA Study Guide (Muschko, O'Reilly)": {
     howToRead: "Sách luyện thi bám curriculum CKA: đọc SAU giáo trình CKA làm vòng ôn thứ hai. Mỗi chương ưu tiên mục “Trọng tâm cho kỳ thi” rồi làm “Bài tập mẫu” có bấm giờ; đáp án ở Phụ lục A — đọc sau khi tự làm.",
     pace: "4 chương mỗi tuần trong 6 tuần theo track “CKA Study Guide”.",
+  },
+  "CKS Study Guide (Muschko, O'Reilly)": {
+    howToRead: "Sách luyện thi bám 6 domain của đề CKS: đọc SAU giáo trình CKS làm vòng ôn thứ hai, hoặc đọc đúng chương mà chip 📖 trong tuần giáo trình trỏ tới. Mỗi chương ưu tiên mục “Những điểm cốt yếu cho kỳ thi” rồi làm “Bài tập mẫu” có bấm giờ; đáp án ở Phụ lục A — đọc sau khi tự làm. Sách viết năm 2023 nên đọc kèm phần Bẫy của track để biết chỗ đã đổi.",
+    pace: "7 chương trong 5 tuần theo track “CKS Study Guide”; mỗi chương dài gấp đôi chương CKAD/CKA nên chia thành 3–4 mục.",
   },
   "Kubernetes: Up and Running (O'Reilly)": {
     howToRead: "Cuốn nhập môn của các tác giả từ Google: đọc trước hoặc song song giáo trình CKAD theo track “Kubernetes: Up and Running” 9 tuần. Phụ lục (tự dựng cluster) đọc ở tuần 2 ngay sau chương 3.",

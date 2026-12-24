@@ -3,6 +3,7 @@
 import lessonK8sbook from "./lesson-k8sbook.js";
 import lessonCkadbook from "./lesson-ckadbook.js";
 import lessonCkabook from "./lesson-ckabook.js";
+import lessonCksbook from "./lesson-cksbook.js";
 import lessonKuar from "./lesson-kuar.js";
 import lessonSysprog from "./lesson-sysprog.js";
 import lessonSpringsec from "./lesson-springsec.js";
@@ -37,6 +38,7 @@ export const LESSON_ANSWERS = {
   ...lessonK8sbook,
   ...lessonCkadbook,
   ...lessonCkabook,
+  ...lessonCksbook,
   ...lessonKuar,
   ...lessonSysprog,
   ...lessonSpringsec,

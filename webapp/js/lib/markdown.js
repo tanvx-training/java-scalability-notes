@@ -229,7 +229,7 @@ export function renderMarkdown(md, opts = {}) {
         const l = lines[i];
         const m = l.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
         if (m && !/^\s*(?:-{3,}|\*{3,})\s*$/.test(l)) {
-          items.push({ indent: m[1].length, ordered: /\d/.test(m[2]), text: [m[3]] });
+          items.push({ indent: m[1].length, ordered: /\d/.test(m[2]), num: parseInt(m[2], 10), text: [m[3]] });
           i++;
         } else if (l.trim() && /^\s{2,}/.test(l) && items.length) {
           items[items.length - 1].text.push(l.trim()); // dòng nối tiếp của item
@@ -267,7 +267,9 @@ function buildList(items, start) {
   if (start >= items.length) return "";
   const baseIndent = items[start].indent;
   const ordered = items[start].ordered;
-  let html = ordered ? "<ol>" : "<ul>";
+  // Danh sách bị khối code/đoạn văn ngắt giữa chừng: phần sau phải giữ số thứ tự của nguồn.
+  const first = items[start].num;
+  let html = !ordered ? "<ul>" : first === 1 ? "<ol>" : `<ol start="${first}">`;
   let k = start;
   while (k < items.length && items[k].indent >= baseIndent) {
     if (items[k].indent > baseIndent + 1) {
