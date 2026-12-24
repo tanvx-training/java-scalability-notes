@@ -150,12 +150,16 @@ export function renderMarkdown(md, opts = {}) {
     if (!line.trim()) { i++; continue; }
 
     // Fenced code
-    const fence = line.match(/^```(\S*)\s*$/);
+    // Khối code trong mục danh sách được thụt lề trong nguồn: bỏ đúng phần thụt của dòng mở.
+    const fence = line.match(/^(\s*)```(\S*)\s*$/);
     if (fence) {
-      const lang = fence[1];
+      const pad = fence[1].length;
+      const lang = fence[2];
+      const isClose = (l) => /^\s*```\s*$/.test(l) && l.search(/\S/) <= pad;
+      const dedent = (l) => l.slice(Math.min(pad, Math.max(0, l.search(/\S|$/))));
       const buf = [];
       i++;
-      while (i < lines.length && !/^```\s*$/.test(lines[i])) { buf.push(lines[i]); i++; }
+      while (i < lines.length && !isClose(lines[i])) { buf.push(dedent(lines[i])); i++; }
       i++; // bỏ dòng đóng
       if (lang.toLowerCase() === "mermaid") {
         // Nguồn mermaid giữ trong <pre> (fallback khi chưa/không render được);
@@ -228,9 +232,22 @@ export function renderMarkdown(md, opts = {}) {
       while (i < lines.length) {
         const l = lines[i];
         const m = l.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
-        if (m && !/^\s*(?:-{3,}|\*{3,})\s*$/.test(l)) {
+        const open = m && m[3].match(/^```(\S*)\s*$/);
+        if (open) {
+          // "1. ```java": khối code là nội dung của chính mục đó
+          const pad = l.indexOf("```"), buf = [];
+          i++;
+          while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+            buf.push(lines[i].slice(Math.min(pad, Math.max(0, lines[i].search(/\S|$/)))));
+            i++;
+          }
+          i++;
+          items.push({ indent: m[1].length, ordered: /\d/.test(m[2]), num: parseInt(m[2], 10), text: [], block: codeBlockHtml(buf.join("\n"), open[1]) });
+        } else if (m && !/^\s*(?:-{3,}|\*{3,})\s*$/.test(l)) {
           items.push({ indent: m[1].length, ordered: /\d/.test(m[2]), num: parseInt(m[2], 10), text: [m[3]] });
           i++;
+        } else if (/^\s*```\S*\s*$/.test(l)) {
+          break; // khối code kết thúc danh sách; phần sau giữ số thứ tự nhờ `start`
         } else if (l.trim() && /^\s{2,}/.test(l) && items.length) {
           items[items.length - 1].text.push(l.trim()); // dòng nối tiếp của item
           i++;
@@ -251,7 +268,7 @@ export function renderMarkdown(md, opts = {}) {
     while (
       i < lines.length &&
       lines[i].trim() &&
-      !/^(#{1,6}\s|```|\s*>|\s*(?:[-*+]|\d+[.)])\s|\s*(?:-{3,}|\*{3,}|_{3,})\s*$)/.test(lines[i]) &&
+      !/^(#{1,6}\s|\s*```|\s*>|\s*(?:[-*+]|\d+[.)])\s|\s*(?:-{3,}|\*{3,}|_{3,})\s*$)/.test(lines[i]) &&
       !(lines[i].includes("|") && isTableSep(lines[i + 1]))
     ) {
       buf.push(lines[i]);
@@ -286,7 +303,7 @@ function buildList(items, start) {
       text = `<input type="checkbox" disabled${checked ? " checked" : ""} /> ${inline(task[2])}`;
       html += `<li class="task${checked ? " done" : ""}">${text}</li>`;
     } else {
-      html += `<li>${inline(text)}</li>`;
+      html += `<li>${inline(text)}${items[k].block ?? ""}</li>`;
     }
     k++;
   }
