@@ -1,7 +1,7 @@
 // Liên kết chéo: tuần của giáo trình chứng chỉ → chương sách.
 //
-// Bốn cuốn dùng CHUNG bảng này: Kubernetes in Action (k8sbook-*), CKAD Study
-// Guide (ckadbook-*), CKA Study Guide (ckabook-*) và Kubernetes: Up and
+// Năm cuốn dùng CHUNG bảng này: Kubernetes in Action (k8sbook-*), CKAD Study
+// Guide (ckadbook-*), CKA Study Guide (ckabook-*), CKS Study Guide (cksbook-*, chỉ nối vào track cks) và Kubernetes: Up and
 // Running (kuar-*). CKAD Study Guide chỉ nối vào track ckad, đặt CUỐI mỗi
 // mảng để chip cũ không đổi chỗ. Đây là MỘT object,
 // mỗi id tuần đúng MỘT khoá — viết một tuần thành hai khoá cho hai cuốn là lỗi
@@ -38,7 +38,12 @@ export const bookCrossref = {
   "cka-w9": ["ckabook-01", "ckabook-A"],
 
   // ----- CKS -----
-  "cks-w2": ["kuar-14"],
-  "cks-w4": ["k8sbook-08", "kuar-19"],
-  "cks-w5": ["kuar-20"],
+  "cks-w1": ["cksbook-02"],
+  "cks-w2": ["kuar-14", "cksbook-03"],
+  "cks-w3": ["cksbook-04"],
+  "cks-w4": ["k8sbook-08", "kuar-19", "cksbook-05"],
+  "cks-w5": ["kuar-20", "cksbook-05"],
+  "cks-w6": ["cksbook-06"],
+  "cks-w7": ["cksbook-07"],
+  "cks-w9": ["cksbook-01", "cksbook-A"],
 };

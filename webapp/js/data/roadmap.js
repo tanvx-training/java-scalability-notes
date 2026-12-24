@@ -1,5 +1,5 @@
 // Lộ trình học nhiều track (3 chứng chỉ Kubernetes, đọc sách Kubernetes in
-// Action, đọc sách CKAD Study Guide, đọc sách CKA Study Guide, đọc sách
+// Action, đọc sách CKAD Study Guide, đọc sách CKA Study Guide, đọc sách CKS Study Guide, đọc sách
 // Kubernetes: Up and Running, lập
 // trình hệ thống, đọc sách Spring Security in Action, đọc sách Modern
 // Concurrency in Java, đọc sách Designing Data-Intensive Applications,
@@ -19,6 +19,7 @@
 //   kubernetes/roadmap-kia-part{1,2}.js     (Tuần 1–5 / 6–9)        — 30 mục  (Kubernetes in Action)
 //   kubernetes/roadmap-ckadbook.js          (Tuần 1–6)              — 24 mục  (CKAD Study Guide)
 //   kubernetes/roadmap-ckabook.js           (Tuần 1–6)              — 24 mục  (CKA Study Guide)
+//   kubernetes/roadmap-cksbook.js           (Tuần 1–5)              — 20 mục  (CKS Study Guide)
 //   kubernetes/roadmap-kuar-part{1,2}.js    (Tuần 1–5 / 6–9)        — 36 mục  (Kubernetes: Up and Running)
 //   sysprog/roadmap-part{1,2}.js            (Tuần 1–5 / 6–10)       — 50 mục
 //   spring-security/roadmap-part{1,2}.js    (Tuần 1–5 / 6–9)        — 30 mục
@@ -57,6 +58,7 @@ import { k8sbookWeeksPart1 } from "./kubernetes/roadmap-kia-part1.js";
 import { k8sbookWeeksPart2 } from "./kubernetes/roadmap-kia-part2.js";
 import { ckadbookWeeks } from "./kubernetes/roadmap-ckadbook.js";
 import { ckabookWeeks } from "./kubernetes/roadmap-ckabook.js";
+import { cksbookWeeks } from "./kubernetes/roadmap-cksbook.js";
 import { kuarWeeksPart1 } from "./kubernetes/roadmap-kuar-part1.js";
 import { kuarWeeksPart2 } from "./kubernetes/roadmap-kuar-part2.js";
 import { springsecWeeksPart1 } from "./spring-security/roadmap-part1.js";
@@ -178,6 +180,17 @@ export const tracks = [
     desc: "Vòng ôn thứ hai, chạy SAU giáo trình CKA: 6 tuần bám 22 chương sách luyện thi của O'Reilly, mỗi mục ưu tiên phần 'Trọng tâm cho kỳ thi' và giao bài tập mẫu cuối chương để bấm giờ.",
     prereq: "Khuyến nghị: đã hoàn thành lộ trình CKA. Track này ôn lại và bấm giờ, không dạy từ đầu.",
     weeks: ckabookWeeks,
+  },
+  {
+    id: "cksbook",
+    field: "kubernetes",
+    label: "CKS Study Guide",
+    icon: "📕",
+    name: "Nước rút CKS với CKS Study Guide (Muschko)",
+    durationWeeks: 5,
+    desc: "Vòng ôn thứ hai, chạy SAU giáo trình CKS: 5 tuần bám 7 chương sách luyện thi của O'Reilly, mỗi mục ưu tiên phần 'Những điểm cốt yếu cho kỳ thi', giao bài tập mẫu để bấm giờ và chỉ rõ chỗ sách 2023 lệch với đề hiện hành.",
+    prereq: "Khuyến nghị: đã đậu CKA và hoàn thành lộ trình CKS. Track này ôn lại và bấm giờ, không dạy từ đầu.",
+    weeks: cksbookWeeks,
   },
   {
     id: "kuar",

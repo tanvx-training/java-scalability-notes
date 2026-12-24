@@ -16,7 +16,7 @@ export const FIELDS = {
     icon: "☸️",
     short: "K8s",
     unit: "Ch.",
-    desc: "Luyện thi CKAD, CKA, CKS: giáo trình theo tuần, tra cứu kubectl, flashcards, trắc nghiệm, thi thử trắc nghiệm; phần làm bằng tay (chương trình theo buổi, đề mock, ngân hàng 532 bài kiểu đề thi) nằm ở mục Thực hành — kèm bốn bản dịch Kubernetes in Action, CKAD Study Guide, CKA Study Guide và Kubernetes: Up and Running để đọc sâu.",
+    desc: "Luyện thi CKAD, CKA, CKS: giáo trình theo tuần, tra cứu kubectl, flashcards, trắc nghiệm, thi thử trắc nghiệm; phần làm bằng tay (chương trình theo buổi, đề mock, ngân hàng 532 bài kiểu đề thi) nằm ở mục Thực hành — kèm năm bản dịch Kubernetes in Action, CKAD Study Guide, CKA Study Guide, CKS Study Guide và Kubernetes: Up and Running để đọc sâu.",
     certFilter: true,
     modules: ["dashboard", "guide", "certs", "roadmap", "docs", "commands",
               "flashcards", "quiz", "exam"],

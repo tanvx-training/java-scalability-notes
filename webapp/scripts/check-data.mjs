@@ -32,11 +32,12 @@ const EXPECTED = {
     // 25 gốc + 25 tài liệu CKAD Study Guide (23 chương + 2 phụ lục) + 23 chương
     // CKA Study Guide (Muschko, O'Reilly) + 23 chương
     // Kubernetes: Up and Running, ấn bản 3 (Burns, Beda, Hightower, Evenson — O'Reilly).
+    // + 8 tài liệu CKS Study Guide (7 chương + phụ lục đáp án).
     // 25 gốc = 7 tài liệu luyện thi tự biên + 18 chương Kubernetes in Action ấn bản 2.
-    "docs:kubernetes": 96,
-    // 184 gốc + 24 nước rút CKAD Study Guide + 24 nước rút CKA Study Guide + 36 đọc Kubernetes: Up and Running
+    "docs:kubernetes": 104,
+    // 184 gốc + 24 nước rút CKAD Study Guide + 24 nước rút CKA Study Guide + 20 nước rút CKS Study Guide + 36 đọc Kubernetes: Up and Running
     // (trong 184 gốc, lộ trình đọc Kubernetes in Action là 36 mục = 9 tuần × 4).
-    "roadmap-items:kubernetes": 274,
+    "roadmap-items:kubernetes": 294,
     "flashcards:kubernetes": 84,
     "questions:kubernetes": 110,
     // Lĩnh vực Java chỉ có tài liệu, không có lộ trình/flashcard/trắc nghiệm.
@@ -545,7 +546,7 @@ await check("Tài nguyên của ma trận là URL http(s)", () => {
 //
 // Mỗi cuốn sách: tiền tố doc id → tiền tố id tuần của track đọc chính cuốn đó.
 // Thêm cuốn thứ tư chỉ phải thêm một dòng ở đây.
-const BOOK_PREFIXES = { "k8sbook-": "kb-w", "ckadbook-": "cd-w", "ckabook-": "cb-w", "kuar-": "ku-w" };
+const BOOK_PREFIXES = { "k8sbook-": "kb-w", "ckadbook-": "cd-w", "ckabook-": "cb-w", "cksbook-": "cs-w", "kuar-": "ku-w" };
 
 await check("bookCrossref trỏ tới tuần và tài liệu có thật", () => {
   const docIds = new Set(docs.map((d) => d.id));

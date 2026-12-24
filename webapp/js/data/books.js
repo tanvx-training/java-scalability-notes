@@ -8,5 +8,6 @@ export const BOOKS = {
   "Kubernetes in Action (Lukša, Manning)": { short: "KIA",       unit: "Ch." },
   "CKAD Study Guide (Muschko, O'Reilly)":  { short: "CKAD SG",   unit: "Ch." },
   "CKA Study Guide (Muschko, O'Reilly)":   { short: "CKA SG",    unit: "Ch." },
+  "CKS Study Guide (Muschko, O'Reilly)":   { short: "CKS SG",    unit: "Ch." },
   "Kubernetes: Up and Running (O'Reilly)": { short: "KUAR",      unit: "Ch." },
 };
