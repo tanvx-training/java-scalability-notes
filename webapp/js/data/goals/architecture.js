@@ -1,0 +1,81 @@
+// Roadmap "Kiến trúc và thiết kế": Learning Domain-Driven Design (ddd) và Software Architecture with Spring (sa-spring).
+// Xếp theo năng lực cần có, không theo mục lục.
+
+import { n } from "./node.js";
+
+export const architecture = {
+  id: "architecture",
+  title: "Kiến trúc và thiết kế",
+  kind: "Làm chủ",
+  tone: "slate",
+  desc: "Từ việc hiểu nghiệp vụ tới quyết định kiến trúc: chia bounded context, chọn cách hiện thực và phong cách kiến trúc, ghi quyết định thành ADR và giữ nó đúng khi hệ thống thay đổi.",
+  outcome: "Nhận một hệ thống nghiệp vụ, bạn chia được nó thành bounded context, chọn kiểu kiến trúc có lý do ghi thành ADR, và bảo vệ được lựa chọn đó trước câu hỏi về đánh đổi.",
+  sections: [
+    { id: "domain", title: "Hiểu nghiệp vụ và vạch ranh giới", nodes: [
+      n("subdomain", "Phân loại subdomain", "Với mỗi mảng nghiệp vụ, bạn nói được nó là core, generic hay supporting và vì sao nên tự làm, mua hay thuê ngoài không?",
+        { docs: ["ddd-01"], weeks: ["ddd:dm-w1"] }),
+      n("language", "Ubiquitous language và EventStorming", "Bạn làm cách nào để lấy được domain knowledge từ người hiểu nghiệp vụ mà không qua nhiều lớp dịch?",
+        { docs: ["ddd-02", "ddd-12"], weeks: ["ddd:dm-w1", "ddd:dm-w6"] }),
+      n("boundary", "Cắt bounded context", "Bạn dựa vào dấu hiệu nào để tách hay gộp hai bounded context?",
+        { docs: ["ddd-03"], weeks: ["ddd:dm-w2"] }),
+      n("contextmap", "Context map và pattern tích hợp", "Giữa hai context có quyền lực lệch nhau, bạn chọn conformist, ACL hay open-host dựa trên điều gì?",
+        { docs: ["ddd-04"], weeks: ["ddd:dm-w2"] }),
+    ] },
+    { id: "decide", title: "Ra quyết định kiến trúc", nodes: [
+      n("principles", "Nguyên tắc nền và các phong cách kiến trúc", "Bạn giải thích được coupling, cohesion và đánh đổi của từng phong cách kiến trúc phổ biến không?",
+        { docs: ["saspring-01"], weeks: ["sa-spring:sa-w1"] }),
+      n("context", "System context, yêu cầu và sơ đồ C4", "Yêu cầu phi chức năng nào đang thực sự quyết định kiến trúc của bạn, và đo bằng gì?",
+        { docs: ["saspring-03"], weeks: ["sa-spring:sa-w2"] }),
+      n("adr", "Đánh giá trade-off và viết ADR", "Một ADR của bạn có nêu bối cảnh, các phương án đã loại, hệ quả và điều kiện xem lại không?",
+        { docs: ["saspring-02"], weeks: ["sa-spring:sa-w1"] }),
+    ] },
+    { id: "inside", title: "Thiết kế bên trong một context", nodes: [
+      n("simplelogic", "Transaction script và active record", "Khi nào logic đơn giản là đủ, và một script hỏng tính transaction theo những cách nào?",
+        { docs: ["ddd-05"], weeks: ["ddd:dm-w3"] }),
+      n("model", "Domain model và aggregate", "Dữ liệu nào phải nằm trong cùng một aggregate, và vì sao mỗi transaction chỉ sửa một aggregate?",
+        { docs: ["ddd-06"], weeks: ["ddd:dm-w3"] }),
+      n("timedim", "Event sourcing", "Lợi ích nào của event sourcing đủ để trả giá cho độ phức tạp của nó trong trường hợp của bạn?",
+        { docs: ["ddd-07"], weeks: ["ddd:dm-w4"] }),
+      n("layers", "Layered, ports and adapters, CQRS", "Với pattern business logic đã chọn, kiến trúc và testing strategy nào đi kèm, và vì sao?",
+        { docs: ["ddd-08", "ddd-10"], more: ["saspring-04"], weeks: ["ddd:dm-w4", "ddd:dm-w5"] }),
+    ] },
+    { id: "style", title: "Chọn phong cách kiến trúc và giao tiếp", nodes: [
+      n("monolith", "Monolith và client-server", "Với hệ thống và đội của bạn, điều gì cụ thể sẽ buộc phải rời monolith?",
+        { docs: ["saspring-04", "saspring-05"], weeks: ["sa-spring:sa-w2", "sa-spring:sa-w3"] }),
+      n("micro", "Ranh giới microservice", "Vì sao mọi microservice là bounded context mà chiều ngược lại không đúng?",
+        { docs: ["ddd-14", "saspring-06"], weeks: ["sa-spring:sa-w3", "ddd:dm-w7"] }),
+      n("cloud", "Discovery, gateway, config và resilience", "Khi một service phía sau chậm hoặc chết, cơ chế nào ngăn lỗi lan, và bạn cấu hình nó ở đâu?",
+        { docs: ["saspring-07"], weeks: ["sa-spring:sa-w4"] }),
+      n("events", "Thiết kế tích hợp event-driven", "Bạn chọn event notification, event-carried state transfer hay domain event dựa trên điều gì?",
+        { docs: ["ddd-15", "saspring-08"], weeks: ["sa-spring:sa-w5", "ddd:dm-w8"] }),
+      n("delivery", "Outbox, saga và dịch mô hình", "Làm sao cập nhật database và phát event mà không mất cái nào khi tiến trình sập giữa chừng?",
+        { docs: ["ddd-09"], more: ["saspring-08"], weeks: ["ddd:dm-w5"] }),
+      n("pipes", "Pipe and filter và serverless", "Loại việc nào hợp batch nhiều bước hoặc function, và đổi lại bạn chịu ràng buộc gì?",
+        { docs: ["saspring-09"], weeks: ["sa-spring:sa-w6"], opt: true }),
+    ] },
+    { id: "quality", title: "Giữ thuộc tính chất lượng", nodes: [
+      n("security", "Security và OAuth2/OIDC", "Trong kiến trúc của bạn, ai xác thực, ai phân quyền, và token được kiểm ở đâu?",
+        { docs: ["saspring-10"], weeks: ["sa-spring:sa-w7"] }),
+      n("verify", "Observability và testing", "Khi một request đi qua nhiều service bị lỗi, bạn lần ra bằng gì, và test nào đã nên bắt được nó?",
+        { docs: ["saspring-11", "saspring-12"], weeks: ["sa-spring:sa-w8"] }),
+      n("speed", "Hiệu năng: JVM, cache, reactive", "Bạn đo gì trước khi quyết định tinh chỉnh GC, thêm cache hay đổi mô hình xử lý?",
+        { docs: ["saspring-13"], weeks: ["sa-spring:sa-w9"], opt: true }),
+      n("ship", "Kubernetes và CI/CD", "Kiến trúc của bạn có cho phép mỗi phần được build và deploy độc lập không, và khi nào Kubernetes là thừa?",
+        { docs: ["saspring-14", "saspring-15"], weeks: ["sa-spring:sa-w10"] }),
+    ] },
+    { id: "evolve", title: "Tiến hoá và bảo vệ thiết kế", nodes: [
+      n("change", "Tiến hoá và hiện đại hoá", "Dấu hiệu nào báo rằng một quyết định cũ không còn đúng, và bạn sửa nó từng bước ra sao?",
+        { docs: ["ddd-11", "ddd-13"], weeks: ["ddd:dm-w6", "ddd:dm-w7"] }),
+      n("mesh", "Dữ liệu phân tích và data mesh", "Vì sao đội phân tích không nên đọc thẳng database vận hành, và ai sở hữu dữ liệu phân tích?",
+        { docs: ["ddd-16"], weeks: ["ddd:dm-w8"], opt: true }),
+      n("defense", "Bảo vệ lựa chọn bằng một nghiên cứu tình huống", "Bạn chỉ ra được một chỗ thiết kế của mình có thể là over-engineering hoặc cắt sai ranh giới, và cách bạn sẽ biết điều đó không?",
+        { docs: ["ddd-A"], more: ["saspring-02", "ddd-10"], weeks: ["ddd:dm-w8"] }),
+    ] },
+  ],
+  finish: [
+    { label: "Phỏng vấn: Domain-Driven Design", href: "#/interview", field: "ddd" },
+    { label: "Trắc nghiệm: Domain-Driven Design", href: "#/quiz", field: "ddd" },
+    { label: "Phỏng vấn: Software Architecture with Spring", href: "#/interview", field: "sa-spring" },
+    { label: "Trắc nghiệm: Software Architecture with Spring", href: "#/quiz", field: "sa-spring" },
+  ],
+};

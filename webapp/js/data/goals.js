@@ -26,6 +26,10 @@
 import { ckad, cka, cks, java, spring, data } from "./goals/core.js";
 import { concurrency, jvm, sysprog, postgres, kafka, springsec, jpa } from "./goals/focus.js";
 import { flashsale, senior } from "./goals/paths.js";
+import { devops } from "./goals/devops.js";
+import { architecture } from "./goals/architecture.js";
+import { ai } from "./goals/ai.js";
+import { cloudspring } from "./goals/cloudspring.js";
 
 // Thứ tự nhóm trên trang danh sách.
 export const GOAL_KINDS = [
@@ -36,6 +40,6 @@ export const GOAL_KINDS = [
   { id: "Dài hạn", note: "Kế hoạch nhiều tháng gom các roadmap ngắn hơn." },
 ];
 
-export const GOALS = [ckad, cka, cks, java, spring, data, concurrency, jvm, jpa, springsec, postgres, kafka, sysprog, flashsale, senior];
+export const GOALS = [ckad, cka, cks, java, spring, data, devops, architecture, ai, concurrency, jvm, jpa, springsec, cloudspring, postgres, kafka, sysprog, flashsale, senior];
 
 export const getGoal = (id) => GOALS.find((g) => g.id === id) ?? null;

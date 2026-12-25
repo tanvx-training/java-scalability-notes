@@ -237,7 +237,7 @@ export default {
     ],
   },
   "dm-w8-3": {
-    a: "Bốn nguyên lý là phân rã dữ liệu theo domain, dữ liệu như một sản phẩm, trao quyền tự chủ và xây dựng hệ sinh thái với quản trị liên bang. Ranh giới sở hữu của mô hình phân tích khớp với bounded context, nên cùng một team chịu trách nhiệm cả OLTP lẫn OLAP. Phục vụ dữ liệu theo mô hình khác mô hình vận hành chính là open-host service, trong đó mô hình phân tích là một published language bổ sung; CQRS giúp sinh mô hình này và phục vụ nhiều phiên bản cùng lúc.",
+    a: "Bốn nguyên lý là phân rã dữ liệu theo domain, dữ liệu như một sản phẩm, trao quyền tự chủ và xây dựng hệ sinh thái với federated governance. Ranh giới sở hữu của mô hình phân tích khớp với bounded context, nên cùng một team chịu trách nhiệm cả OLTP lẫn OLAP. Phục vụ dữ liệu theo mô hình khác mô hình vận hành chính là open-host service, trong đó mô hình phân tích là một published language bổ sung; CQRS giúp sinh mô hình này và phục vụ nhiều phiên bản cùng lúc.",
     k: [
       "Bốn nguyên lý: theo domain, dữ liệu là sản phẩm, tự chủ, hệ sinh thái",
       "Bounded context sở hữu cả mô hình OLTP lẫn OLAP",

@@ -37,6 +37,10 @@ import goalSpringsec from "./goal-springsec.js";
 import goalPostgres from "./goal-postgres.js";
 import goalKafka from "./goal-kafka.js";
 import goalSysprog from "./goal-sysprog.js";
+import goalDevops from "./goal-devops.js";
+import goalArchitecture from "./goal-architecture.js";
+import goalAi from "./goal-ai.js";
+import goalCloudspring from "./goal-cloudspring.js";
 
 // Khoá: id mục bài học.
 export const LESSON_ANSWERS = {
@@ -81,4 +85,8 @@ export const GOAL_ANSWERS = {
   ...goalPostgres,
   ...goalKafka,
   ...goalSysprog,
+  ...goalDevops,
+  ...goalArchitecture,
+  ...goalAi,
+  ...goalCloudspring,
 };

@@ -709,6 +709,8 @@ export const fieldGuides = {
           id: "ai-engineering"
         }
       },
+      { id: "ai-6", title: "Flashcard và trắc nghiệm theo chủ đề", desc: "42 thẻ và 42 câu có giải thích, chia 6 chủ đề bám 10 chương. Học xong phần nào thì ôn thẻ rồi làm câu của chủ đề đó; mục tiêu gặp 70 % ngân hàng và đúng từ 70 %.", href: "#/quiz", done: { kind: "quiz", seenPct: 70, accuracy: 70 } },
+      { id: "ai-7", title: "Tự phỏng vấn", desc: "24 câu tự luận, 6 chủ đề × 4 cấp độ. Trả lời thành lời trước khi lật đáp án mẫu; bảng tổng kết cho biết bạn rụng ở cấp nào.", href: "#/interview", done: { kind: "interview", seenPct: 50, passPct: 70 } },
       {
         id: "ai-5",
         title: "Đọc trọn 10 chương",
@@ -794,6 +796,8 @@ export const fieldGuides = {
           readPct: 100
         }
       },
+      { id: "do-6", title: "Flashcard và trắc nghiệm theo chủ đề", desc: "42 thẻ và 42 câu có giải thích, chia 6 chủ đề bám 11 chương. Học xong phần nào thì ôn thẻ rồi làm câu của chủ đề đó; mục tiêu gặp 70 % ngân hàng và đúng từ 70 %.", href: "#/quiz", done: { kind: "quiz", seenPct: 70, accuracy: 70 } },
+      { id: "do-7", title: "Tự phỏng vấn", desc: "24 câu tự luận, 6 chủ đề × 4 cấp độ. Trả lời thành lời trước khi lật đáp án mẫu; bảng tổng kết cho biết bạn rụng ở cấp nào.", href: "#/interview", done: { kind: "interview", seenPct: 50, passPct: 70 } },
       {
         id: "do-5",
         title: "Dựng lại hạ tầng của một dự án thật từ con số không",
@@ -879,6 +883,8 @@ export const fieldGuides = {
           readPct: 100
         }
       },
+      { id: "cn-6", title: "Flashcard và trắc nghiệm theo chủ đề", desc: "42 thẻ và 42 câu có giải thích, chia 6 chủ đề bám 16 chương. Học xong phần nào thì ôn thẻ rồi làm câu của chủ đề đó; mục tiêu gặp 70 % ngân hàng và đúng từ 70 %.", href: "#/quiz", done: { kind: "quiz", seenPct: 70, accuracy: 70 } },
+      { id: "cn-7", title: "Tự phỏng vấn", desc: "24 câu tự luận, 6 chủ đề × 4 cấp độ. Trả lời thành lời trước khi lật đáp án mẫu; bảng tổng kết cho biết bạn rụng ở cấp nào.", href: "#/interview", done: { kind: "interview", seenPct: 50, passPct: 70 } },
       {
         id: "cn-5",
         title: "Đưa một service của chính bạn đi hết đường",
@@ -965,6 +971,8 @@ export const fieldGuides = {
           readPct: 100
         }
       },
+      { id: "sa-6", title: "Flashcard và trắc nghiệm theo chủ đề", desc: "42 thẻ và 42 câu có giải thích, chia 6 chủ đề bám 15 chương. Học xong phần nào thì ôn thẻ rồi làm câu của chủ đề đó; mục tiêu gặp 70 % ngân hàng và đúng từ 70 %.", href: "#/quiz", done: { kind: "quiz", seenPct: 70, accuracy: 70 } },
+      { id: "sa-7", title: "Tự phỏng vấn", desc: "24 câu tự luận, 6 chủ đề × 4 cấp độ. Trả lời thành lời trước khi lật đáp án mẫu; bảng tổng kết cho biết bạn rụng ở cấp nào.", href: "#/interview", done: { kind: "interview", seenPct: 50, passPct: 70 } },
       {
         id: "sa-5",
         title: "Hồ sơ kiến trúc cho hệ thống bạn đang làm",
@@ -1048,6 +1056,8 @@ export const fieldGuides = {
           readPct: 100
         }
       },
+      { id: "dm-6", title: "Flashcard và trắc nghiệm theo chủ đề", desc: "42 thẻ và 42 câu có giải thích, chia 6 chủ đề bám 16 chương. Học xong phần nào thì ôn thẻ rồi làm câu của chủ đề đó; mục tiêu gặp 70 % ngân hàng và đúng từ 70 %.", href: "#/quiz", done: { kind: "quiz", seenPct: 70, accuracy: 70 } },
+      { id: "dm-7", title: "Tự phỏng vấn", desc: "24 câu tự luận, 6 chủ đề × 4 cấp độ. Trả lời thành lời trước khi lật đáp án mẫu; bảng tổng kết cho biết bạn rụng ở cấp nào.", href: "#/interview", done: { kind: "interview", seenPct: 50, passPct: 70 } },
       {
         id: "dm-5",
         title: "Một buổi EventStorming với người làm nghiệp vụ",

@@ -222,7 +222,7 @@ export const FIELDS = {
     unit: "Ch.",
     desc: "Bản dịch tiếng Việt Cloud Native Spring in Action (Thomas Vitale, Manning 2022): đủ 16 chương và 2 phụ lục, xây hệ thống Polar Bookshop từ service đầu tiên tới production: cấu hình, dữ liệu, container, Kubernetes, reactive, gateway, event-driven, bảo mật, observability, GitOps, serverless.",
     certFilter: false,
-    modules: ["dashboard", "guide", "docs", "roadmap"],
+    modules: ["dashboard", "guide", "docs", "roadmap", "flashcards", "quiz", "interview"],
     externalRef: { label: "ThomasVitale/cloud-native-spring-in-action", href: "https://github.com/ThomasVitale/cloud-native-spring-in-action" },
   },
   devops: {
@@ -233,7 +233,7 @@ export const FIELDS = {
     unit: "Ch.",
     desc: "Bản dịch tiếng Việt Fundamentals of DevOps and Software Delivery (Yevgeniy Brikman, O'Reilly): đủ 11 chương, từ deploy ứng dụng đầu tiên qua infrastructure as code, orchestration, CI/CD, nhiều môi trường, networking, bảo mật, dữ liệu tới monitoring.",
     certFilter: false,
-    modules: ["dashboard", "guide", "docs", "roadmap"],
+    modules: ["dashboard", "guide", "docs", "roadmap", "flashcards", "quiz", "interview"],
     externalRef: { label: "brikis98/devops-book", href: "https://github.com/brikis98/devops-book" },
   },
   ddd: {
@@ -244,7 +244,7 @@ export const FIELDS = {
     unit: "Ch.",
     desc: "Bản dịch tiếng Việt Learning Domain-Driven Design (Vlad Khononov, O'Reilly 2021): đủ 16 chương và phụ lục tình huống, gồm thiết kế chiến lược (subdomain, bounded context), thiết kế chiến thuật (aggregate, domain event, event sourcing), rồi áp dụng DDD vào hệ thống thật, microservices, event-driven và data mesh.",
     certFilter: false,
-    modules: ["dashboard", "guide", "docs", "roadmap"],
+    modules: ["dashboard", "guide", "docs", "roadmap", "flashcards", "quiz", "interview"],
     externalRef: { label: "vladikk.com, blog của tác giả", href: "https://vladikk.com/" },
   },
   "sa-spring": {
@@ -255,7 +255,7 @@ export const FIELDS = {
     unit: "Ch.",
     desc: "Bản dịch tiếng Việt Software Architecture with Spring (Packt): đủ 15 chương, từ ra quyết định kiến trúc, ADR và C4 tới monolith, client-server, microservices với Spring Cloud, event-driven, pipe-and-filter, serverless, cùng bảo mật, observability, kiểm thử, hiệu năng, Kubernetes và CI/CD.",
     certFilter: false,
-    modules: ["dashboard", "guide", "docs", "roadmap"],
+    modules: ["dashboard", "guide", "docs", "roadmap", "flashcards", "quiz", "interview"],
     externalRef: { label: "PacktPublishing/Software-Architecture-with-Spring", href: "https://github.com/PacktPublishing/Software-Architecture-with-Spring" },
   },
   "ai-engineering": {
@@ -266,7 +266,7 @@ export const FIELDS = {
     unit: "Ch.",
     desc: "Bản dịch tiếng Việt AI Engineering (Chip Huyen, O'Reilly): đủ 10 chương về xây ứng dụng trên foundation model: hiểu model, đánh giá, prompt engineering, RAG và agent, finetuning, dataset, tối ưu inference, kiến trúc và phản hồi người dùng.",
     certFilter: false,
-    modules: ["dashboard", "guide", "docs", "roadmap"],
+    modules: ["dashboard", "guide", "docs", "roadmap", "flashcards", "quiz", "interview"],
     externalRef: { label: "chiphuyen/aie-book", href: "https://github.com/chiphuyen/aie-book" },
   },
 };

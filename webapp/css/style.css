@@ -1455,6 +1455,9 @@ dialog.modal .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; 
 
 .rm { position: relative; display: grid; gap: 56px; --tone: var(--accent); --tone-soft: var(--accent-soft); }
 .rm.tone-amber { --tone: var(--amber); --tone-soft: var(--amber-soft); }
+.rm.tone-green { --tone: var(--green); --tone-soft: var(--green-soft); }
+.rm.tone-slate { --tone: var(--slate); --tone-soft: var(--slate-soft); }
+.rm.tone-violet { --tone: var(--violet); --tone-soft: var(--violet-soft); }
 .rm.tone-teal { --tone: var(--teal); --tone-soft: var(--teal-soft); }
 .rm.tone-purple { --tone: var(--purple); --tone-soft: var(--purple-soft); }
 .rm-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; }
