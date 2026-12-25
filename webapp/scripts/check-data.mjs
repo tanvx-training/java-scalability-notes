@@ -108,6 +108,32 @@ const EXPECTED = {
     // Ngân hàng câu hỏi phỏng vấn JPA — 6 chủ đề × 4 cấp độ, viết dần qua
     // các task. Số này TĂNG DẦN cho tới 24; sửa ở đây TRƯỚC khi viết dữ liệu.
     "interview:jpa": 24,
+    // Năm cuốn sách dịch trọn ; lộ trình 4 mục mỗi tuần, 6 chủ đề × (4 câu phỏng vấn + 7 thẻ + 7 câu trắc nghiệm).
+    "docs:cloud-native-spring": 18, // 16 chương + phụ lục A, B
+    "roadmap-items:cloud-native-spring": 56,
+    "interview:cloud-native-spring": 24,
+    "flashcards:cloud-native-spring": 42,
+    "questions:cloud-native-spring": 42,
+    "docs:devops": 11,
+    "roadmap-items:devops": 48,
+    "interview:devops": 24,
+    "flashcards:devops": 42,
+    "questions:devops": 42,
+    "docs:ddd": 17, // 16 chương + phụ lục A
+    "roadmap-items:ddd": 32,
+    "interview:ddd": 24,
+    "flashcards:ddd": 42,
+    "questions:ddd": 42,
+    "docs:sa-spring": 15,
+    "roadmap-items:sa-spring": 40,
+    "interview:sa-spring": 24,
+    "flashcards:sa-spring": 42,
+    "questions:sa-spring": 42,
+    "docs:ai-engineering": 10,
+    "roadmap-items:ai-engineering": 48,
+    "interview:ai-engineering": 24,
+    "flashcards:ai-engineering": 42,
+    "questions:ai-engineering": 42,
     // Lĩnh vực FlashSale — pet project 24 tuần: kế hoạch, môi trường, 6 giai
     // đoạn, security, quy ước (không phải sách: chapter/part null).
     "docs:flashsale": 10,
@@ -641,7 +667,7 @@ await check("Mỗi câu hỏi có 4 lựa chọn, answer hợp lệ, có giải 
 
 // #6b — độ dài lựa chọn không được tố cáo đáp án.
 //
-// Chỉ áp cho ngân hàng sysprog: ngân hàng Kubernetes có sẵn từ trước và không
+// Áp cho STRICT_BANKS (mọi ngân hàng trừ Kubernetes): ngân hàng Kubernetes có sẵn từ trước và không
 // thuộc phạm vi ràng buộc này. Hai luật:
 //   1. Không lựa chọn nào dài quá 1.6 lần lựa chọn dài nhất còn lại.
 //   2. Trên toàn bộ ngân hàng, đáp án đúng là lựa chọn dài nhất ở tối đa 45%
@@ -649,11 +675,12 @@ await check("Mỗi câu hỏi có 4 lựa chọn, answer hợp lệ, có giải 
 //      thật sự cần thêm mệnh đề bổ nghĩa).
 // Sửa bằng cách rút gọn đáp án đúng (chi tiết chuyển vào `explanation`) hoặc
 // viết phương án nhiễu thành mệnh đề đầy đủ — đừng độn chữ cho dài ra.
+const STRICT_BANKS = ["sysprog", "ai-engineering", "devops", "cloud-native-spring", "sa-spring", "ddd"];
 const OPTION_LEN_MAX_RATIO = 1.6;
 const OPTION_LEN_KEY_LONGEST_SHARE = 0.45;
 
-await check("Độ dài lựa chọn không tố cáo đáp án (sysprog)", () => {
-  const bank = questions.filter((q) => fieldOf(q) === "sysprog");
+for (const bankField of STRICT_BANKS) await check(`Độ dài lựa chọn không tố cáo đáp án (${bankField})`, () => {
+  const bank = questions.filter((q) => fieldOf(q) === bankField);
   if (!bank.length) return SKIP;
 
   const bad = [];
@@ -686,10 +713,10 @@ await check("Độ dài lựa chọn không tố cáo đáp án (sysprog)", () =
 // đúng của một câu hỏi khác trong cùng lĩnh vực. Bất biến #6 chỉ soát trùng
 // lặp NỘI BỘ một câu; lỗi thực tế từng gặp là một phương án nhiễu của câu A
 // chép nguyên văn đáp án đúng của câu B — cả hai xuất hiện cùng một lượt thi,
-// dễ gây lộ đáp án chéo. Chỉ áp cho sysprog, cùng lý do với #6b (Kubernetes
+// dễ gây lộ đáp án chéo. Chỉ áp cho STRICT_BANKS, cùng lý do với #6b (Kubernetes
 // có sẵn từ trước, ngoài phạm vi ràng buộc mới này).
-await check("Không lựa chọn nào trùng đáp án đúng của câu khác (sysprog)", () => {
-  const bank = questions.filter((q) => fieldOf(q) === "sysprog");
+for (const bankField of STRICT_BANKS) await check(`Không lựa chọn nào trùng đáp án đúng của câu khác (${bankField})`, () => {
+  const bank = questions.filter((q) => fieldOf(q) === bankField);
   if (!bank.length) return SKIP;
 
   const keys = bank

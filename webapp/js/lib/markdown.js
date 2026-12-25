@@ -104,8 +104,11 @@ function inline(text) {
     const ext = /^https?:\/\//.test(href) ? ' target="_blank" rel="noopener"' : "";
     return `<a href="${href}"${ext}>${t}</a>`;
   });
-  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  s = s.replace(/(^|[\s(>])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>");
+  s = s.replace(/\*\*\*(?=[^\s*])([^*\n]*[^\s*])\*\*\*/g, "<strong><em>$1</em></strong>");
+  // **đậm** có thể chứa *nghiêng* bên trong.
+  s = s.replace(/\*\*((?:[^*]|\*[^*\n]+\*)+)\*\*/g, "<strong>$1</strong>");
+  // *nghiêng*: dấu mở/đóng sát chữ, phía ngoài không phải chữ, số hay dấu sao (được đứng cạnh “ ” / [ ] và thẻ HTML).
+  s = s.replace(/(^|[^\p{L}\p{N}*\\])\*(?=[^\s*\\])([^*\n]*[^\s*])\*(?![\p{Lu}\p{Ll}\p{Nd}*])/gu, "$1<em>$2</em>");
   s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
 
   // Cho phép riêng thẻ xuống dòng (hay dùng trong bảng của các bài blog).

@@ -77,6 +77,38 @@ export const DOMAINS = {
   "sp-memory-ipc":  { label: "Bộ nhớ ảo & IPC",          short: "Bộ nhớ ảo & IPC", weight: 0, field: "sysprog" }, // ch 9
   "sp-io":          { label: "Hệ thống tệp & Mạng",      short: "Tệp & Mạng",     weight: 0, field: "sysprog" }, // ch 11, 12
   "sp-security":    { label: "Bảo mật",                  short: "Bảo mật",        weight: 0, field: "sysprog" }, // ch 14
+
+  // ===== Năm cuốn sách thêm 12/2026 (chương nguồn trong ngoặc) =====
+  "aie-model": { label: "Foundation model và ứng dụng AI", short: "Foundation model", weight: 0, field: "ai-engineering" }, // ch 1, 2
+  "aie-eval": { label: "Đánh giá model và hệ thống AI", short: "Đánh giá", weight: 0, field: "ai-engineering" }, // ch 3, 4
+  "aie-prompt": { label: "Prompt engineering và phòng vệ", short: "Prompt", weight: 0, field: "ai-engineering" }, // ch 5
+  "aie-rag": { label: "RAG và agent", short: "RAG & agent", weight: 0, field: "ai-engineering" }, // ch 6
+  "aie-tune": { label: "Finetuning và dataset", short: "Finetuning", weight: 0, field: "ai-engineering" }, // ch 7, 8
+  "aie-serve": { label: "Inference, kiến trúc và phản hồi người dùng", short: "Inference", weight: 0, field: "ai-engineering" }, // ch 9, 10
+  "devops-deploy": { label: "Deploy ứng dụng và infrastructure as code", short: "Deploy & IaC", weight: 0, field: "devops" }, // ch 1, 2
+  "devops-orch": { label: "Orchestration: server, VM, container, serverless", short: "Orchestration", weight: 0, field: "devops" }, // ch 3
+  "devops-cicd": { label: "Build, kiểm thử và CI/CD", short: "CI/CD", weight: 0, field: "devops" }, // ch 4, 5
+  "devops-env": { label: "Nhiều team, nhiều môi trường và networking", short: "Môi trường & mạng", weight: 0, field: "devops" }, // ch 6, 7
+  "devops-sec": { label: "Bảo mật giao tiếp và lưu trữ", short: "Bảo mật", weight: 0, field: "devops" }, // ch 8
+  "devops-data": { label: "Dữ liệu, monitoring và tương lai DevOps", short: "Dữ liệu & giám sát", weight: 0, field: "devops" }, // ch 9, 10, 11
+  "cnspring-base": { label: "Nền tảng cloud native và ứng dụng đầu tiên", short: "Nền tảng", weight: 0, field: "cloud-native-spring" }, // ch 1, 2, 3
+  "cnspring-data": { label: "Cấu hình ngoài và dữ liệu trên cloud", short: "Cấu hình & dữ liệu", weight: 0, field: "cloud-native-spring" }, // ch 4, 5, 14
+  "cnspring-k8s": { label: "Container và Kubernetes cho Spring Boot", short: "Container & K8s", weight: 0, field: "cloud-native-spring" }, // ch 6, 7
+  "cnspring-reactive": { label: "Reactive, gateway, resilience và event", short: "Reactive & event", weight: 0, field: "cloud-native-spring" }, // ch 8, 9, 10
+  "cnspring-sec": { label: "Xác thực, phân quyền và auditing", short: "Bảo mật", weight: 0, field: "cloud-native-spring" }, // ch 11, 12
+  "cnspring-prod": { label: "Observability, GitOps, serverless và native image", short: "Vận hành", weight: 0, field: "cloud-native-spring" }, // ch 13, 15, 16
+  "saspring-decide": { label: "Quyết định kiến trúc, ADR và system context", short: "Quyết định", weight: 0, field: "sa-spring" }, // ch 1, 2, 3
+  "saspring-mono": { label: "Monolith và client-server", short: "Monolith", weight: 0, field: "sa-spring" }, // ch 4, 5
+  "saspring-micro": { label: "Microservices và pattern với Spring Cloud", short: "Microservices", weight: 0, field: "sa-spring" }, // ch 6, 7
+  "saspring-event": { label: "Event-driven, pipe-and-filter và serverless", short: "Event-driven", weight: 0, field: "sa-spring" }, // ch 8, 9
+  "saspring-quality": { label: "Bảo mật, observability và kiểm thử", short: "Chất lượng", weight: 0, field: "sa-spring" }, // ch 10, 11, 12
+  "saspring-ship": { label: "Hiệu năng, Kubernetes và CI/CD", short: "Vận hành", weight: 0, field: "sa-spring" }, // ch 13, 14, 15
+  "ddd-strategic": { label: "Thiết kế chiến lược: subdomain, bounded context, context map", short: "Chiến lược", weight: 0, field: "ddd" }, // ch 1, 2, 3, 4
+  "ddd-tactical": { label: "Hiện thực business logic: từ transaction script tới event sourcing", short: "Business logic", weight: 0, field: "ddd" }, // ch 5, 6, 7
+  "ddd-arch": { label: "Kiến trúc và giao tiếp giữa các thành phần", short: "Kiến trúc", weight: 0, field: "ddd" }, // ch 8, 9
+  "ddd-evolve": { label: "Heuristic thiết kế và sự tiến hoá của thiết kế", short: "Tiến hoá", weight: 0, field: "ddd" }, // ch 10, 11
+  "ddd-practice": { label: "EventStorming và DDD trong thực tế", short: "Thực tế", weight: 0, field: "ddd" }, // ch 12, 13
+  "ddd-relate": { label: "Microservices, event-driven và data mesh", short: "Quan hệ", weight: 0, field: "ddd" }, // ch 14, 15, 16
 };
 
 // Chủ đề flashcard.
@@ -102,6 +134,38 @@ export const TOPICS = {
   "sp-memory-ipc":  { label: "Bộ nhớ ảo & IPC",          field: "sysprog" }, // ch 9
   "sp-io":          { label: "Hệ thống tệp & Mạng",      field: "sysprog" }, // ch 11, 12
   "sp-security":    { label: "Bảo mật",                  field: "sysprog" }, // ch 14
+
+  // ===== Năm cuốn sách thêm 12/2026 (chương nguồn trong ngoặc) =====
+  "aie-model": { label: "Foundation model và ứng dụng AI", field: "ai-engineering" }, // ch 1, 2
+  "aie-eval": { label: "Đánh giá model và hệ thống AI", field: "ai-engineering" }, // ch 3, 4
+  "aie-prompt": { label: "Prompt engineering và phòng vệ", field: "ai-engineering" }, // ch 5
+  "aie-rag": { label: "RAG và agent", field: "ai-engineering" }, // ch 6
+  "aie-tune": { label: "Finetuning và dataset", field: "ai-engineering" }, // ch 7, 8
+  "aie-serve": { label: "Inference, kiến trúc và phản hồi người dùng", field: "ai-engineering" }, // ch 9, 10
+  "devops-deploy": { label: "Deploy ứng dụng và infrastructure as code", field: "devops" }, // ch 1, 2
+  "devops-orch": { label: "Orchestration: server, VM, container, serverless", field: "devops" }, // ch 3
+  "devops-cicd": { label: "Build, kiểm thử và CI/CD", field: "devops" }, // ch 4, 5
+  "devops-env": { label: "Nhiều team, nhiều môi trường và networking", field: "devops" }, // ch 6, 7
+  "devops-sec": { label: "Bảo mật giao tiếp và lưu trữ", field: "devops" }, // ch 8
+  "devops-data": { label: "Dữ liệu, monitoring và tương lai DevOps", field: "devops" }, // ch 9, 10, 11
+  "cnspring-base": { label: "Nền tảng cloud native và ứng dụng đầu tiên", field: "cloud-native-spring" }, // ch 1, 2, 3
+  "cnspring-data": { label: "Cấu hình ngoài và dữ liệu trên cloud", field: "cloud-native-spring" }, // ch 4, 5, 14
+  "cnspring-k8s": { label: "Container và Kubernetes cho Spring Boot", field: "cloud-native-spring" }, // ch 6, 7
+  "cnspring-reactive": { label: "Reactive, gateway, resilience và event", field: "cloud-native-spring" }, // ch 8, 9, 10
+  "cnspring-sec": { label: "Xác thực, phân quyền và auditing", field: "cloud-native-spring" }, // ch 11, 12
+  "cnspring-prod": { label: "Observability, GitOps, serverless và native image", field: "cloud-native-spring" }, // ch 13, 15, 16
+  "saspring-decide": { label: "Quyết định kiến trúc, ADR và system context", field: "sa-spring" }, // ch 1, 2, 3
+  "saspring-mono": { label: "Monolith và client-server", field: "sa-spring" }, // ch 4, 5
+  "saspring-micro": { label: "Microservices và pattern với Spring Cloud", field: "sa-spring" }, // ch 6, 7
+  "saspring-event": { label: "Event-driven, pipe-and-filter và serverless", field: "sa-spring" }, // ch 8, 9
+  "saspring-quality": { label: "Bảo mật, observability và kiểm thử", field: "sa-spring" }, // ch 10, 11, 12
+  "saspring-ship": { label: "Hiệu năng, Kubernetes và CI/CD", field: "sa-spring" }, // ch 13, 14, 15
+  "ddd-strategic": { label: "Thiết kế chiến lược: subdomain, bounded context, context map", field: "ddd" }, // ch 1, 2, 3, 4
+  "ddd-tactical": { label: "Hiện thực business logic: từ transaction script tới event sourcing", field: "ddd" }, // ch 5, 6, 7
+  "ddd-arch": { label: "Kiến trúc và giao tiếp giữa các thành phần", field: "ddd" }, // ch 8, 9
+  "ddd-evolve": { label: "Heuristic thiết kế và sự tiến hoá của thiết kế", field: "ddd" }, // ch 10, 11
+  "ddd-practice": { label: "EventStorming và DDD trong thực tế", field: "ddd" }, // ch 12, 13
+  "ddd-relate": { label: "Microservices, event-driven và data mesh", field: "ddd" }, // ch 14, 15, 16
 };
 
 // Nhóm lệnh cho trang tra cứu kubectl.
@@ -236,4 +300,36 @@ export const INTERVIEW_TOPICS = {
   "spiq-deadlock":  { label: "Deadlock và lập lịch",                  short: "Deadlock",    field: "sysprog" },
   "spiq-vm":        { label: "Bộ nhớ ảo, mmap và IPC",                short: "Bộ nhớ ảo",   field: "sysprog" },
   "spiq-io":        { label: "Hệ thống tệp, mạng và I/O không chặn",  short: "Tệp & Mạng",  field: "sysprog" },
+
+  // ===== Năm cuốn sách thêm 12/2026 (chương nguồn trong ngoặc) =====
+  "aie-model": { label: "Foundation model và ứng dụng AI", short: "Foundation model", field: "ai-engineering" },
+  "aie-eval": { label: "Đánh giá model và hệ thống AI", short: "Đánh giá", field: "ai-engineering" },
+  "aie-prompt": { label: "Prompt engineering và phòng vệ", short: "Prompt", field: "ai-engineering" },
+  "aie-rag": { label: "RAG và agent", short: "RAG & agent", field: "ai-engineering" },
+  "aie-tune": { label: "Finetuning và dataset", short: "Finetuning", field: "ai-engineering" },
+  "aie-serve": { label: "Inference, kiến trúc và phản hồi người dùng", short: "Inference", field: "ai-engineering" },
+  "devops-deploy": { label: "Deploy ứng dụng và infrastructure as code", short: "Deploy & IaC", field: "devops" },
+  "devops-orch": { label: "Orchestration: server, VM, container, serverless", short: "Orchestration", field: "devops" },
+  "devops-cicd": { label: "Build, kiểm thử và CI/CD", short: "CI/CD", field: "devops" },
+  "devops-env": { label: "Nhiều team, nhiều môi trường và networking", short: "Môi trường & mạng", field: "devops" },
+  "devops-sec": { label: "Bảo mật giao tiếp và lưu trữ", short: "Bảo mật", field: "devops" },
+  "devops-data": { label: "Dữ liệu, monitoring và tương lai DevOps", short: "Dữ liệu & giám sát", field: "devops" },
+  "cnspring-base": { label: "Nền tảng cloud native và ứng dụng đầu tiên", short: "Nền tảng", field: "cloud-native-spring" },
+  "cnspring-data": { label: "Cấu hình ngoài và dữ liệu trên cloud", short: "Cấu hình & dữ liệu", field: "cloud-native-spring" },
+  "cnspring-k8s": { label: "Container và Kubernetes cho Spring Boot", short: "Container & K8s", field: "cloud-native-spring" },
+  "cnspring-reactive": { label: "Reactive, gateway, resilience và event", short: "Reactive & event", field: "cloud-native-spring" },
+  "cnspring-sec": { label: "Xác thực, phân quyền và auditing", short: "Bảo mật", field: "cloud-native-spring" },
+  "cnspring-prod": { label: "Observability, GitOps, serverless và native image", short: "Vận hành", field: "cloud-native-spring" },
+  "saspring-decide": { label: "Quyết định kiến trúc, ADR và system context", short: "Quyết định", field: "sa-spring" },
+  "saspring-mono": { label: "Monolith và client-server", short: "Monolith", field: "sa-spring" },
+  "saspring-micro": { label: "Microservices và pattern với Spring Cloud", short: "Microservices", field: "sa-spring" },
+  "saspring-event": { label: "Event-driven, pipe-and-filter và serverless", short: "Event-driven", field: "sa-spring" },
+  "saspring-quality": { label: "Bảo mật, observability và kiểm thử", short: "Chất lượng", field: "sa-spring" },
+  "saspring-ship": { label: "Hiệu năng, Kubernetes và CI/CD", short: "Vận hành", field: "sa-spring" },
+  "ddd-strategic": { label: "Thiết kế chiến lược: subdomain, bounded context, context map", short: "Chiến lược", field: "ddd" },
+  "ddd-tactical": { label: "Hiện thực business logic: từ transaction script tới event sourcing", short: "Business logic", field: "ddd" },
+  "ddd-arch": { label: "Kiến trúc và giao tiếp giữa các thành phần", short: "Kiến trúc", field: "ddd" },
+  "ddd-evolve": { label: "Heuristic thiết kế và sự tiến hoá của thiết kế", short: "Tiến hoá", field: "ddd" },
+  "ddd-practice": { label: "EventStorming và DDD trong thực tế", short: "Thực tế", field: "ddd" },
+  "ddd-relate": { label: "Microservices, event-driven và data mesh", short: "Quan hệ", field: "ddd" },
 };

@@ -129,7 +129,7 @@ export function trackGuideBody(tg) {
 function pathPosition(fieldKey) {
   if (fieldKey === SPINE.field) {
     return h("p", { class: "muted small", style: "margin:0 0 18px" },
-      h("strong", {}, SPINE.label), " — đi qua cả ba con đường theo thời gian: ",
+      h("strong", {}, SPINE.label), " — đi qua bốn con đường theo thời gian: ",
       SPINE.stages.map((s, i) => [i ? " → " : null,
         s.path ? h("a", { href: "#/dashboard", onclick: (e) => { e.preventDefault(); goToField(PATHS[s.path].fields[0]); } }, `${PATHS[s.path].label}`)
                : h("span", { class: "faint" }, "DevOps")]));

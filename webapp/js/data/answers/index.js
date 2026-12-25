@@ -19,6 +19,11 @@ import lessonUh from "./lesson-uh.js";
 import lessonJcip from "./lesson-jcip.js";
 import lessonOcnj from "./lesson-ocnj.js";
 import lessonJpa from "./lesson-jpa.js";
+import lessonDdd from "./lesson-ddd.js";
+import lessonSaspring from "./lesson-sa-spring.js";
+import lessonCnspring from "./lesson-cloud-native-spring.js";
+import lessonDevops from "./lesson-devops.js";
+import lessonAieng from "./lesson-ai-engineering.js";
 import goalCkad from "./goal-ckad.js";
 import goalCka from "./goal-cka.js";
 import goalCks from "./goal-cks.js";
@@ -32,6 +37,10 @@ import goalSpringsec from "./goal-springsec.js";
 import goalPostgres from "./goal-postgres.js";
 import goalKafka from "./goal-kafka.js";
 import goalSysprog from "./goal-sysprog.js";
+import goalDevops from "./goal-devops.js";
+import goalArchitecture from "./goal-architecture.js";
+import goalAi from "./goal-ai.js";
+import goalCloudspring from "./goal-cloudspring.js";
 
 // Khoá: id mục bài học.
 export const LESSON_ANSWERS = {
@@ -54,6 +63,11 @@ export const LESSON_ANSWERS = {
   ...lessonJcip,
   ...lessonOcnj,
   ...lessonJpa,
+  ...lessonDdd,
+  ...lessonSaspring,
+  ...lessonCnspring,
+  ...lessonDevops,
+  ...lessonAieng,
 };
 
 // Khoá: khoá nút roadmap (goalId/nodeId).
@@ -71,4 +85,8 @@ export const GOAL_ANSWERS = {
   ...goalPostgres,
   ...goalKafka,
   ...goalSysprog,
+  ...goalDevops,
+  ...goalArchitecture,
+  ...goalAi,
+  ...goalCloudspring,
 };

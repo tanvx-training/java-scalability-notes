@@ -659,6 +659,439 @@ export const fieldGuides = {
       "Đọc một cấu hình Spring lạ và đoán được nó tạo bean gì.",
     ],
   },
+  "ai-engineering": {
+    tagline: "AI Engineering 12 tuần: xây ứng dụng trên foundation model và biết nó có tốt hay không.",
+    audience: "Kỹ sư phần mềm muốn đưa LLM vào sản phẩm thật. Không cần nền machine learning, nhưng chương 2, 7 và 9 có phần kỹ thuật nặng hơn các chương khác.",
+    hoursPerWeek: "5–7 giờ/tuần · 12 tuần",
+    prereqs: [
+      "Lập trình thành thạo một ngôn ngữ và gọi được API qua HTTP.",
+      "Đọc hiểu Python đơn giản.",
+      "Truy cập được một model qua API, hoặc chạy được một model nhỏ trên máy."
+    ],
+    steps: [
+      {
+        id: "ai-1",
+        title: "Chọn một bài toán để theo suốt 12 tuần",
+        desc: "Một việc nhỏ, có đầu vào và đầu ra chấm được đúng sai. Tự đánh dấu khi có 20 ví dụ kèm đáp án mong muốn.",
+        done: {
+          kind: "manual"
+        }
+      },
+      {
+        id: "ai-2",
+        title: "Tuần 1–4: hiểu model và học đánh giá",
+        desc: "Đánh giá đến trước prompt là có chủ ý: không có thước đo thì mọi cải tiến đều là cảm giác.",
+        href: "#/roadmap/ai-engineering",
+        done: {
+          kind: "track",
+          id: "ai-engineering",
+          pct: 33
+        }
+      },
+      {
+        id: "ai-3",
+        title: "Tuần 5–7: prompt, RAG và agent",
+        desc: "Ba đòn bẩy rẻ nhất, theo đúng thứ tự nên thử.",
+        href: "#/roadmap/ai-engineering",
+        done: {
+          kind: "track",
+          id: "ai-engineering",
+          pct: 58
+        }
+      },
+      {
+        id: "ai-4",
+        title: "Tuần 8–12: finetuning, dataset, inference và kiến trúc",
+        desc: "Phần tốn kém hơn. Đọc để biết khi nào cần tới, kể cả khi bạn chưa làm ngay.",
+        href: "#/roadmap/ai-engineering",
+        done: {
+          kind: "track",
+          id: "ai-engineering"
+        }
+      },
+      { id: "ai-6", title: "Flashcard và trắc nghiệm theo chủ đề", desc: "42 thẻ và 42 câu có giải thích, chia 6 chủ đề bám 10 chương. Học xong phần nào thì ôn thẻ rồi làm câu của chủ đề đó; mục tiêu gặp 70 % ngân hàng và đúng từ 70 %.", href: "#/quiz", done: { kind: "quiz", seenPct: 70, accuracy: 70 } },
+      { id: "ai-7", title: "Tự phỏng vấn", desc: "24 câu tự luận, 6 chủ đề × 4 cấp độ. Trả lời thành lời trước khi lật đáp án mẫu; bảng tổng kết cho biết bạn rụng ở cấp nào.", href: "#/interview", done: { kind: "interview", seenPct: 50, passPct: 70 } },
+      {
+        id: "ai-5",
+        title: "Đọc trọn 10 chương",
+        desc: "Đánh dấu đã đọc từng chương.",
+        href: "#/docs",
+        done: {
+          kind: "docs",
+          readPct: 100
+        }
+      }
+    ],
+    method: [
+      {
+        title: "Giữ một bộ đánh giá nhỏ",
+        desc: "Chạy lại 20 ví dụ của bạn sau mỗi thay đổi về prompt, model hay cách truy xuất, và ghi điểm lại."
+      },
+      {
+        title: "Đổi một thứ mỗi lần",
+        desc: "Đổi model cùng lúc với prompt thì không biết cái nào có tác dụng."
+      },
+      {
+        title: "Tách nguyên lý khỏi con số",
+        desc: "Giá, kích thước context và tên model cũ đi rất nhanh; cách đánh giá và đánh đổi thì không."
+      }
+    ],
+    pitfalls: [
+      "Bắt đầu bằng finetuning khi chưa thử prompt và RAG cho tử tế.",
+      "Tin điểm của AI judge mà không so với người chấm.",
+      "Chọn model theo bảng xếp hạng công khai thay vì theo dữ liệu của chính bạn."
+    ],
+    doneWhen: [
+      "Thiết kế được bộ đánh giá cho một ứng dụng AI và nói được giới hạn của nó.",
+      "Quyết định được giữa prompt, RAG và finetuning cho một lỗi cụ thể.",
+      "Giải thích được độ trễ và chi phí của một ứng dụng LLM đến từ đâu và giảm bằng cách nào."
+    ]
+  },
+  "devops": {
+    tagline: "Fundamentals of DevOps and Software Delivery 12 tuần: từ chạy app bằng tay tới hạ tầng có thể lặp lại.",
+    audience: "Developer biết viết ứng dụng nhưng chưa tự đưa nó tới người dùng, hoặc đang dùng CI/CD do người khác dựng. Đây cũng là phần đọc nền cho **giai đoạn 2** của Lộ trình Senior Java.",
+    hoursPerWeek: "5–6 giờ/tuần · 12 tuần",
+    prereqs: [
+      "Dùng được terminal Linux và đọc hiểu bash script ngắn.",
+      "Biết Git ở mức branch, commit, pull request.",
+      "Một tài khoản AWS riêng để thử, đã đặt cảnh báo chi phí; ví dụ trong sách tạo tài nguyên thật và có thể mất tiền."
+    ],
+    steps: [
+      {
+        id: "do-1",
+        title: "Đặt cảnh báo chi phí AWS trước khi gõ lệnh đầu tiên",
+        desc: "Tạo budget và cảnh báo qua email, bật MFA cho tài khoản root. Tự đánh dấu khi đã nhận được email thử.",
+        done: {
+          kind: "manual"
+        }
+      },
+      {
+        id: "do-2",
+        title: "Tuần 1–6: deploy, IaC, orchestration, build và CI/CD",
+        desc: "Cùng một ứng dụng mẫu được deploy bằng nhiều cách; so sánh các cách đó mới là bài học chính.",
+        href: "#/roadmap/devops",
+        done: {
+          kind: "track",
+          id: "devops",
+          pct: 50
+        }
+      },
+      {
+        id: "do-3",
+        title: "Tuần 7–12: nhiều môi trường, networking, bảo mật, dữ liệu, monitoring",
+        desc: "Phần này gần với công việc vận hành hằng ngày nhất.",
+        href: "#/roadmap/devops",
+        done: {
+          kind: "track",
+          id: "devops"
+        }
+      },
+      {
+        id: "do-4",
+        title: "Đọc trọn 11 chương",
+        desc: "Đánh dấu đã đọc từng chương.",
+        href: "#/docs",
+        done: {
+          kind: "docs",
+          readPct: 100
+        }
+      },
+      { id: "do-6", title: "Flashcard và trắc nghiệm theo chủ đề", desc: "42 thẻ và 42 câu có giải thích, chia 6 chủ đề bám 11 chương. Học xong phần nào thì ôn thẻ rồi làm câu của chủ đề đó; mục tiêu gặp 70 % ngân hàng và đúng từ 70 %.", href: "#/quiz", done: { kind: "quiz", seenPct: 70, accuracy: 70 } },
+      { id: "do-7", title: "Tự phỏng vấn", desc: "24 câu tự luận, 6 chủ đề × 4 cấp độ. Trả lời thành lời trước khi lật đáp án mẫu; bảng tổng kết cho biết bạn rụng ở cấp nào.", href: "#/interview", done: { kind: "interview", seenPct: 50, passPct: 70 } },
+      {
+        id: "do-5",
+        title: "Dựng lại hạ tầng của một dự án thật từ con số không",
+        desc: "Xoá môi trường thử rồi dựng lại chỉ bằng code và pipeline. Tự đánh dấu khi không còn bước nào phải bấm tay.",
+        done: {
+          kind: "manual"
+        }
+      }
+    ],
+    method: [
+      {
+        title: "Làm ví dụ, rồi dọn ngay",
+        desc: "Chạy `tofu destroy` (hoặc xoá tay) ở cuối mỗi buổi. Tài nguyên bỏ quên là cách mất tiền phổ biến nhất khi học cloud."
+      },
+      {
+        title: "Hỏi vấn đề trước công cụ",
+        desc: "Mỗi chương mở bằng một vấn đề rồi mới tới nhóm công cụ. Ghi lại vấn đề; công cụ sẽ đổi."
+      },
+      {
+        title: "Làm phần “Get your hands dirty”",
+        desc: "Các bài tập mở sau ví dụ là chỗ bạn thật sự hiểu, vì không có sẵn lời giải."
+      }
+    ],
+    pitfalls: [
+      "Dùng access key của tài khoản root hoặc commit key vào Git.",
+      "Quên dọn tài nguyên sau buổi học.",
+      "Học cú pháp một công cụ mà không biết nó thuộc nhóm nào và thay thế được bằng gì."
+    ],
+    doneWhen: [
+      "Chọn được giữa server orchestration, VM, container và serverless cho một ứng dụng cụ thể, kèm lý do.",
+      "Đưa một thay đổi từ commit tới production qua pipeline, và quay lui được.",
+      "Vẽ được đường đi của một request qua DNS, VPC, load balancer tới ứng dụng và chỉ ra chỗ mã hoá."
+    ]
+  },
+  "cloud-native-spring": {
+    tagline: "Cloud Native Spring in Action 14 tuần: đưa một hệ thống Spring Boot từ máy của bạn lên production.",
+    audience: "Người đã viết được REST service bằng Spring Boot, có database và test, và muốn biết phần còn lại của đường đi: container, Kubernetes, gateway, event, bảo mật, observability, GitOps. **Chưa biết Spring** thì học Spring Start Here trước.",
+    hoursPerWeek: "5–6 giờ/tuần · 14 tuần",
+    prereqs: [
+      "Viết được một REST service Spring Boot có tầng service, repository và test.",
+      "JDK 17+, Docker và một cluster cục bộ (minikube hoặc kind); phụ lục A hướng dẫn cài từng thứ.",
+      "Biết Git và đọc được YAML."
+    ],
+    steps: [
+      {
+        id: "cn-1",
+        title: "Dựng môi trường theo phụ lục A",
+        desc: "Java, Docker, Kubernetes cục bộ và các công cụ dòng lệnh. Làm xong phần này trước để tuần 3 không phải dừng lại cài đặt.",
+        href: "#/docs/cnspring-A",
+        done: {
+          kind: "doc",
+          id: "cnspring-A"
+        }
+      },
+      {
+        id: "cn-2",
+        title: "Tuần 1–7: từ khái niệm cloud native tới service chạy trên Kubernetes",
+        desc: "15-Factor, cấu hình tách ngoài, dữ liệu, container image và Deployment. Tự gõ lại Catalog Service thay vì clone.",
+        href: "#/roadmap/cloud-native-spring",
+        done: {
+          kind: "track",
+          id: "cloud-native-spring",
+          pct: 50
+        }
+      },
+      {
+        id: "cn-3",
+        title: "Tuần 8–14: hệ phân tán và production",
+        desc: "Reactive, gateway, event-driven, OAuth2, observability, GitOps, native image. Mỗi tuần thêm một mảnh vào Polar Bookshop.",
+        href: "#/roadmap/cloud-native-spring",
+        done: {
+          kind: "track",
+          id: "cloud-native-spring"
+        }
+      },
+      {
+        id: "cn-4",
+        title: "Đọc trọn 18 tài liệu",
+        desc: "Đánh dấu đã đọc từng chương, gồm cả hai phụ lục.",
+        href: "#/docs",
+        done: {
+          kind: "docs",
+          readPct: 100
+        }
+      },
+      { id: "cn-6", title: "Flashcard và trắc nghiệm theo chủ đề", desc: "42 thẻ và 42 câu có giải thích, chia 6 chủ đề bám 16 chương. Học xong phần nào thì ôn thẻ rồi làm câu của chủ đề đó; mục tiêu gặp 70 % ngân hàng và đúng từ 70 %.", href: "#/quiz", done: { kind: "quiz", seenPct: 70, accuracy: 70 } },
+      { id: "cn-7", title: "Tự phỏng vấn", desc: "24 câu tự luận, 6 chủ đề × 4 cấp độ. Trả lời thành lời trước khi lật đáp án mẫu; bảng tổng kết cho biết bạn rụng ở cấp nào.", href: "#/interview", done: { kind: "interview", seenPct: 50, passPct: 70 } },
+      {
+        id: "cn-5",
+        title: "Đưa một service của chính bạn đi hết đường",
+        desc: "Cùng một service: image không chạy bằng root, probe đủ, cấu hình tách ngoài, log và metric có correlation, pipeline tự build. Tự đánh dấu khi chạy được trên cluster.",
+        done: {
+          kind: "manual"
+        }
+      }
+    ],
+    method: [
+      {
+        title: "Một hệ thống, lớn dần",
+        desc: "Cả cuốn sách xây Polar Bookshop. Giữ repo của bạn chạy được ở cuối mỗi chương rồi mới sang chương sau."
+      },
+      {
+        title: "Đối chiếu phiên bản",
+        desc: "Sách dùng Spring Boot 2.7 và Java 17. Học cơ chế từ sách, còn tên thuộc tính và starter thì tra theo phiên bản bạn đang dùng."
+      },
+      {
+        title: "Phá rồi nhìn",
+        desc: "Tắt database, giết một pod, làm chậm một service. Phần lớn nội dung nửa sau chỉ có nghĩa khi bạn thấy hệ thống phản ứng."
+      }
+    ],
+    pitfalls: [
+      "Clone repo mẫu rồi chỉ đọc: phần khó nằm ở cấu hình, và chỉ lộ ra khi bạn tự gõ sai.",
+      "Chép cấu hình Spring Boot 2.7 vào dự án Boot 3 trở lên: nhiều tên thuộc tính và thư viện quan sát đã đổi.",
+      "Thêm circuit breaker, gateway, event vào một hệ thống chưa cần tới chúng."
+    ],
+    doneWhen: [
+      "Giải thích được mỗi yếu tố của 15-Factor giải quyết vấn đề vận hành nào.",
+      "Tự đưa một service Spring Boot lên Kubernetes với cấu hình, secret, probe và graceful shutdown đúng.",
+      "Lần được một request qua gateway, service và message broker chỉ bằng log, metric và trace."
+    ]
+  },
+  "sa-spring": {
+    tagline: "Software Architecture with Spring 10 tuần: chọn kiểu kiến trúc có lý do, rồi hiện thực nó bằng Spring.",
+    audience: "Developer Spring muốn chuyển sang vai trò thiết kế: ghi lại quyết định, vẽ hệ thống cho người khác hiểu, và biết mỗi kiểu kiến trúc đổi cái gì lấy cái gì.",
+    hoursPerWeek: "4–6 giờ/tuần · 10 tuần",
+    prereqs: [
+      "Dùng thạo Spring Boot: REST, Spring Data, test.",
+      "Docker để chạy database, Kafka và các công cụ quan sát trong ví dụ.",
+      "Nên đọc xong Learning Domain-Driven Design trước, để biết hệ thống cắt theo ranh giới nào."
+    ],
+    steps: [
+      {
+        id: "sa-1",
+        title: "Tuần 1–2: quyết định, ngữ cảnh và monolith",
+        desc: "ADR, C4 và lý do monolith thường là điểm xuất phát đúng.",
+        href: "#/roadmap/sa-spring",
+        done: {
+          kind: "track",
+          id: "sa-spring",
+          pct: 20
+        }
+      },
+      {
+        id: "sa-2",
+        title: "Tuần 3–6: client-server, microservices, event-driven, pipe-and-filter",
+        desc: "Mỗi kiểu một ví dụ chạy được. Ghi một ADR ngắn cho mỗi kiểu: khi nào chọn, khi nào không.",
+        href: "#/roadmap/sa-spring",
+        done: {
+          kind: "track",
+          id: "sa-spring",
+          pct: 60
+        }
+      },
+      {
+        id: "sa-3",
+        title: "Tuần 7–10: bảo mật, quan sát, kiểm thử, hiệu năng, triển khai",
+        desc: "Những mối quan tâm xuyên suốt quyết định một kiến trúc sống được hay không.",
+        href: "#/roadmap/sa-spring",
+        done: {
+          kind: "track",
+          id: "sa-spring"
+        }
+      },
+      {
+        id: "sa-4",
+        title: "Đọc trọn 15 chương",
+        desc: "Đánh dấu đã đọc từng chương.",
+        href: "#/docs",
+        done: {
+          kind: "docs",
+          readPct: 100
+        }
+      },
+      { id: "sa-6", title: "Flashcard và trắc nghiệm theo chủ đề", desc: "42 thẻ và 42 câu có giải thích, chia 6 chủ đề bám 15 chương. Học xong phần nào thì ôn thẻ rồi làm câu của chủ đề đó; mục tiêu gặp 70 % ngân hàng và đúng từ 70 %.", href: "#/quiz", done: { kind: "quiz", seenPct: 70, accuracy: 70 } },
+      { id: "sa-7", title: "Tự phỏng vấn", desc: "24 câu tự luận, 6 chủ đề × 4 cấp độ. Trả lời thành lời trước khi lật đáp án mẫu; bảng tổng kết cho biết bạn rụng ở cấp nào.", href: "#/interview", done: { kind: "interview", seenPct: 50, passPct: 70 } },
+      {
+        id: "sa-5",
+        title: "Hồ sơ kiến trúc cho hệ thống bạn đang làm",
+        desc: "Sơ đồ C4 hai mức đầu và ít nhất ba ADR, đưa cho một đồng nghiệp đọc. Tự đánh dấu khi họ hiểu mà không cần bạn giải thích.",
+        done: {
+          kind: "manual"
+        }
+      }
+    ],
+    method: [
+      {
+        title: "Viết đánh đổi, không viết ưu điểm",
+        desc: "Mỗi kiểu kiến trúc ghi hai dòng: được gì và mất gì. Dòng thứ hai trống nghĩa là bạn chưa hiểu."
+      },
+      {
+        title: "Cùng một bài toán, nhiều kiểu",
+        desc: "Giữ nguyên một bài toán khi đi qua các chương 4–9 để thấy khác biệt nằm ở kiến trúc chứ không ở nghiệp vụ."
+      },
+      {
+        title: "Kiểm code trước khi tin",
+        desc: "Vài đoạn code in trong sách không compile. Chạy theo repo chính thức khi nghi ngờ."
+      }
+    ],
+    pitfalls: [
+      "Chọn microservices trước khi biết lý do phải tách.",
+      "Vẽ sơ đồ C4 cho đủ bốn mức dù không ai đọc mức thứ tư.",
+      "Để bảo mật, quan sát và kiểm thử tới sau cùng vì chúng nằm ở nửa sau cuốn sách."
+    ],
+    doneWhen: [
+      "Viết được một ADR có ngữ cảnh, phương án bị loại và hệ quả.",
+      "So sánh được monolith, microservices và event-driven cho cùng một bài toán.",
+      "Chỉ ra được với một kiến trúc cho trước: hỏng ở đâu, đo bằng gì, triển khai thế nào."
+    ]
+  },
+  "ddd": {
+    tagline: "Learning Domain-Driven Design 8 tuần: để nghiệp vụ quyết định ranh giới và độ phức tạp của phần mềm.",
+    audience: "Developer hoặc tech lead đang làm hệ thống có nghiệp vụ rối, hoặc sắp tách microservices mà chưa biết cắt ở đâu. Không cần biết trước DDD; ví dụ code bằng C# nhưng đọc được nếu bạn biết Java.",
+    hoursPerWeek: "4–5 giờ/tuần · 8 tuần",
+    prereqs: [
+      "Đã làm ít nhất một hệ thống nghiệp vụ thật, để có chỗ áp các khái niệm vào.",
+      "Hiểu transaction trong database quan hệ.",
+      "Đọc được code hướng đối tượng (C# trong sách gần với Java)."
+    ],
+    steps: [
+      {
+        id: "dm-1",
+        title: "Chọn một hệ thống bạn biết rõ làm vật mẫu",
+        desc: "Mọi bài thực hành của lộ trình đều áp lên hệ thống này. Tự đánh dấu khi đã viết xong nửa trang mô tả công ty làm gì và kiếm tiền bằng gì.",
+        done: {
+          kind: "manual"
+        }
+      },
+      {
+        id: "dm-2",
+        title: "Tuần 1–4: thiết kế chiến lược và chiến thuật",
+        desc: "Subdomain, bounded context, rồi bốn cách hiện thực business logic từ transaction script tới event sourcing.",
+        href: "#/roadmap/ddd",
+        done: {
+          kind: "track",
+          id: "ddd",
+          pct: 50
+        }
+      },
+      {
+        id: "dm-3",
+        title: "Tuần 5–8: áp dụng vào hệ thống thật",
+        desc: "Heuristic chọn pattern, EventStorming, hệ thống brownfield, microservices, event-driven và data mesh.",
+        href: "#/roadmap/ddd",
+        done: {
+          kind: "track",
+          id: "ddd"
+        }
+      },
+      {
+        id: "dm-4",
+        title: "Đọc trọn 17 tài liệu",
+        desc: "Đánh dấu đã đọc từng chương. Phụ lục tình huống nên đọc cuối cùng, khi bạn đã tự phán đoán được chỗ họ sai.",
+        href: "#/docs",
+        done: {
+          kind: "docs",
+          readPct: 100
+        }
+      },
+      { id: "dm-6", title: "Flashcard và trắc nghiệm theo chủ đề", desc: "42 thẻ và 42 câu có giải thích, chia 6 chủ đề bám 16 chương. Học xong phần nào thì ôn thẻ rồi làm câu của chủ đề đó; mục tiêu gặp 70 % ngân hàng và đúng từ 70 %.", href: "#/quiz", done: { kind: "quiz", seenPct: 70, accuracy: 70 } },
+      { id: "dm-7", title: "Tự phỏng vấn", desc: "24 câu tự luận, 6 chủ đề × 4 cấp độ. Trả lời thành lời trước khi lật đáp án mẫu; bảng tổng kết cho biết bạn rụng ở cấp nào.", href: "#/interview", done: { kind: "interview", seenPct: 50, passPct: 70 } },
+      {
+        id: "dm-5",
+        title: "Một buổi EventStorming với người làm nghiệp vụ",
+        desc: "Dù chỉ hai người và một góc nhỏ của quy trình. Tự đánh dấu khi có ảnh chụp kết quả và danh sách câu hỏi mở.",
+        done: {
+          kind: "manual"
+        }
+      }
+    ],
+    method: [
+      {
+        title: "Chiến lược trước, chiến thuật sau",
+        desc: "Aggregate và value object không cứu được một ranh giới sai. Đừng nhảy tới chương 6 khi chưa phân loại được subdomain."
+      },
+      {
+        title: "Phân loại rồi mới chọn pattern",
+        desc: "Với mỗi phần của hệ thống mẫu, ghi nó là core, supporting hay generic trước khi nói tới cách code."
+      },
+      {
+        title: "Làm bài tập cuối chương",
+        desc: "Các câu hỏi ngắn nhưng gài đúng những chỗ hay hiểu nhầm; trả lời trước khi xem đáp án."
+      }
+    ],
+    pitfalls: [
+      "Áp domain model và event sourcing cho cả phần CRUD đơn giản.",
+      "Coi mỗi bounded context, thậm chí mỗi aggregate, là một microservice.",
+      "Dùng ngôn ngữ của bảng dữ liệu thay cho ngôn ngữ của người làm nghiệp vụ."
+    ],
+    doneWhen: [
+      "Phân loại được subdomain của một công ty thật và giải thích vì sao.",
+      "Vẽ được context map của hệ thống bạn đang làm, có tên quan hệ giữa các bên.",
+      "Chọn được cách hiện thực business logic cho từng phần bằng lý do, không bằng sở thích."
+    ]
+  },
 };
 
 export const trackGuides = {
@@ -902,6 +1335,96 @@ export const trackGuides = {
       "Sang lĩnh vực Java & Spring Boot Scalability — chặng tiếp theo trên con đường Java Backend, nơi bẫy @Transactional và việc sizing connection pool được nhìn từ phía vận hành.",
       "Đọc lại chương 11 khi bạn gặp một sự cố đồng thời thật; nó đọc khác hẳn khi đã có một lost update trong log.",
     ],
+  },
+
+  "ai-engineering": {
+    rhythm: "12 tuần, 4 mục mỗi tuần. Chương 6 (RAG và agent) và chương 7 (finetuning) mỗi chương hai tuần vì dài và nhiều kỹ thuật.",
+    before: [
+      "Có 20 ví dụ kèm đáp án mong muốn cho bài toán bạn chọn.",
+      "Đặt giới hạn chi tiêu cho API key trước khi viết vòng lặp gọi model.",
+      "Tạo một bảng ghi thí nghiệm: ngày, thay đổi, điểm, chi phí."
+    ],
+    during: [
+      "Chạy lại bộ ví dụ sau mỗi thay đổi và ghi vào bảng.",
+      "Chương 2, 7 và 9 có công thức: nắm trực giác trước, quay lại công thức sau.",
+      "Đánh dấu những chỗ nêu giá hay tên model cụ thể, và kiểm lại số hiện hành khi cần dùng."
+    ],
+    after: [
+      "Viết một trang tổng kết: kỹ thuật nào nâng điểm nhiều nhất trên mỗi đồng bỏ ra.",
+      "Quay lại module Generative AI trong ma trận năng lực Senior Java và tự chấm lại."
+    ]
+  },
+
+  "devops": {
+    rhythm: "12 tuần, 4 mục mỗi tuần. Riêng chương 3 về orchestration được chia hai tuần vì có bốn cách deploy khác nhau. Mỗi buổi: đọc, chạy ví dụ, dọn tài nguyên.",
+    before: [
+      "Tài khoản AWS thử nghiệm có budget alert và MFA.",
+      "Cài Docker, OpenTofu, Ansible, Packer và Node.js bản LTS hiện hành.",
+      "Tạo một repo GitHub trống để dùng cho các tuần CI/CD."
+    ],
+    during: [
+      "Kết thúc buổi nào cũng dọn tài nguyên, kể cả khi ví dụ chưa chạy xong.",
+      "Ghi một bảng so sánh các cách deploy qua chương 1–3: thời gian, chi phí, cách quay lui.",
+      "Phiên bản trong sách cũ dần; kiểm phiên bản AMI, runtime và provider trước khi chạy."
+    ],
+    after: [
+      "Áp bảng so sánh của bạn vào dự án đang làm và đề xuất đúng một cải tiến.",
+      "Sang giai đoạn 2 của Lộ trình Senior Java để làm bản thực chiến có nghiệm thu."
+    ]
+  },
+
+  "cloud-native-spring": {
+    rhythm: "14 tuần, 4 mục mỗi tuần, đi theo thứ tự sách vì Polar Bookshop lớn dần từng chương. Đọc mục được chỉ, gõ phần code tương ứng, làm bài thực hành của tuần, rồi trả lời câu tự kiểm tra không nhìn sách.",
+    before: [
+      "Hoàn thành phụ lục A và chạy được `kubectl get nodes` trên cluster cục bộ.",
+      "Tạo repo riêng cho Polar Bookshop của bạn; commit ở cuối mỗi chương.",
+      "Ghi sẵn phiên bản Spring Boot bạn dùng nếu khác 2.7 của sách."
+    ],
+    during: [
+      "Tuần 4 và 5 (cấu hình, dữ liệu) là nền của mọi chương sau; đừng đọc lướt.",
+      "Từ tuần 8, giữ Docker Compose chạy được toàn hệ thống trước khi đưa lên Kubernetes.",
+      "Khi cấu hình trong sách không chạy ở phiên bản của bạn, tra migration guide rồi ghi lại khác biệt."
+    ],
+    after: [
+      "Gỡ một mảnh khỏi Polar Bookshop (gateway hoặc broker) và viết ra hệ thống mất gì.",
+      "Sang con đường Kubernetes & Cloud nếu bạn muốn đi sâu phần cluster."
+    ]
+  },
+
+  "sa-spring": {
+    rhythm: "10 tuần, 4 mục mỗi tuần. Hai tuần đầu là quyết định và tài liệu, bốn tuần giữa là các kiểu kiến trúc, bốn tuần cuối là vận hành.",
+    before: [
+      "Chọn một bài toán nhỏ để dựng lại qua nhiều kiểu kiến trúc.",
+      "Tạo thư mục `docs/adr` trong repo của bạn.",
+      "Clone repo chính thức của sách để đối chiếu code."
+    ],
+    during: [
+      "Mỗi tuần viết ít nhất một ADR, dù chỉ mười dòng.",
+      "Khi code in trong sách không compile, so với repo trước khi nghi ngờ bản thân.",
+      "Ở mỗi kiểu kiến trúc, hỏi: một thành phần chết thì người dùng thấy gì?"
+    ],
+    after: [
+      "Gom ADR và sơ đồ C4 thành hồ sơ kiến trúc cho một hệ thống thật.",
+      "Đưa hồ sơ cho đồng nghiệp phản biện, rồi cập nhật những quyết định không đứng vững."
+    ]
+  },
+
+  "ddd": {
+    rhythm: "8 tuần, 4 mục mỗi tuần, khoảng hai chương ngắn một tuần. Phần thực hành luôn áp lên cùng một hệ thống bạn chọn từ đầu.",
+    before: [
+      "Chọn hệ thống mẫu và viết nửa trang mô tả nghiệp vụ.",
+      "Tìm một người làm nghiệp vụ chịu trả lời câu hỏi của bạn.",
+      "Chuẩn bị một chỗ vẽ: giấy khổ lớn hoặc bảng trắng online."
+    ],
+    during: [
+      "Tuần 1 và 2 quyết định giá trị của phần còn lại; làm lại nếu phân loại subdomain còn gượng.",
+      "Ghi từ điển ubiquitous language từ tuần 1 và sửa nó mỗi tuần.",
+      "Với mỗi pattern ở tuần 3 và 4, tìm trong hệ thống mẫu một chỗ hợp và một chỗ không hợp."
+    ],
+    after: [
+      "Đọc lại context map vẽ ở tuần 2 và sửa bằng những gì bạn biết bây giờ.",
+      "Sang Software Architecture with Spring để hiện thực các ranh giới vừa vẽ."
+    ]
   },
 };
 

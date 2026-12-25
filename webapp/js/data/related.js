@@ -144,4 +144,28 @@ export const related = {
   "uh-23": ["java-09", "wgjd-17", "springstart-06"], // proxy & self-invocation ↔ @Transactional proxy; reflection/MethodHandle/proxy; Spring AOP
   "uh-24": ["ej-10"],                           // chi phí exception làm luồng điều khiển ↔ Item 69
   "uh-25": ["ocnj-12"],                         // jcmd, JFR, flame graph, async-profiler ↔ chương Profiling
+
+  // ---- Cloud Native Spring ↔ Kubernetes, Kafka, DDIA, Fundamentals of DevOps ----
+  "cnspring-04": ["k8sbook-08"],                // cấu hình tách ngoài, config server ↔ ConfigMap và Secret
+  "cnspring-06": ["kuar-02", "k8sbook-02"],     // image, layer, Buildpacks ↔ tạo và chạy container
+  "cnspring-07": ["k8sbook-15", "k8sbook-11"],  // Deployment, Service cho Spring Boot ↔ cùng object nhìn từ Kubernetes
+  "cnspring-10": ["kafka-04", "saspring-08"],   // Spring Cloud Stream, consumer group ↔ consumer Kafka; kiến trúc event-driven
+  "cnspring-15": ["devops-05"],                 // GitOps, pipeline ↔ CI/CD nói chung
+
+  // ---- Fundamentals of DevOps ↔ Kubernetes, observability, dữ liệu, trục Senior Java ----
+  "devops-01": ["sj-02"],                       // điểm vào giai đoạn DevOps nền tảng
+  "devops-03": ["kuar-10", "saspring-14"],      // orchestration ↔ Deployment; triển khai Spring trên Kubernetes
+  "devops-09": ["ddia-06", "ddia-07"],          // replication, partitioning trong vận hành ↔ lý thuyết
+  "devops-10": ["ocnj-10", "cnspring-13"],      // log, metric, trace, alert ↔ observability trong Java và Spring
+
+  // ---- Learning DDD ↔ JPA, DDIA, Cloud Native Spring ----
+  "ddd-06": ["jpa-03"],                         // domain model ↔ domain model và metadata khi ánh xạ
+  "ddd-07": ["ddia-12"],                        // event sourcing ↔ event sourcing và stream trong DDIA
+  "ddd-09": ["ddia-12", "kafka-08"],            // outbox, saga ↔ change data capture; exactly-once
+
+  // ---- Software Architecture with Spring ↔ Spring Security, Cloud Native Spring, OCNJ, Spring nhập môn ----
+  "saspring-07": ["cnspring-09"],               // gateway, circuit breaker ↔ cùng pattern trong Polar Bookshop
+  "saspring-10": ["springsec-13", "cnspring-11"], // bảo mật kiến trúc ↔ OAuth 2, OpenID Connect
+  "saspring-12": ["springstart-15"],            // chiến lược kiểm thử ↔ kiểm thử ứng dụng Spring
+  "saspring-13": ["ocnj-02"],                   // tối ưu hiệu năng ↔ phương pháp luận kiểm thử hiệu năng
 };

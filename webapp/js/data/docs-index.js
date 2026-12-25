@@ -20,6 +20,11 @@ import { docs as jcip } from "./jcip/docs.js";
 import { docs as ocnj } from "./ocnj/docs.js";
 import { docs as jpa } from "./jpa/docs.js";
 import { docs as effectiveJava } from "./effective-java/docs.js";
+import { docs as cloudNativeSpring } from "./cloud-native-spring/docs.js";
+import { docs as devops } from "./devops/docs.js";
+import { docs as ddd } from "./ddd/docs.js";
+import { docs as saSpring } from "./sa-spring/docs.js";
+import { docs as aiEngineering } from "./ai-engineering/docs.js";
 import { docs as flashsale } from "./flashsale/docs.js";
 
 export const docs = [
@@ -40,5 +45,10 @@ export const docs = [
   ...ocnj,
   ...jpa,
   ...effectiveJava,
+  ...cloudNativeSpring,
+  ...devops,
+  ...ddd,
+  ...saSpring,
+  ...aiEngineering,
   ...flashsale,
 ];

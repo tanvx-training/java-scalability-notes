@@ -28,13 +28,28 @@ import { springStartInterview } from "./spring-start/interview.js";
 import { springSecurityInterview } from "./spring-security/interview.js";
 import { effectiveJavaInterview } from "./effective-java/interview.js";
 import { sysprogInterview } from "./sysprog/interview.js";
+import { aiEngineeringInterview } from "./ai-engineering/interview.js";
+import { aiEngineeringFlashcards } from "./ai-engineering/flashcards.js";
+import { aiEngineeringQuestions } from "./ai-engineering/questions.js";
+import { devopsInterview } from "./devops/interview.js";
+import { devopsFlashcards } from "./devops/flashcards.js";
+import { devopsQuestions } from "./devops/questions.js";
+import { cloudNativeSpringInterview } from "./cloud-native-spring/interview.js";
+import { cloudNativeSpringFlashcards } from "./cloud-native-spring/flashcards.js";
+import { cloudNativeSpringQuestions } from "./cloud-native-spring/questions.js";
+import { saSpringInterview } from "./sa-spring/interview.js";
+import { saSpringFlashcards } from "./sa-spring/flashcards.js";
+import { saSpringQuestions } from "./sa-spring/questions.js";
+import { dddInterview } from "./ddd/interview.js";
+import { dddFlashcards } from "./ddd/flashcards.js";
+import { dddQuestions } from "./ddd/questions.js";
 
 export const allDocs = docs;
 export const allTracks = tracks;
-export const allFlashcards = [...flashcards, ...sysprogFlashcards];
-export const allQuestions = [...questions, ...sysprogQuestionsPart1, ...sysprogQuestionsPart2];
+export const allFlashcards = [...flashcards, ...sysprogFlashcards, ...aiEngineeringFlashcards, ...devopsFlashcards, ...cloudNativeSpringFlashcards, ...saSpringFlashcards, ...dddFlashcards];
+export const allQuestions = [...questions, ...sysprogQuestionsPart1, ...sysprogQuestionsPart2, ...aiEngineeringQuestions, ...devopsQuestions, ...cloudNativeSpringQuestions, ...saSpringQuestions, ...dddQuestions];
 export const allMatrices = [seniorJavaMatrix];
-export const allInterviews = [...jpaInterview, ...jcipInterview, ...ocnjInterview, ...javaInterview, ...modernJavaInterview, ...effectiveJavaInterview, ...wgjdInterview, ...underHoodInterview, ...ddiaInterview, ...pgInternalsInterview, ...kafkaInterview, ...modernConcurrencyInterview, ...springStartInterview, ...springSecurityInterview, ...sysprogInterview];
+export const allInterviews = [...jpaInterview, ...jcipInterview, ...ocnjInterview, ...javaInterview, ...modernJavaInterview, ...effectiveJavaInterview, ...wgjdInterview, ...underHoodInterview, ...ddiaInterview, ...pgInternalsInterview, ...kafkaInterview, ...modernConcurrencyInterview, ...springStartInterview, ...springSecurityInterview, ...sysprogInterview, ...aiEngineeringInterview, ...devopsInterview, ...cloudNativeSpringInterview, ...saSpringInterview, ...dddInterview];
 
 export function fieldOfRecord(rec) {
   const f = rec?.field;
