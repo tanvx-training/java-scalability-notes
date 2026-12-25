@@ -9,7 +9,7 @@ import { roadmapStats, docsStats } from "./stats.js";
 
 // Màu nhận diện của từng con đường — tên token trong style.css (--<tone>, --<tone>-soft).
 // Con đường mới chưa khai tone thì dùng "accent".
-export const PATH_TONE = { kubernetes: "accent", java: "amber", data: "teal", project: "purple" };
+export const PATH_TONE = { kubernetes: "accent", java: "amber", data: "teal", project: "purple", devops: "green", architecture: "slate", ai: "violet" };
 export const toneOf = (pathId) => PATH_TONE[pathId] ?? "accent";
 
 // Tiến độ đại diện của một lĩnh vực: lộ trình nếu có, không thì tài liệu đã đọc.

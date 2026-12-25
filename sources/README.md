@@ -16,14 +16,17 @@ sources/<nhóm>/<nguồn>/images/…
 originals/<nhóm>/<nguồn>/…           (PDF, src/*.zip — nếu có)
 ```
 
-Bốn nhóm, khớp các con đường học trong [`webapp/js/data/paths.js`](../webapp/js/data/paths.js):
+Bảy nhóm, khớp các con đường học trong [`webapp/js/data/paths.js`](../webapp/js/data/paths.js):
 
 | Nhóm | Con đường trong app | Số nguồn |
 |---|---|---|
 | `kubernetes/` | Kubernetes & Cloud | 5 |
-| `java/` | Java Backend (kèm nền `sysprog`) | 12 |
+| `java/` | Java Backend (kèm nền `sysprog`); riêng `software-architecture-with-spring` thuộc Kiến trúc & Thiết kế | 14 |
 | `data/` | Data & Distributed | 3 |
 | `plans/` | Trục Senior Java + Dự án thực chiến | 2 |
+| `fundamentals-of-devops/` | DevOps & Delivery | 1 (nhóm là một cuốn sách) |
+| `learning-domain-driven-design/` | Kiến trúc & Thiết kế | 1 (nhóm là một cuốn sách) |
+| `ai-engineering/` | AI Engineering | 1 (nhóm là một cuốn sách) |
 
 ## Quy ước
 
@@ -70,6 +73,8 @@ Bốn nhóm, khớp các con đường học trong [`webapp/js/data/paths.js`](.
 | `java/scalability/` | `java` | Series 10 bài Java & Spring Boot Scalability (tự biên) + 21 hình | — |
 | `java/modern-concurrency/` | `modern-concurrency` | Bản dịch *Modern Concurrency in Java* (O'Reilly) — 8 chương, 19 ảnh | 8 PDF |
 | `java/spring-security/` | `spring-security` | Bản dịch *Spring Security in Action* 2e (Spilca, Manning) — 17 chương (2–18), 142 ảnh; thêm phụ lục A tự biên `A-ung-dung-shop-khoi-dau.md` (mã nguồn ứng dụng shop của chương trình Thực hành) | 17 PDF |
+| `java/cloud-native-spring/` | `cloud-native-spring` | Bản dịch *Cloud Native Spring in Action* (Vitale, Manning 2022) — 16 chương + 2 phụ lục, 154 ảnh | 18 PDF |
+| `java/software-architecture-with-spring/` | `sa-spring` | Bản dịch *Software Architecture with Spring* (Xesquevixos, Packt) — 15 chương, 200 ảnh | 15 PDF |
 | `java/sysprog/` | `sysprog` | Bản dịch *System Programming Coursebook* (UIUC CS 241, CC BY 4.0) — 18 chương | — |
 
 ### `data/` — Data & Distributed
@@ -79,6 +84,16 @@ Bốn nhóm, khớp các con đường học trong [`webapp/js/data/paths.js`](.
 | `data/ddia/` | `ddia` | Bản dịch *Designing Data-Intensive Applications* 2e (Kleppmann, O'Reilly) — 14 chương, 105 ảnh | 14 PDF |
 | `data/pg-internals/` | `pg-internals` | Bản dịch *PostgreSQL 14 Internals* (Rogov, Postgres Professional 2023) — 29 chương + 00/30, 146 ảnh | 1 PDF |
 | `data/kafka/` | `kafka` | Bản dịch *Kafka: The Definitive Guide* 2e (O'Reilly) — chương 2–14, 47 ảnh | 13 PDF |
+
+### Ba nhóm một cuốn sách
+
+Markdown nằm ngay cấp một (`sources/<nguồn>/NN-slug.md`), không có cấp hai.
+
+| Thư mục | Lĩnh vực (`fields.js`) | Nội dung | Bản gốc trong `originals/` |
+|---|---|---|---|
+| `fundamentals-of-devops/` | `devops` | Bản dịch *Fundamentals of DevOps and Software Delivery* (Brikman, O'Reilly) — 11 chương, 100 ảnh | 11 PDF |
+| `learning-domain-driven-design/` | `ddd` | Bản dịch *Learning Domain-Driven Design* (Khononov, O'Reilly 2021) — 16 chương + phụ lục, 140 ảnh | 17 PDF |
+| `ai-engineering/` | `ai-engineering` | Bản dịch *AI Engineering* (Huyen, O'Reilly) — 10 chương, 162 ảnh | 10 PDF |
 
 ### `plans/` — kế hoạch cá nhân (trục Senior Java, pet project FlashSale)
 

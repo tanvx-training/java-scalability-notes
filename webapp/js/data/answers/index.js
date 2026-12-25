@@ -19,6 +19,11 @@ import lessonUh from "./lesson-uh.js";
 import lessonJcip from "./lesson-jcip.js";
 import lessonOcnj from "./lesson-ocnj.js";
 import lessonJpa from "./lesson-jpa.js";
+import lessonDdd from "./lesson-ddd.js";
+import lessonSaspring from "./lesson-sa-spring.js";
+import lessonCnspring from "./lesson-cloud-native-spring.js";
+import lessonDevops from "./lesson-devops.js";
+import lessonAieng from "./lesson-ai-engineering.js";
 import goalCkad from "./goal-ckad.js";
 import goalCka from "./goal-cka.js";
 import goalCks from "./goal-cks.js";
@@ -54,6 +59,11 @@ export const LESSON_ANSWERS = {
   ...lessonJcip,
   ...lessonOcnj,
   ...lessonJpa,
+  ...lessonDdd,
+  ...lessonSaspring,
+  ...lessonCnspring,
+  ...lessonDevops,
+  ...lessonAieng,
 };
 
 // Khoá: khoá nút roadmap (goalId/nodeId).

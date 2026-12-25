@@ -35,6 +35,11 @@
 //   ocnj/roadmap-part{1,2}.js               (Tuần 1–6 / 7–12)       — 48 mục
 //   jpa/roadmap-part{1,2}.js                (Tuần 1–7 / 8–13)       — 52 mục
 //   effective-java/roadmap-part{1,2}.js     (Tuần 1–5 / 6–10)       — 40 mục
+//   ai-engineering/roadmap-part{1,2}.js    (Tuần 1–6 / 7–12)      — 48 mục
+//   devops/roadmap-part{1,2}.js            (Tuần 1–6 / 7–12)      — 48 mục
+//   cloud-native-spring/roadmap-part{1,2}.js (Tuần 1–7 / 8–14)    — 56 mục
+//   sa-spring/roadmap-part{1,2}.js         (Tuần 1–5 / 6–10)      — 40 mục
+//   ddd/roadmap-part{1,2}.js               (Tuần 1–4 / 5–8)       — 32 mục
 //   senior-java/roadmap-gd{1,2,3,4}.js      (Tuần 1–26 mỗi giai đoạn) — 81 / 66 / 64 / 65 mục
 //   flashsale/roadmap-gd{0..5}.js           (Tuần 1–24 theo giai đoạn) — 18 / 27 / 27 / 33 / 29 / 31 mục
 //
@@ -91,6 +96,16 @@ import { seniorJavaGd1 } from "./senior-java/roadmap-gd1.js";
 import { seniorJavaGd2 } from "./senior-java/roadmap-gd2.js";
 import { seniorJavaGd3 } from "./senior-java/roadmap-gd3.js";
 import { seniorJavaGd4 } from "./senior-java/roadmap-gd4.js";
+import { aiengWeeksPart1 } from "./ai-engineering/roadmap-part1.js";
+import { aiengWeeksPart2 } from "./ai-engineering/roadmap-part2.js";
+import { devopsWeeksPart1 } from "./devops/roadmap-part1.js";
+import { devopsWeeksPart2 } from "./devops/roadmap-part2.js";
+import { cnspringWeeksPart1 } from "./cloud-native-spring/roadmap-part1.js";
+import { cnspringWeeksPart2 } from "./cloud-native-spring/roadmap-part2.js";
+import { saspringWeeksPart1 } from "./sa-spring/roadmap-part1.js";
+import { saspringWeeksPart2 } from "./sa-spring/roadmap-part2.js";
+import { dddWeeksPart1 } from "./ddd/roadmap-part1.js";
+import { dddWeeksPart2 } from "./ddd/roadmap-part2.js";
 import { flashsaleGd0 } from "./flashsale/roadmap-gd0.js";
 import { flashsaleGd1 } from "./flashsale/roadmap-gd1.js";
 import { flashsaleGd2 } from "./flashsale/roadmap-gd2.js";
@@ -224,6 +239,61 @@ export const tracks = [
     desc: "Kế hoạch đọc 9 tuần bám theo bản dịch cuốn sách: mỗi mục nêu mục tiêu, chỉ đúng mục cần đọc, bẫy thường gặp và câu tự kiểm tra.",
     prereq: "Yêu cầu: biết Java và Spring Boot cơ bản (REST controller, dependency injection). Không cần biết Spring Security trước.",
     weeks: [...springsecWeeksPart1, ...springsecWeeksPart2],
+  },
+  {
+    id: "ai-engineering",
+    field: "ai-engineering",
+    label: "AI Engineering",
+    icon: "🤖",
+    name: "Đọc AI Engineering",
+    durationWeeks: 12,
+    desc: "Đọc AI Engineering theo thứ tự 10 chương trong 12 tuần: hiểu foundation model, đánh giá, prompt, RAG và agent, finetuning, dataset, inference, kiến trúc. Mỗi tuần 4 mục và một bài thực hành.",
+    prereq: "Yêu cầu: lập trình thành thạo và gọi được API; không cần nền machine learning.",
+    weeks: [...aiengWeeksPart1, ...aiengWeeksPart2],
+  },
+  {
+    id: "devops",
+    field: "devops",
+    label: "DevOps & Delivery",
+    icon: "🚀",
+    name: "Đọc Fundamentals of DevOps and Software Delivery",
+    durationWeeks: 12,
+    desc: "Đọc trọn 11 chương trong 12 tuần: deploy, infrastructure as code, orchestration, build và CI/CD, nhiều môi trường, networking, bảo mật, dữ liệu, monitoring. Mỗi tuần 4 mục và một bài thực hành.",
+    prereq: "Yêu cầu: terminal Linux, Git, một tài khoản AWS riêng đã đặt cảnh báo chi phí.",
+    weeks: [...devopsWeeksPart1, ...devopsWeeksPart2],
+  },
+  {
+    id: "cloud-native-spring",
+    field: "cloud-native-spring",
+    label: "Cloud Native Spring",
+    icon: "🍃",
+    name: "Đọc Cloud Native Spring in Action",
+    durationWeeks: 14,
+    desc: "Xây Polar Bookshop qua 16 chương trong 14 tuần: từ cấu hình, dữ liệu và container tới gateway, event, bảo mật, observability, GitOps và native image. Mỗi tuần 4 mục và một bài thực hành.",
+    prereq: "Yêu cầu: viết được REST service Spring Boot; máy có Docker và một cluster Kubernetes cục bộ.",
+    weeks: [...cnspringWeeksPart1, ...cnspringWeeksPart2],
+  },
+  {
+    id: "sa-spring",
+    field: "sa-spring",
+    label: "SA with Spring",
+    icon: "🏛️",
+    name: "Đọc Software Architecture with Spring",
+    durationWeeks: 10,
+    desc: "Đọc 15 chương trong 10 tuần: quyết định và ADR, các kiểu kiến trúc từ monolith tới serverless, rồi bảo mật, quan sát, kiểm thử, hiệu năng và triển khai. Mỗi tuần 4 mục và một bài thực hành.",
+    prereq: "Yêu cầu: dùng thạo Spring Boot; nên đọc Learning Domain-Driven Design trước.",
+    weeks: [...saspringWeeksPart1, ...saspringWeeksPart2],
+  },
+  {
+    id: "ddd",
+    field: "ddd",
+    label: "Learning DDD",
+    icon: "🧩",
+    name: "Đọc Learning Domain-Driven Design",
+    durationWeeks: 8,
+    desc: "Đọc 16 chương và phụ lục tình huống trong 8 tuần: thiết kế chiến lược, thiết kế chiến thuật, áp dụng thực tế, rồi quan hệ với microservices, event-driven và data mesh. Mỗi tuần 4 mục và một bài thực hành.",
+    prereq: "Yêu cầu: đã làm ít nhất một hệ thống nghiệp vụ thật; đọc được code hướng đối tượng.",
+    weeks: [...dddWeeksPart1, ...dddWeeksPart2],
   },
   {
     id: "sj-gd1",

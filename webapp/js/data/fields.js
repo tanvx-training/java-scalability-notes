@@ -214,13 +214,68 @@ export const FIELDS = {
     modules: ["dashboard", "guide", "docs", "roadmap", "interview"],
     externalRef: { label: "hibernate.org — ORM documentation", href: "https://hibernate.org/orm/documentation/" },
   },
+  "cloud-native-spring": {
+    label: "Cloud Native Spring in Action",
+    source: "java/cloud-native-spring",
+    icon: "🍃",
+    short: "CNSA",
+    unit: "Ch.",
+    desc: "Bản dịch tiếng Việt Cloud Native Spring in Action (Thomas Vitale, Manning 2022): đủ 16 chương và 2 phụ lục, xây hệ thống Polar Bookshop từ service đầu tiên tới production: cấu hình, dữ liệu, container, Kubernetes, reactive, gateway, event-driven, bảo mật, observability, GitOps, serverless.",
+    certFilter: false,
+    modules: ["dashboard", "guide", "docs", "roadmap"],
+    externalRef: { label: "ThomasVitale/cloud-native-spring-in-action", href: "https://github.com/ThomasVitale/cloud-native-spring-in-action" },
+  },
+  devops: {
+    label: "Fundamentals of DevOps and Software Delivery",
+    source: "fundamentals-of-devops",
+    icon: "🚀",
+    short: "FDSD",
+    unit: "Ch.",
+    desc: "Bản dịch tiếng Việt Fundamentals of DevOps and Software Delivery (Yevgeniy Brikman, O'Reilly): đủ 11 chương, từ deploy ứng dụng đầu tiên qua infrastructure as code, orchestration, CI/CD, nhiều môi trường, networking, bảo mật, dữ liệu tới monitoring.",
+    certFilter: false,
+    modules: ["dashboard", "guide", "docs", "roadmap"],
+    externalRef: { label: "brikis98/devops-book", href: "https://github.com/brikis98/devops-book" },
+  },
+  ddd: {
+    label: "Learning Domain-Driven Design",
+    source: "learning-domain-driven-design",
+    icon: "🧩",
+    short: "LDDD",
+    unit: "Ch.",
+    desc: "Bản dịch tiếng Việt Learning Domain-Driven Design (Vlad Khononov, O'Reilly 2021): đủ 16 chương và phụ lục tình huống, gồm thiết kế chiến lược (subdomain, bounded context), thiết kế chiến thuật (aggregate, domain event, event sourcing), rồi áp dụng DDD vào hệ thống thật, microservices, event-driven và data mesh.",
+    certFilter: false,
+    modules: ["dashboard", "guide", "docs", "roadmap"],
+    externalRef: { label: "vladikk.com, blog của tác giả", href: "https://vladikk.com/" },
+  },
+  "sa-spring": {
+    label: "Software Architecture with Spring",
+    source: "java/software-architecture-with-spring",
+    icon: "🏛️",
+    short: "SAwS",
+    unit: "Ch.",
+    desc: "Bản dịch tiếng Việt Software Architecture with Spring (Packt): đủ 15 chương, từ ra quyết định kiến trúc, ADR và C4 tới monolith, client-server, microservices với Spring Cloud, event-driven, pipe-and-filter, serverless, cùng bảo mật, observability, kiểm thử, hiệu năng, Kubernetes và CI/CD.",
+    certFilter: false,
+    modules: ["dashboard", "guide", "docs", "roadmap"],
+    externalRef: { label: "PacktPublishing/Software-Architecture-with-Spring", href: "https://github.com/PacktPublishing/Software-Architecture-with-Spring" },
+  },
+  "ai-engineering": {
+    label: "AI Engineering",
+    source: "ai-engineering",
+    icon: "🤖",
+    short: "AIE",
+    unit: "Ch.",
+    desc: "Bản dịch tiếng Việt AI Engineering (Chip Huyen, O'Reilly): đủ 10 chương về xây ứng dụng trên foundation model: hiểu model, đánh giá, prompt engineering, RAG và agent, finetuning, dataset, tối ưu inference, kiến trúc và phản hồi người dùng.",
+    certFilter: false,
+    modules: ["dashboard", "guide", "docs", "roadmap"],
+    externalRef: { label: "chiphuyen/aie-book", href: "https://github.com/chiphuyen/aie-book" },
+  },
 };
 
 // Nhóm cấp một của sources/ — khớp con đường học: Kubernetes, Java Backend,
-// Data & Distributed; "plans" gom các kế hoạch cá nhân (trục Senior, FlashSale).
-export const SOURCE_GROUPS = ["kubernetes", "java", "data", "plans"];
+// Data & Distributed; "plans" gom các kế hoạch cá nhân (trục Senior, FlashSale). Ba nhóm cuối mỗi nhóm là một cuốn sách, do một lĩnh vực chiếm cả nhóm.
+export const SOURCE_GROUPS = ["kubernetes", "java", "data", "plans", "fundamentals-of-devops", "learning-domain-driven-design", "ai-engineering"];
 
-export const FIELD_ORDER = ["kubernetes", "sysprog", "java", "modern-java", "effective-java", "wgjd", "under-hood", "jcip", "ocnj", "jpa", "ddia", "pg-internals", "kafka", "modern-concurrency", "spring-start", "spring-security", "senior-java", "flashsale"];
+export const FIELD_ORDER = ["kubernetes", "sysprog", "java", "modern-java", "effective-java", "wgjd", "under-hood", "jcip", "ocnj", "jpa", "ddia", "pg-internals", "kafka", "modern-concurrency", "spring-start", "spring-security", "cloud-native-spring", "devops", "ddd", "sa-spring", "ai-engineering", "senior-java", "flashsale"];
 export const DEFAULT_FIELD = "kubernetes";
 
 // Thứ tự, nhãn và nhóm của từng module. Thanh bên dạng cây đọc bảng này:

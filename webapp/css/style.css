@@ -57,6 +57,10 @@
   --purple-soft: #f7e7ee;
   --teal: #0b7474;
   --teal-soft: #dff0f0;
+  --slate: #47607c;
+  --slate-soft: #e6ecf3;
+  --violet: #6a47b5;
+  --violet-soft: #eee8fa;
 
   --code-bg: #f6f7f8;
   --code-text: #1f252d;
@@ -119,6 +123,10 @@
   --purple-soft: #3c2430;
   --teal: #5cc7c5;
   --teal-soft: #153434;
+  --slate: #a5bbd3;
+  --slate-soft: #26323f;
+  --violet: #bda6f5;
+  --violet-soft: #302748;
 
   --code-bg: #0f1113;
   --code-text: #dde1e5;
@@ -220,6 +228,9 @@ h1, h2, h3, h4 { line-height: 1.3; color: var(--text); font-weight: 600; text-wr
 .tone-amber  { --tone: var(--amber);  --tone-soft: var(--amber-soft); }
 .tone-teal   { --tone: var(--teal);   --tone-soft: var(--teal-soft); }
 .tone-purple { --tone: var(--purple); --tone-soft: var(--purple-soft); }
+.tone-green  { --tone: var(--green);  --tone-soft: var(--green-soft); }
+.tone-slate  { --tone: var(--slate);  --tone-soft: var(--slate-soft); }
+.tone-violet { --tone: var(--violet); --tone-soft: var(--violet-soft); }
 .tone-none   { --tone: var(--text-faint); --tone-soft: var(--bg-soft); }
 
 .path-badge {
@@ -1420,6 +1431,9 @@ dialog.modal .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; 
 .progress.tone-amber > span { background: var(--amber); }
 .progress.tone-teal > span { background: var(--teal); }
 .progress.tone-purple > span { background: var(--purple); }
+.progress.tone-green > span { background: var(--green); }
+.progress.tone-slate > span { background: var(--slate); }
+.progress.tone-violet > span { background: var(--violet); }
 .goal-group { margin-top: 40px; }
 .goal-group:first-of-type { margin-top: 0; }
 .goal-group h2 { margin: 0; font-size: 20px; }

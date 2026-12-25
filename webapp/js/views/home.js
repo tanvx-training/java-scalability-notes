@@ -134,7 +134,7 @@ function drawTree(el, state, isOpen, pick, setAll, toggle) {
   branches.append(h("li", { class: `tree-branch tree-spine${state.sel === sp.id ? " current" : ""}` },
     h("button", { class: "tree-row tree-row-path", type: "button", "aria-pressed": String(state.sel === sp.id), onclick: () => pick(sp.id) },
       h("span", { class: "path-badge spine", "aria-hidden": "true" }, String(sp.stages)),
-      h("span", { class: "tree-title" }, h("strong", {}, sp.label), h("small", {}, `${FIELDS[sp.id].label} · ${sp.stages} giai đoạn đi qua cả ba con đường`)),
+      h("span", { class: "tree-title" }, h("strong", {}, sp.label), h("small", {}, `${FIELDS[sp.id].label} · ${sp.stages} giai đoạn đi qua bốn con đường`)),
       h("span", { class: "tree-prog" }, sp.pct ? bar(sp.pct, "accent") : null, h("span", { class: "tree-pct" }, `${sp.pct}%`)))));
   el.append(branches);
 }

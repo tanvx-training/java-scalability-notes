@@ -108,6 +108,17 @@ const EXPECTED = {
     // Ngân hàng câu hỏi phỏng vấn JPA — 6 chủ đề × 4 cấp độ, viết dần qua
     // các task. Số này TĂNG DẦN cho tới 24; sửa ở đây TRƯỚC khi viết dữ liệu.
     "interview:jpa": 24,
+    // Năm cuốn sách dịch trọn (chưa có ngân hàng phỏng vấn); lộ trình 4 mục mỗi tuần.
+    "docs:cloud-native-spring": 18, // 16 chương + phụ lục A, B
+    "roadmap-items:cloud-native-spring": 56,
+    "docs:devops": 11,
+    "roadmap-items:devops": 48,
+    "docs:ddd": 17, // 16 chương + phụ lục A
+    "roadmap-items:ddd": 32,
+    "docs:sa-spring": 15,
+    "roadmap-items:sa-spring": 40,
+    "docs:ai-engineering": 10,
+    "roadmap-items:ai-engineering": 48,
     // Lĩnh vực FlashSale — pet project 24 tuần: kế hoạch, môi trường, 6 giai
     // đoạn, security, quy ước (không phải sách: chapter/part null).
     "docs:flashsale": 10,
