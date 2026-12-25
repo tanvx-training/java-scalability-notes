@@ -2,7 +2,7 @@
 
 Bản dịch tiếng Việt cá nhân phục vụ tự học của cuốn *Cloud Native Spring in Action* (Thomas Vitale, Manning, 2022). Sách có **bản quyền thương mại**, không phải giấy phép mở như CC BY 4.0.
 
-Thuật ngữ chuyên ngành được giữ nguyên tiếng Anh; hình minh hoạ giữ nguyên bản gốc (thư mục [`images/`](images/), mỗi chương một thư mục con). PDF gốc từng chương nằm trong `originals/java/cloud-native-spring/` (không vào bản deploy). Code mẫu chính thức: [ThomasVitale/cloud-native-spring-in-action](https://github.com/ThomasVitale/cloud-native-spring-in-action).
+Thuật ngữ chuyên ngành được giữ nguyên tiếng Anh; hình minh hoạ giữ nguyên bản gốc (thư mục [`images/`](images/), mỗi chương một thư mục con). PDF gốc không kèm trong repo. Code mẫu chính thức: [ThomasVitale/cloud-native-spring-in-action](https://github.com/ThomasVitale/cloud-native-spring-in-action).
 
 ## Chỗ sách in sai hoặc đã lỗi thời
 

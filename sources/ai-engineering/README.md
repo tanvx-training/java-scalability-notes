@@ -2,7 +2,7 @@
 
 Bản dịch tiếng Việt cá nhân phục vụ tự học của cuốn *AI Engineering* (Chip Huyen, O'Reilly). Sách có **bản quyền thương mại**, không phải giấy phép mở như CC BY 4.0.
 
-Thuật ngữ chuyên ngành được giữ nguyên tiếng Anh; hình minh hoạ giữ nguyên bản gốc (thư mục [`images/`](images/), mỗi chương một thư mục con). PDF gốc từng chương nằm trong `originals/ai-engineering/` (không vào bản deploy).
+Thuật ngữ chuyên ngành được giữ nguyên tiếng Anh; hình minh hoạ giữ nguyên bản gốc (thư mục [`images/`](images/), mỗi chương một thư mục con). PDF gốc không kèm trong repo.
 
 ## Chỗ sách in sai hoặc đã lỗi thời
 

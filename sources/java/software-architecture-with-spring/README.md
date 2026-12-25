@@ -2,7 +2,7 @@
 
 Bản dịch tiếng Việt cá nhân phục vụ tự học của cuốn *Software Architecture with Spring* (Wanderson Xesquevixos, Packt). Sách có **bản quyền thương mại**, không phải giấy phép mở như CC BY 4.0.
 
-Thuật ngữ chuyên ngành được giữ nguyên tiếng Anh; hình minh hoạ giữ nguyên bản gốc (thư mục [`images/`](images/), mỗi chương một thư mục con). PDF gốc từng chương nằm trong `originals/java/software-architecture-with-spring/` (không vào bản deploy). Code mẫu chính thức: [PacktPublishing/Software-Architecture-with-Spring](https://github.com/PacktPublishing/Software-Architecture-with-Spring).
+Thuật ngữ chuyên ngành được giữ nguyên tiếng Anh; hình minh hoạ giữ nguyên bản gốc (thư mục [`images/`](images/), mỗi chương một thư mục con). PDF gốc không kèm trong repo. Code mẫu chính thức: [PacktPublishing/Software-Architecture-with-Spring](https://github.com/PacktPublishing/Software-Architecture-with-Spring).
 
 ## Chỗ sách in sai hoặc đã lỗi thời
 

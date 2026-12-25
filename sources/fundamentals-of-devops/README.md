@@ -2,7 +2,7 @@
 
 Bản dịch tiếng Việt cá nhân phục vụ tự học của cuốn *Fundamentals of DevOps and Software Delivery* (Yevgeniy Brikman, O'Reilly). Sách có **bản quyền thương mại**, không phải giấy phép mở như CC BY 4.0.
 
-Thuật ngữ chuyên ngành được giữ nguyên tiếng Anh; hình minh hoạ giữ nguyên bản gốc (thư mục [`images/`](images/), mỗi chương một thư mục con). PDF gốc từng chương nằm trong `originals/fundamentals-of-devops/` (không vào bản deploy). Code mẫu chính thức: [brikis98/devops-book](https://github.com/brikis98/devops-book).
+Thuật ngữ chuyên ngành được giữ nguyên tiếng Anh; hình minh hoạ giữ nguyên bản gốc (thư mục [`images/`](images/), mỗi chương một thư mục con). PDF gốc không kèm trong repo. Code mẫu chính thức: [brikis98/devops-book](https://github.com/brikis98/devops-book).
 
 ## Chỗ sách in sai hoặc đã lỗi thời
 

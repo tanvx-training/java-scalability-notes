@@ -73,8 +73,8 @@ Bảy nhóm, khớp các con đường học trong [`webapp/js/data/paths.js`](.
 | `java/scalability/` | `java` | Series 10 bài Java & Spring Boot Scalability (tự biên) + 21 hình | — |
 | `java/modern-concurrency/` | `modern-concurrency` | Bản dịch *Modern Concurrency in Java* (O'Reilly) — 8 chương, 19 ảnh | 8 PDF |
 | `java/spring-security/` | `spring-security` | Bản dịch *Spring Security in Action* 2e (Spilca, Manning) — 17 chương (2–18), 142 ảnh; thêm phụ lục A tự biên `A-ung-dung-shop-khoi-dau.md` (mã nguồn ứng dụng shop của chương trình Thực hành) | 17 PDF |
-| `java/cloud-native-spring/` | `cloud-native-spring` | Bản dịch *Cloud Native Spring in Action* (Vitale, Manning 2022) — 16 chương + 2 phụ lục, 154 ảnh | 18 PDF |
-| `java/software-architecture-with-spring/` | `sa-spring` | Bản dịch *Software Architecture with Spring* (Xesquevixos, Packt) — 15 chương, 200 ảnh | 15 PDF |
+| `java/cloud-native-spring/` | `cloud-native-spring` | Bản dịch *Cloud Native Spring in Action* (Vitale, Manning 2022) — 16 chương + 2 phụ lục, 154 ảnh | không kèm PDF |
+| `java/software-architecture-with-spring/` | `sa-spring` | Bản dịch *Software Architecture with Spring* (Xesquevixos, Packt) — 15 chương, 200 ảnh | không kèm PDF |
 | `java/sysprog/` | `sysprog` | Bản dịch *System Programming Coursebook* (UIUC CS 241, CC BY 4.0) — 18 chương | — |
 
 ### `data/` — Data & Distributed
@@ -91,9 +91,9 @@ Markdown nằm ngay cấp một (`sources/<nguồn>/NN-slug.md`), không có c�
 
 | Thư mục | Lĩnh vực (`fields.js`) | Nội dung | Bản gốc trong `originals/` |
 |---|---|---|---|
-| `fundamentals-of-devops/` | `devops` | Bản dịch *Fundamentals of DevOps and Software Delivery* (Brikman, O'Reilly) — 11 chương, 100 ảnh | 11 PDF |
-| `learning-domain-driven-design/` | `ddd` | Bản dịch *Learning Domain-Driven Design* (Khononov, O'Reilly 2021) — 16 chương + phụ lục, 140 ảnh | 17 PDF |
-| `ai-engineering/` | `ai-engineering` | Bản dịch *AI Engineering* (Huyen, O'Reilly) — 10 chương, 162 ảnh | 10 PDF |
+| `fundamentals-of-devops/` | `devops` | Bản dịch *Fundamentals of DevOps and Software Delivery* (Brikman, O'Reilly) — 11 chương, 100 ảnh | không kèm PDF |
+| `learning-domain-driven-design/` | `ddd` | Bản dịch *Learning Domain-Driven Design* (Khononov, O'Reilly 2021) — 16 chương + phụ lục, 140 ảnh | không kèm PDF |
+| `ai-engineering/` | `ai-engineering` | Bản dịch *AI Engineering* (Huyen, O'Reilly) — 10 chương, 162 ảnh | không kèm PDF |
 
 ### `plans/` — kế hoạch cá nhân (trục Senior Java, pet project FlashSale)
 
